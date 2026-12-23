@@ -1,4 +1,4 @@
 return {
     fullname = "Elzevir",
-    description = "Configure en une seule fenêtre le catalogue OPDS d'Elzevir et la synchronisation de la progression de lecture (menu Outils → Configurer Elzevir).",
+    description = "Configuration du catalogue OPDS et de la progression, menus simplifiés, sauvegarde des réglages sur Elzevir (menu Outils → Elzevir).",
 }

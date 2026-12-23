@@ -1,0 +1,233 @@
+--[[
+Sauvegarde et restauration des réglages : conversion Lua ↔ JSON, lecture et écriture des fichiers.
+Le tri de ce qui peut voyager est dans `elzevirsettings.lua`.
+
+Un document reçu est une donnée : il n'est jamais exécuté. Il est décodé, trié, puis réécrit avec
+`dump`, qui ne produit que des tables, des nombres, des booléens et des chaînes échappées.
+]]
+
+local DataStorage = require("datastorage")
+local Device = require("device")
+local LuaSettings = require("luasettings")
+local Version = require("version")
+local dump = require("dump")
+local ffiUtil = require("ffi/util")
+local json = require("json")
+local lfs = require("libs/libkoreader-lfs")
+local util = require("util")
+
+local Settings = require("elzevirsettings")
+local SimpleMenu = require("elzevirmenu")
+
+local FORMAT = 1
+local MAX_BODY = 1024 * 1024 -- limite du serveur
+local MAX_DEPTH = 30
+
+local Backup = {}
+
+--- Conversion
+
+-- JSON n'a ni clé numérique, ni chaîne d'octets quelconques. Une suite 1..n devient un tableau,
+-- une table à clés textuelles un objet ; tout le reste passe par ces deux formes.
+local PAIRS = "__elzevir_pairs"
+local BYTES = "__elzevir_hex"
+
+local function isUtf8(text)
+    return util.fixUtf8(text, "") == text
+end
+
+local function encode(value)
+    if type(value) == "string" and not isUtf8(value) then
+        return { [BYTES] = (value:gsub(".", function(c) return string.format("%02x", c:byte()) end)) }
+    elseif type(value) ~= "table" then
+        return value
+    end
+    local count, only_text = 0, true
+    for k in pairs(value) do
+        count = count + 1
+        if type(k) ~= "string" or k:sub(1, 10) == "__elzevir_" or not isUtf8(k) then only_text = false end
+    end
+    local result = {}
+    if only_text then
+        for k, v in pairs(value) do result[k] = encode(v) end
+    elseif count == #value then
+        for i, v in ipairs(value) do result[i] = encode(v) end
+    else
+        for k, v in pairs(value) do table.insert(result, { encode(k), encode(v) }) end
+        result = { [PAIRS] = result }
+    end
+    return result
+end
+
+local function decode(value, depth)
+    local kind = type(value)
+    if kind == "string" or kind == "number" or kind == "boolean" then return value end
+    if kind ~= "table" or depth > MAX_DEPTH then error("valeur inattendue", 0) end
+    if type(value[BYTES]) == "string" then
+        local hex = value[BYTES]
+        if #hex % 2 == 1 or hex:find("[^%x]") then error("octets illisibles", 0) end
+        return (hex:gsub("..", function(pair) return string.char(tonumber(pair, 16)) end))
+    end
+    local result = {}
+    if type(value[PAIRS]) == "table" then
+        for _i, pair in ipairs(value[PAIRS]) do
+            if type(pair) ~= "table" or pair[1] == nil or pair[2] == nil then error("paire illisible", 0) end
+            local key = decode(pair[1], depth + 2)
+            if type(key) == "table" or key ~= key then error("clé illisible", 0) end
+            result[key] = decode(pair[2], depth + 2)
+        end
+        return result
+    end
+    for k, v in pairs(value) do result[k] = decode(v, depth + 1) end
+    return result
+end
+
+--- Table Lua → texte JSON, et retour. Exposés pour les essais.
+function Backup.toJson(data) return json.encode(encode(data)) end
+function Backup.fromJson(text) return decode(json.decode(text), 1) end
+
+--- Fichiers
+
+local function dataPath(name)
+    if name == Settings.READER then return DataStorage:getDataDir() .. "/settings.reader.lua" end
+    return DataStorage:getSettingsDir() .. name:sub(#"settings" + 1) .. ".lua"
+end
+
+local function menuContext(name)
+    for context, file_name in pairs(Settings.MENU_ORDER) do
+        if file_name == name then return context end
+    end
+end
+
+-- Réglages d'un fichier, sous forme de `LuaSettings`. Ceux que KOReader et SimpleUI gardent en
+-- mémoire sont pris là : ils réécriraient les anciennes valeurs par-dessus le fichier.
+local function open(name)
+    if name == Settings.READER then return G_reader_settings end
+    local path = dataPath(name)
+    if name == Settings.SIMPLEUI then
+        local store = package.loaded["infra/sui_store"]
+        if store and type(store.iterateKeys) == "function" then
+            local _next, data = store:iterateKeys()
+            if type(data) == "table" then
+                return LuaSettings:extend{ file = path, data = data }
+            end
+        end
+    end
+    return LuaSettings:open(path)
+end
+
+-- Contenu à sauvegarder d'un fichier ; nil s'il n'existe pas.
+local function read(name)
+    if name == Settings.ELZEVIR then return { simple_mode = SimpleMenu.isEnabled() } end
+    local context = menuContext(name)
+    if context then
+        local path = SimpleMenu.userFile(context)
+        local ok, order = pcall(dofile, path or "")
+        return path and ok and type(order) == "table" and order or nil
+    end
+    if name ~= Settings.READER and lfs.attributes(dataPath(name), "mode") ~= "file" then return end
+    return open(name).data
+end
+
+local function filter(file, data)
+    local kept, refused = Settings.filter(file, data)
+    local context = menuContext(file.name)
+    if context and next(kept) and not SimpleMenu.isValidOrder(context, kept) then return {}, refused + 1 end
+    return kept, refused
+end
+
+--- Document à envoyer (texte JSON) et nombre de réglages écartés ; nil et un message sinon.
+function Backup.create()
+    local files, refused = {}, 0
+    for _i, file in ipairs(Settings.FILES) do
+        local data = read(file.name)
+        if data then
+            local kept, count = filter(file, data)
+            refused = refused + count
+            -- Un objet vide serait écrit `[]`, que le serveur refuse.
+            if next(kept) then files[file.name] = encode(kept) end
+        end
+    end
+    local ok, body = pcall(json.encode, {
+        format = FORMAT,
+        device = tostring(Device.model or "KOReader"):sub(1, 80),
+        koreader_version = tostring(Version:getCurrentRevision() or "?"):sub(1, 40),
+        files = files,
+    })
+    if not ok then return nil, "Réglages impossibles à convertir (voir crash.log).", body end
+    if #body > MAX_BODY then return nil, "Réglages trop volumineux : Elzevir accepte 1 Mo au plus." end
+    return body, refused
+end
+
+--- Partie utilisable d'un document reçu : nom de fichier → réglages triés. Nil si rien ne l'est.
+function Backup.parse(document)
+    if type(document) ~= "table" or document.format ~= FORMAT or type(document.files) ~= "table" then return end
+    local plan, refused = {}, 0
+    for _i, file in ipairs(Settings.FILES) do
+        local content = document.files[file.name]
+        if content ~= nil then
+            local ok, data = pcall(decode, content, 1)
+            if not ok or type(data) ~= "table" then return end
+            local kept, count = filter(file, data)
+            refused = refused + count
+            if next(kept) then plan[file.name] = kept end
+        end
+    end
+    if not next(plan) then return end
+    return plan, refused
+end
+
+--- Copie les fichiers actuels ; renvoie le dossier, ou nil si une copie manque.
+function Backup.copyCurrent()
+    local base = DataStorage:getSettingsDir() .. "/elzevir-avant-restauration"
+    local folder = base .. "/" .. os.date("%Y-%m-%d_%H-%M-%S")
+    if not util.makePath(folder) then return end
+    G_reader_settings:flush()
+    local paths = {}
+    for _i, file in ipairs(Settings.FILES) do table.insert(paths, dataPath(file.name)) end
+    for _i, context in ipairs(SimpleMenu.CONTEXTS) do
+        local path = SimpleMenu.userFile(context)
+        if path then table.insert(paths, path) end
+    end
+    for _i, path in ipairs(paths) do
+        local size = lfs.attributes(path, "size")
+        if size then
+            local copy = folder .. "/" .. ffiUtil.basename(path)
+            if ffiUtil.copyFile(path, copy) or lfs.attributes(copy, "size") ~= size then return end
+        end
+    end
+    return folder
+end
+
+local function isSaved(settings)
+    local ok, saved = pcall(dofile, settings.file)
+    return ok and type(saved) == "table" and dump(saved, nil, true) == dump(settings.data, nil, true)
+end
+
+--- Écrit les réglages triés. À appeler écran fermé, juste avant de quitter : à la fermeture,
+--- KOReader enregistre encore ses réglages. Renvoie les noms des fichiers non écrits.
+function Backup.apply(plan)
+    local failed = {}
+    for _i, file in ipairs(Settings.FILES) do
+        local received = plan[file.name]
+        if received and file.name ~= Settings.ELZEVIR and not menuContext(file.name) then
+            util.makePath((ffiUtil.dirname(dataPath(file.name))))
+            local settings = open(file.name)
+            Settings.merge(file, settings.data, received)
+            settings:flush()
+            if not isSaved(settings) then table.insert(failed, file.name) end
+        end
+    end
+
+    local simple = SimpleMenu.isEnabled()
+    if plan[Settings.ELZEVIR] then simple = plan[Settings.ELZEVIR].simple_mode end
+    local ok = SimpleMenu.disable()
+    for context, name in pairs(Settings.MENU_ORDER) do
+        if plan[name] and ok then ok = SimpleMenu.writeUserFile(context, dump(plan[name], nil, true)) end
+    end
+    if simple and ok then ok = SimpleMenu.enable() end
+    if not ok then table.insert(failed, "menus") end
+    return failed
+end
+
+return Backup

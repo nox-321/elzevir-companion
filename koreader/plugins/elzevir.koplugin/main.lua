@@ -1,8 +1,14 @@
 --[[
-Plugin Elzevir — « Configurer Elzevir » : catalogue OPDS et synchronisation de la progression,
-en une seule fenêtre. Installation : voir device/README.md.
+Plugin Elzevir — installation : voir device/README.md.
 
-COMMENT ÇA MARCHE
+  · « Configurer Elzevir » : catalogue OPDS et synchronisation de la progression, en une seule
+    fenêtre ;
+  · mode simple : des menus courts, les mêmes dans la bibliothèque et en lecture
+    (`elzevirmenu.lua`) ;
+  · sauvegarde et restauration des réglages sur Elzevir (`elzevirbackup.lua`, et la liste de ce
+    qui peut voyager dans `elzevirsettings.lua`).
+
+COMMENT ÇA MARCHE — CONFIGURATION
   · Connexion à Elzevir (session à cookie), confirmation, écriture du catalogue, génération
     de la clé de synchronisation, écriture des réglages de progression, déconnexion.
     Rien n'est écrit sur la liseuse avant la confirmation.
@@ -12,13 +18,18 @@ COMMENT ÇA MARCHE
   · Le catalogue est écrit avant la génération de la clé : si l'écriture échoue, la clé des
     autres liseuses reste valable.
 
+COMMENT ÇA MARCHE — SAUVEGARDE
+  · L'adresse et les identifiants sont ceux du catalogue OPDS d'Elzevir.
+  · La restauration copie d'abord les réglages actuels, puis écrit après la fermeture de l'écran,
+    juste avant le redémarrage : KOReader et SimpleUI enregistrent encore en se fermant.
+
 LIMITES CONNUES
   · Le mot de passe est enregistré en clair dans `settings/opds.lua`, comme à la saisie
     manuelle, donc aussi dans la sauvegarde `opds.lua.avant-elzevir` si le catalogue y
     figurait déjà.
   · KOReader ne vérifie pas les certificats HTTPS (réglage par défaut de LuaSec) ; ce plugin
-    n'y change rien.
-  · Dépend d'API internes des plugins OPDS et kosync.
+    n'y change rien. Sauvegarder et restaurer de préférence sur un réseau de confiance.
+  · Dépend d'API internes des plugins OPDS et kosync, et de MenuSorter.
 
 Testé sur KOReader v2026.07.1 (émulateur Linux x86_64, 1404x1872).
 Licence : AGPL-3.0 (cohérente avec KOReader).
@@ -41,25 +52,29 @@ local function need(name, ...)
 end
 
 local ConfirmBox = need("ui/widget/confirmbox", "new")
-local Device = need("device", "hasSeamlessWifiToggle")
+local DataStorage = need("datastorage", "getSettingsDir")
+local Device = need("device", "hasSeamlessWifiToggle", "canRestart")
+local Event = need("ui/event", "new")
 local InfoMessage = need("ui/widget/infomessage", "new")
 local LuaSettings = need("luasettings", "open", "flush")
+local Menu = need("ui/widget/menu", "new")
 local MultiInputDialog = need("ui/widget/multiinputdialog", "new", "getFields", "onSwitchFocus")
 local NetworkMgr = need("ui/network/manager", "runWhenConnected")
 local PluginLoader = need("pluginloader")
 local Trapper = need("ui/trapper", "wrap", "confirm")
-local UIManager = need("ui/uimanager", "show", "close", "forceRePaint", "nextTick")
+local UIManager = need("ui/uimanager", "show", "close", "forceRePaint", "nextTick", "broadcastEvent",
+    "restartKOReader", "askForRestart", "quit")
 local WidgetContainer = need("ui/widget/container/widgetcontainer", "extend")
 local dump = need("dump")
 local filemanagerutil = need("apps/filemanager/filemanagerutil", "getHomeFolder")
-local http = need("socket.http", "request")
 local json = need("json")
 local lfs = need("libs/libkoreader-lfs", "attributes")
-local ltn12 = need("ltn12")
 local sha2 = need("ffi/sha2", "md5")
-local socket = need("socket", "skip")
-local socketutil = need("socketutil", "set_timeout", "reset_timeout")
 local util = need("util", "trim", "writeToFile")
+
+local Net = need("elzevirnet", "request")
+local SimpleMenu = need("elzevirmenu", "capture", "enable")
+local Backup = need("elzevirbackup", "create", "apply")
 
 if missing then
     logger.warn("elzevir: API de KOReader absente, configuration non proposée :", missing)
@@ -68,6 +83,7 @@ end
 
 local CATALOG_TITLE = "Elzevir"
 local CATALOG_PATH = "/opds/recent"
+local BACKUPS_PATH = "/device/backups"
 local BACKUP_SUFFIX = ".avant-elzevir"
 local CHECKSUM_BINARY = 0 -- CHECKSUM_METHOD.BINARY, local au plugin kosync
 local MAX_LISTED = 12     -- au-delà, la question déborderait de l'écran
@@ -76,15 +92,24 @@ local function message(text)
     UIManager:show(InfoMessage:new{ text = text })
 end
 
+local MONTHS = { "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc." }
+
+-- « 23 déc. 14:10 », à l'heure de la liseuse.
+local function formatDate(timestamp, with_year)
+    local date = os.date("*t", timestamp)
+    return string.format("%d %s %s%02d:%02d", date.day, MONTHS[date.month], with_year and date.year .. " " or "",
+        date.hour, date.min)
+end
+
 -- Affiche `text` pendant l'exécution (bloquante) de `func`.
 local function busy(text, func)
     local info = InfoMessage:new{ text = text, dismissable = false }
     UIManager:show(info)
     UIManager:forceRePaint()
-    local ok, a, b = pcall(func)
+    local ok, a, b, c = pcall(func)
     UIManager:close(info)
     if not ok then error(a, 0) end
-    return a, b
+    return a, b, c
 end
 
 --- Adresse et réseau
@@ -106,30 +131,8 @@ local function addressKey(address)
     return ((address or ""):gsub("^%a+://", ""):gsub("/+$", ""):lower())
 end
 
--- POST JSON. Renvoie le statut (nil sans réponse), le corps JSON (nil si autre chose) et les
--- en-têtes. Rien n'est journalisé : les échanges contiennent le mot de passe et la clé.
 local function post(url, payload, cookie)
-    local body = payload and json.encode(payload) or ""
-    local chunks = {}
-    socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT)
-    local ok, code, headers = pcall(function()
-        return socket.skip(1, http.request{
-            url = url,
-            method = "POST",
-            headers = {
-                ["Content-Type"] = "application/json",
-                ["Content-Length"] = tostring(#body),
-                ["Accept"] = "application/json",
-                ["Cookie"] = cookie,
-            },
-            source = ltn12.source.string(body),
-            sink = ltn12.sink.table(chunks),
-        })
-    end)
-    socketutil:reset_timeout()
-    if not ok or type(code) ~= "number" then return nil end
-    local decoded, data = pcall(json.decode, table.concat(chunks))
-    return code, decoded and type(data) == "table" and data or nil, headers or {}
+    return Net.request("POST", url, payload and json.encode(payload) or "", { Cookie = cookie })
 end
 
 -- Renvoie la session, ou nil et le message à afficher.
@@ -298,17 +301,279 @@ function Elzevir:checkPlugins()
 end
 
 function Elzevir:init()
-    if self:checkPlugins() then self.ui.menu:registerToMainMenu(self) end
+    self.can_configure = self:checkPlugins()
+    if not Elzevir.state then
+        Elzevir.state = LuaSettings:open(DataStorage:getSettingsDir() .. "/elzevir.lua")
+    end
+    self.ui.menu:registerToMainMenu(self)
+    if self.state:has("restored") then UIManager:nextTick(function() self:showRestored() end) end
 end
 
 function Elzevir:addToMainMenu(menu_items)
-    if not self.ui.opds then return end
-    menu_items.elzevir = {
-        text = "Configurer Elzevir",
-        sorting_hint = "tools",
-        callback = function() self:showWindow() end,
+    local entries = {
+        elzevir_sync = {
+            text = "Synchroniser maintenant",
+            callback = function() self:synchronize() end,
+        },
+        elzevir_setup = self.can_configure and self.ui.opds and {
+            text = "Configurer Elzevir",
+            callback = function() self:showWindow() end,
+        } or nil,
+        elzevir_backup = {
+            text = "Sauvegarder les réglages",
+            callback = function() self:backup() end,
+        },
+        elzevir_restore = {
+            text = "Restaurer une sauvegarde",
+            callback = function() self:chooseBackup() end,
+        },
+        elzevir_last_backup = {
+            text_func = function()
+                local date = self.state:readSetting("last_backup")
+                return "Dernière sauvegarde : " .. (date and formatDate(date) or "jamais")
+            end,
+            keep_menu_open = true,
+            callback = function() end,
+        },
+        elzevir_full_menus = {
+            text = "Afficher tous les menus",
+            keep_menu_open = true,
+            callback = function() self:setSimpleMode(false) end,
+        },
+        elzevir_library = self.ui.document and {
+            text = "Retour à la bibliothèque",
+            callback = function()
+                UIManager:nextTick(function() self.ui:handleEvent(Event:new("Home")) end)
+            end,
+        } or nil,
     }
+
+    if SimpleMenu.isEnabled() then
+        for id, entry in pairs(entries) do menu_items[id] = entry end
+        SimpleMenu.capture(self.ui.document and "reader" or "filemanager", menu_items, self.path)
+        return
+    end
+
+    local sub_items = {}
+    for _i, id in ipairs{ "elzevir_sync", "elzevir_setup", "elzevir_backup", "elzevir_restore", "elzevir_last_backup" } do
+        if entries[id] then table.insert(sub_items, entries[id]) end
+    end
+    sub_items[#sub_items].separator = true
+    table.insert(sub_items, {
+        text = "Activer le mode simple",
+        keep_menu_open = true,
+        callback = function() self:setSimpleMode(true) end,
+    })
+    menu_items.elzevir = { text = "Elzevir", sorting_hint = "tools", sub_item_table = sub_items }
 end
+
+-- La synchronisation est celle du patch `2-elzevir-sync.lua` (onglet de SimpleUI).
+function Elzevir:synchronize()
+    local sync = package.loaded["elzevir_sync"]
+    if type(sync) == "table" and type(sync.execute) == "function" then
+        sync.execute()
+    else
+        message("Synchronisation indisponible : copier le patch « 2-elzevir-sync.lua » (à jour) dans le dossier « patches » de KOReader.")
+    end
+end
+
+function Elzevir:setSimpleMode(enabled)
+    UIManager:show(ConfirmBox:new{
+        text = enabled
+            and "Activer le mode simple ?\n\nDes menus courts, les mêmes dans la bibliothèque et en lecture. Rien n'est désactivé.\n\nPour revenir en arrière : onglet Avancé, « Afficher tous les menus »."
+            or "Afficher tous les menus de KOReader ?\n\nPour retrouver le mode simple : Outils → Elzevir.",
+        cancel_text = "Annuler",
+        ok_text = enabled and "Activer" or "Afficher",
+        ok_callback = function()
+            local ok
+            if enabled then ok = SimpleMenu.enable() else ok = SimpleMenu.disable() end
+            if ok then
+                UIManager:askForRestart("Les menus changeront au redémarrage de KOReader.")
+            else
+                message("Fichiers de menus non modifiés : mémoire pleine ou en lecture seule ?")
+            end
+        end,
+    })
+end
+
+--- Sauvegarde et restauration
+
+-- Compte Elzevir enregistré pour le catalogue OPDS ; nil s'il n'y en a pas.
+function Elzevir:account()
+    local servers
+    if self.ui.opds then
+        self.ui.opds:loadSettings()
+        servers = self.ui.opds.servers
+    else
+        servers = LuaSettings:open(DataStorage:getSettingsDir() .. "/opds.lua"):readSetting("servers")
+    end
+    local found
+    for _i, server in ipairs(servers or {}) do
+        local address = type(server.url) == "string" and server.url:match("^(https?://.+)" .. CATALOG_PATH .. "/*$")
+        if address and (server.username or "") ~= "" and (server.password or "") ~= ""
+                and (not found or server.title == CATALOG_TITLE) then
+            found = { address = address, username = server.username, password = server.password }
+        end
+    end
+    return found
+end
+
+-- Appelle `callback` avec le compte, une fois connecté ; sinon propose de configurer.
+function Elzevir:withAccount(callback)
+    local account = self:account()
+    if account then
+        NetworkMgr:runWhenConnected(function() callback(account) end)
+    elseif self.can_configure and self.ui.opds then
+        self:offerSetup("Elzevir n'est pas configuré sur cette liseuse.")
+    else
+        message("Aucun catalogue Elzevir avec identifiant et mot de passe sur cette liseuse.")
+    end
+end
+
+function Elzevir:offerSetup(text)
+    UIManager:show(ConfirmBox:new{
+        text = text,
+        cancel_text = "Fermer",
+        ok_text = "Configurer Elzevir",
+        ok_callback = function() self:showWindow() end,
+    })
+end
+
+local function callBackups(account, method, path, body)
+    return Net.request(method, account.address .. BACKUPS_PATH .. path, body,
+        { Authorization = Net.basicAuth(account.username, account.password) })
+end
+
+-- Message d'échec commun aux trois appels.
+local function explainFailure(code, data, headers)
+    if not code then return "Serveur injoignable.\n\nVérifier la connexion Wi-Fi." end
+    if code == 401 then return "Identifiants refusés par Elzevir.\n\nRefaire « Configurer Elzevir »." end
+    if code == 429 then
+        return string.format("Trop de demandes. Réessayer dans %d min.",
+            math.ceil((tonumber(headers["retry-after"]) or 900) / 60))
+    end
+    if code == 404 then return "Sauvegarde introuvable, ou version d'Elzevir trop ancienne." end
+    local detail = data and type(data.error) == "string" and "\n\n" .. data.error:sub(1, 200) or ""
+    return string.format("Échec : le serveur a répondu %d.%s", code, detail)
+end
+
+function Elzevir:backup()
+    self:withAccount(function(account)
+        UIManager:broadcastEvent(Event:new("FlushSettings"))
+        local code, data, headers, refused
+        local ok, failure = pcall(busy, "Sauvegarde des réglages…", function()
+            local body, problem, cause = Backup.create()
+            if not body then
+                if cause then logger.warn("elzevir: sauvegarde impossible", cause) end
+                return problem
+            end
+            refused = problem
+            code, data, headers = callBackups(account, "POST", "", body)
+        end)
+        if not ok then
+            logger.warn("elzevir: sauvegarde interrompue", failure)
+            failure = "La sauvegarde a échoué (voir crash.log)."
+        elseif not failure and (code ~= 201 or not data) then
+            failure = explainFailure(code, data, headers)
+        end
+        if failure then return message(failure) end
+        self.state:saveSetting("last_backup", tonumber(data.created_at) or os.time())
+        self.state:flush()
+        message("Réglages sauvegardés sur Elzevir." .. (refused > 0
+            and string.format("\n\nNon sauvegardés : %d réglages propres à cette liseuse (dossiers, fichiers, adresses).", refused) or ""))
+    end)
+end
+
+function Elzevir:chooseBackup()
+    self:withAccount(function(account)
+        local code, data, headers = busy("Lecture des sauvegardes…", function()
+            return callBackups(account, "GET", "")
+        end)
+        if code ~= 200 or not data then return message(explainFailure(code, data, headers)) end
+        local items, menu = {}, nil
+        for _i, backup in ipairs(data) do
+            if type(backup) == "table" and type(backup.id) == "number" and type(backup.created_at) == "number" then
+                local label = formatDate(backup.created_at, true) .. " — " .. tostring(backup.device):sub(1, 80)
+                table.insert(items, {
+                    text = label,
+                    mandatory = tostring(backup.koreader_version):sub(1, 40),
+                    callback = function()
+                        self:confirmRestore(account, backup.id, label, function() UIManager:close(menu) end)
+                    end,
+                })
+            end
+        end
+        if #items == 0 then return message("Aucune sauvegarde sur Elzevir.") end
+        menu = Menu:new{
+            title = "Restaurer une sauvegarde",
+            item_table = items,
+            is_popout = false,
+            is_borderless = true,
+            covers_fullscreen = true,
+            close_callback = function() UIManager:close(menu) end,
+        }
+        UIManager:show(menu)
+    end)
+end
+
+function Elzevir:confirmRestore(account, id, label, close_list)
+    local code, document, headers = busy("Lecture de la sauvegarde…", function()
+        return callBackups(account, "GET", string.format("/%d", id))
+    end)
+    if code ~= 200 then return message(explainFailure(code, document, headers)) end
+    local ok, plan = pcall(Backup.parse, document)
+    if not ok or not plan then return message("Sauvegarde illisible : rien n'a été modifié.") end
+
+    local text = "Restaurer cette sauvegarde ?\n\n" .. label
+        .. "\n\nLes réglages actuels de KOReader et de SimpleUI seront remplacés ; une copie en est gardée sur la liseuse. Livres, progression, mots de passe et Wi-Fi ne changent pas."
+    if document.koreader_version ~= require("version"):getCurrentRevision() then
+        text = text .. "\n\nATTENTION : sauvegarde faite avec une autre version de KOReader."
+    end
+    UIManager:show(ConfirmBox:new{
+        text = text .. "\n\nKOReader redémarrera.",
+        cancel_text = "Annuler",
+        ok_text = "Restaurer",
+        ok_callback = function()
+            UIManager:broadcastEvent(Event:new("FlushSettings"))
+            local copied, folder = pcall(Backup.copyCurrent)
+            if not copied or not folder then
+                return message("Copie des réglages actuels impossible (mémoire pleine ?). Rien n'a été modifié.")
+            end
+            close_list()
+            self.ui.menu:exitOrRestart(function()
+                local applied, failed = pcall(Backup.apply, plan)
+                if not applied then
+                    logger.warn("elzevir: restauration interrompue", failed)
+                    failed = { "voir crash.log" }
+                end
+                self.state:saveSetting("restored", { folder = folder, failed = failed })
+                self.state:flush()
+                if Device:canRestart() then UIManager:restartKOReader() else UIManager:quit() end
+            end)
+        end,
+    })
+end
+
+-- Bilan, au premier démarrage qui suit une restauration.
+function Elzevir:showRestored()
+    local restored = self.state:readSetting("restored")
+    if not restored then return end
+    self.state:delSetting("restored")
+    self.state:flush()
+    local text = "Réglages restaurés."
+    if #restored.failed > 0 then
+        text = "Restauration incomplète : " .. table.concat(restored.failed, ", ") .. "."
+    end
+    text = text .. "\n\nCopie des réglages précédents :\n" .. restored.folder
+    local progress = LuaSettings:open(DataStorage:getSettingsDir() .. "/kosync.lua"):readSetting("settings") or {}
+    if self.can_configure and self.ui.opds and not (self:account() and progress.userkey) then
+        self:offerSetup(text .. "\n\nLes mots de passe et les clés ne sont jamais sauvegardés : il reste à configurer Elzevir.")
+    else
+        message(text)
+    end
+end
+
+--- Configuration
 
 -- Étapes 3 à 9 de la spec. Renvoie les lignes du bilan et vrai si tout a réussi ; rien en cas
 -- de renoncement.

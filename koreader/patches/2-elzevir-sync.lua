@@ -138,6 +138,9 @@ local function execute()
     end)
 end
 
+-- Pour « Synchroniser maintenant » du plugin Elzevir, avec ou sans SimpleUI.
+package.loaded["elzevir_sync"] = { execute = execute }
+
 local function register()
     local enabled = {}
     for _i, plugin in ipairs(PluginLoader.enabled_plugins or {}) do
