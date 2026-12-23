@@ -83,6 +83,24 @@ Supprimer le fichier et redémarrer. Aucun réglage n'est modifié en base, rien
 | Modules | `ReaderView` est dans `apps/reader/modules/readerview` (un mauvais chemin fait échouer le patch, KOReader affiche alors « Error applying patch »). |
 | Divers | `require("ui/screen")` n'existe pas dans cette version : utiliser `Device.screen`. |
 
+## 3. Le patch `2-elzevir-sync.lua`
+
+Ajoute l'action **Synchroniser** au choix des onglets de SimpleUI. Un appui lance la synchronisation forcée
+des catalogues OPDS : les livres cochés « Synchroniser » dans Elzevir sont téléchargés, puis décochés.
+
+1. Copier `patches/2-elzevir-sync.lua` au même endroit que le patch précédent, puis redémarrer KOReader.
+2. Dans le catalogue OPDS de KOReader (une seule fois) : cocher la synchronisation du catalogue Elzevir
+   (`…/opds/recent`) et choisir le dossier de synchronisation dans le menu du catalogue.
+3. Dans les réglages de la barre de navigation de SimpleUI → **Onglets**, ajouter **Synchroniser**.
+   La barre accepte 6 onglets (4 avec la pagination dans la barre).
+
+À savoir :
+
+- un fichier de même nom déjà présent est écrasé sans confirmation ;
+- 50 fichiers au plus par catalogue et par synchro (réglable dans le menu du catalogue OPDS) ;
+- à 6 onglets, le libellé est tronqué (« Synchron… ») ;
+- avant de supprimer le patch, retirer l'onglet ; sinon SimpleUI l'écarte lui-même au démarrage suivant.
+
 ---
 
 ## Versions figées et assemblage
