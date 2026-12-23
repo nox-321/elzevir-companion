@@ -39,7 +39,7 @@ git -C device/upstream/koreader checkout v2026.07.1
 
 | Fichier | Rôle | Dépendances internes KOReader |
 |---|---|---|
-| `2-elzevir-topbar.lua` | barre haute : titre centré + heure à droite, sans trait | `ReaderView:paintTo`, `Device.screen`, `UIManager:setDirty`, `document:setPageMargins` |
+| `2-elzevir-topbar.lua` | barre haute : titre centré + heure à droite, sans trait | `ReaderUI:init`, `ReaderView:paintTo`, `Device.screen`, `UIManager:setDirty`, `CreDocument:setPageMargins` |
 
 Règle : chaque patch doit **au moins** être chargé sans erreur et laisser les entrées fonctionnelles
 (tap → menu). Un patch qui bloque les entrées est un bug bloquant (déjà arrivé une fois, cf. README).
@@ -59,3 +59,4 @@ Règle : chaque patch doit **au moins** être chargé sans erreur et laisser les
 | Date | KOReader | SimpleUI | Résultat |
 |---|---|---|---|
 | 2026-12-23 | v2026.07.1 | b931143 | ✅ barre haute (rendu + entrées), OPDS (401/200, synchro `/opds/recent`, 4 téléchargements), flag « Synchroniser » |
+| 2026-12-23 | v2026.07.1 | cdb3a87 | ✅ émulateur seul (1404×1872) : barre haute (marge réelle, réglages, rotation, entrées). ⏳ à valider sur l'appareil |

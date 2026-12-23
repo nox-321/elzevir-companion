@@ -1,7 +1,7 @@
 --[[
 Elzevir — barre haute « titre centré + heure à droite », sans trait de séparation.
 
-Testée sur KOReader v2026.07.1 (émulateur Linux x86_64, 600x800) : rendu ET entrées vérifiés.
+Testée sur KOReader v2026.07.1 (émulateur Linux x86_64, 600x800 et 1404x1872) : rendu ET entrées vérifiés.
 
 INSTALLATION
   Copier ce fichier dans le dossier « patches » de KOReader :
@@ -25,14 +25,24 @@ COMMENT ÇA MARCHE (et le piège à ne pas reproduire)
   ⚠ NE PAS utiliser UIManager:show() : cela empile un widget plein écran qui
   capture TOUTES les entrées (taps, gestes, boutons) et rend KOReader inutilisable.
 
+  La hauteur de la barre s'ajoute à la marge haute au moment où KOReader applique
+  les marges (CreDocument:setPageMargins, appelé seulement par ReaderTypeset avec
+  des valeurs absolues) : elle survit donc aux changements de marges, de police,
+  de barre d'état et à la rotation, sans cumul ni second rendu à l'ouverture.
+  Les réglages du livre gardent la marge choisie par l'utilisateur.
+  ⚠ Mesurer le cadre de la barre, PAS le TopContainer qui l'enveloppe : sa taille
+  est celle de l'écran, et crengine plafonne alors la marge à 1/3 de la hauteur.
+
 LIMITES CONNUES
-  · Rotation / changement de taille d'écran non géré en cours de session.
+  · Mode défilement continu : crengine n'y applique pas de marge haute, la barre
+    recouvre le haut du texte.
   · Le titre est tronqué avec « … » s'il dépasse un tiers de la largeur.
   · Dépend d'API internes : une mise à jour majeure de KOReader peut le casser.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
+local CreDocument = require("document/credocument")
 local Device = require("device")
 local Font = require("ui/font")
 local FrameContainer = require("ui/widget/container/framecontainer")
@@ -54,7 +64,7 @@ local FONT_SIZE = 14
 local CLOCK_REFRESH_S = 20
 local CLOCK_RIGHT_MARGIN = 5   -- px (mis à l'échelle de l'écran), en plus du padding du cadre
 
-local state = { bar = nil, clock = nil, tick = nil, ui = nil }
+local state = { bar = nil, bar_w = nil, clock = nil, tick = nil, ui = nil }
 
 local function bookTitle(ui)
     if ui.doc_props then
@@ -63,14 +73,15 @@ local function bookTitle(ui)
     return ""
 end
 
-local function buildBar(ui)
-    local screen = Screen:getSize()
+-- Cadre de la barre (sa hauteur est celle à réserver) et widget de l'heure.
+local function buildFrame(title)
+    local screen_w = Screen:getWidth()
     local face = Font:getFace("cfont", FONT_SIZE)
     local pad = Size.padding.small
-    local cell_w = math.floor((screen.w - 2 * pad) / 3)
+    local cell_w = math.floor((screen_w - 2 * pad) / 3)
 
     local title_w = TextWidget:new{
-        text = bookTitle(ui),
+        text = title,
         face = face,
         bold = true,
         max_width = cell_w - pad,
@@ -106,7 +117,19 @@ local function buildBar(ui)
         row,
     }
 
-    return TopContainer:new{ dimen = screen, frame }, clock_w
+    return frame, clock_w
+end
+
+local function buildBar()
+    local frame, clock_w = buildFrame(bookTitle(state.ui))
+    state.bar = TopContainer:new{ dimen = Screen:getSize(), frame }
+    state.bar_w = Screen:getWidth()
+    state.clock = clock_w
+end
+
+local function barHeight()
+    local ok, frame = pcall(buildFrame, "")
+    return ok and frame:getSize().h or 0
 end
 
 local function stopClock()
@@ -119,6 +142,7 @@ end
 local function removeBar()
     stopClock()
     state.bar = nil
+    state.bar_w = nil
     state.clock = nil
     state.ui = nil
 end
@@ -132,26 +156,13 @@ end
 local function install(ui)
     removeBar()
 
-    local ok, bar, clock_w = pcall(buildBar, ui)
-    if not ok or not bar then
-        logger.warn("elzevir-topbar: construction impossible, barre désactivée")
+    state.ui = ui
+    local ok, err = pcall(buildBar)
+    if not ok then
+        logger.warn("elzevir-topbar: construction impossible, barre désactivée", err)
+        removeBar()
         return
     end
-
-    -- Réserver la hauteur de la barre pour que le texte ne passe pas dessous
-    local margins = ui.document:getPageMargins()
-    if margins then
-        ui.document:setPageMargins(
-            margins["left"] or 0,
-            (margins["top"] or 0) + bar:getSize().h,
-            margins["right"] or 0,
-            margins["bottom"] or 0
-        )
-    end
-
-    state.bar = bar
-    state.clock = clock_w
-    state.ui = ui
 
     local function tick()
         if not state.clock then return end
@@ -161,9 +172,16 @@ local function install(ui)
             state.clock:setText(now)
             repaint()
         end
-        state.tick = UIManager:scheduleIn(CLOCK_REFRESH_S, tick)
+        UIManager:scheduleIn(CLOCK_REFRESH_S, tick)
     end
-    state.tick = UIManager:scheduleIn(CLOCK_REFRESH_S, tick)
+    state.tick = tick   -- scheduleIn ne renvoie rien : on annule par la fonction elle-même
+    UIManager:scheduleIn(CLOCK_REFRESH_S, tick)
+end
+
+-- Réserver la hauteur de la barre pour que le texte ne passe pas dessous.
+local orig_margins = CreDocument.setPageMargins
+CreDocument.setPageMargins = function(self, left, top, right, bottom)
+    return orig_margins(self, left, top + barHeight(), right, bottom)
 end
 
 -- Peinture : on dessine la barre par-dessus la page, dans le même blitbuffer.
@@ -172,6 +190,9 @@ local orig_paint = ReaderView.paintTo
 ReaderView.paintTo = function(self, bb, x, y)
     orig_paint(self, bb, x, y)
     if state.bar then
+        if state.bar_w ~= Screen:getWidth() then   -- rotation ou redimensionnement
+            buildBar()
+        end
         state.bar:paintTo(bb, x, y)
     end
 end

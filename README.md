@@ -65,9 +65,9 @@ Supprimer le fichier et redémarrer. Aucun réglage n'est modifié en base, rien
 
 ### Limites connues
 
-- Rotation / changement de taille d'écran non géré en cours de session (redémarrer KOReader).
+- Mode défilement continu : aucune marge haute n'y est appliquée, la barre recouvre le haut du texte.
 - Dépend d'API internes : une mise à jour majeure de KOReader peut le casser.
-- Testé sur **v2026.07.1** (émulateur Linux x86_64 600×800), **entrées vérifiées** : un tap en haut
+- Testé sur **v2026.07.1** (émulateur Linux x86_64, 600×800 et 1404×1872), **entrées vérifiées** : un tap en haut
   ouvre bien le menu KOReader.
 
 ### Détails techniques (pour plus tard)
@@ -78,7 +78,8 @@ Supprimer le fichier et redémarrer. Aucun réglage n'est modifié en base, rien
 | Bon mécanisme de peinture | `ReaderView:paintTo` : on appelle l'original puis on peint la barre par-dessus, dans le même blitbuffer. C'est exactement ce que fait `ReaderFooter` (`ReaderView` peint `self[2] = footer`). Aucun impact sur les entrées. |
 | Ne pas insérer dans l'arbre | `WidgetContainer:paintTo` ne peint **que `self[1]`** : un enfant ajouté à `ReaderUI` n'est jamais dessiné. |
 | Rafraîchissement | `UIManager:setDirty(ui, "ui")` sur le `ReaderUI` : c'est lui le widget de pile, et sa repeinte redessine la page **et** notre barre. |
-| Marge | `document:setPageMargins()` avec la hauteur de la barre ajoutée à la marge haute. |
+| Marge | Hauteur de la barre ajoutée à la marge haute dans `CreDocument:setPageMargins`, par où passe chaque changement de réglage : pas de cumul, et rien n'est écrit dans les réglages du livre. |
+| **⚠ Hauteur de la barre** | Mesurer le cadre, pas le `TopContainer` : sa taille est celle de l'écran, et crengine plafonne alors la marge à 1/3 de la hauteur (tiers haut vide, pagination fausse). |
 | Modules | `ReaderView` est dans `apps/reader/modules/readerview` (un mauvais chemin fait échouer le patch, KOReader affiche alors « Error applying patch »). |
 | Divers | `require("ui/screen")` n'existe pas dans cette version : utiliser `Device.screen`. |
 
