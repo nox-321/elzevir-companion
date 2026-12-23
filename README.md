@@ -167,7 +167,7 @@ restent configurés.
 ## Versions figées et assemblage
 
 Tout ce qui tourne sur la liseuse est épinglé dans **[`VERSIONS.md`](VERSIONS.md)** : KOReader `v2026.07.1`
-(+ empreinte SHA-256 de l'archive officielle), SimpleUI au commit `b931143` du **fork `nox-321`**
+(+ empreinte SHA-256 de l'archive officielle), SimpleUI au commit `cdb3a87` du **fork `nox-321`**
 (sous-module `device/upstream/simpleui.koplugin`), et le plugin et les patches de ce dossier.
 
 Pour produire une arborescence prête à copier sur la liseuse, exactement à ces versions :
@@ -177,8 +177,21 @@ git submodule update --init --recursive
 ./device/install.sh
 ```
 
-Le script vérifie le commit du sous-module, télécharge l'archive KOReader, **contrôle son sha256**, puis
-assemble dans `build/device/` : KOReader + SimpleUI du fork + notre plugin + nos patches. `build/` n'est pas versionné.
+Sous Windows (PowerShell 5.1, fourni avec Windows 10 et 11, ou PowerShell 7), installer d'abord
+[Git pour Windows](https://git-scm.com/download/win), puis :
+
+```bat
+git submodule update --init --recursive
+device\install.bat
+```
+
+`install.bat` peut aussi être lancé par double-clic : il exécute `install.ps1` sans modifier la stratégie
+d'exécution de Windows et garde la fenêtre ouverte à la fin. `device\install.bat -Force` (`--force` pour
+`install.sh`) retélécharge l'archive KOReader.
+
+Les deux scripts font la même chose : ils vérifient le commit du sous-module, téléchargent l'archive KOReader,
+**contrôlent son sha256**, puis assemblent dans `build/device/` : KOReader + SimpleUI du fork + notre plugin +
+nos patches. `build/` n'est pas versionné.
 
 Aucune mise à jour amont ne s'applique sans mettre à jour `VERSIONS.md` et revalider le rendu **et les
 entrées** sur l'émulateur (procédure complète dans §4 de `VERSIONS.md`).

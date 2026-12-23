@@ -12,7 +12,7 @@ KO_TAG="v2026.07.1"
 KO_ASSET="koreader-pocketbook-${KO_TAG}.zip"
 KO_SHA256="e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb"
 KO_URL="https://github.com/koreader/koreader/releases/download/${KO_TAG}/${KO_ASSET}"
-SIMPLEUI_COMMIT="b931143"
+SIMPLEUI_COMMIT="cdb3a87"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/build/device"

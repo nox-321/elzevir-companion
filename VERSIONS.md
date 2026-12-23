@@ -3,7 +3,8 @@
 Tout ce qui tourne sur la liseuse est **épinglé ici**. Aucune mise à jour n'est appliquée sans mettre ce
 tableau à jour et revalider les patches.
 
-Dernière validation : **2026-12-23**, sur émulateur Linux x86_64 + appareil réel (`PBInkPad4`, 1404×1872).
+Dernière validation : **2026-12-23**, sur émulateur Linux x86_64 (1404×1872). Sur l'appareil réel (`PBInkPad4`), seul
+SimpleUI `b931143` a été validé (cf. §5).
 
 ---
 
@@ -13,7 +14,7 @@ Dernière validation : **2026-12-23**, sur émulateur Linux x86_64 + appareil r�
 |---|---|---|---|
 | **KOReader** | `v2026.07.1` | release GitHub `koreader/koreader` (asset `koreader-pocketbook-v2026.07.1.zip`) | AGPL-3.0 |
 | ↳ empreinte de l'archive | `sha256:e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb` (38 Mo) | — | — |
-| **SimpleUI** | commit `b931143` (2026-12-22) — « fix(focus): let the D-pad enter the bar again… » | **fork** `nox-321/simpleui.koplugin` (amont : `doctorhetfield-cmd/simpleui.koplugin`) | GPL-3.0 |
+| **SimpleUI** | commit `cdb3a87` (2026-12-23) — « feat(library): rafraîchir la bibliothèque (action + hook OPDS) » | **fork** `nox-321/simpleui.koplugin` (amont : `doctorhetfield-cmd/simpleui.koplugin`) | GPL-3.0 |
 | **Patches Elzevir** | voir §3 | ce dépôt, `device/koreader/patches/` | AGPL-3.0 (compatibles) |
 | Firmware liseuse | `V743g.6.11.2419` (PocketBook 611) | Vivlio | propriétaire |
 
@@ -62,3 +63,4 @@ Règle : chaque patch doit **au moins** être chargé sans erreur et laisser les
 |---|---|---|---|
 | 2026-12-23 | v2026.07.1 | b931143 | ✅ barre haute (rendu + entrées), OPDS (401/200, synchro `/opds/recent`, 4 téléchargements), flag « Synchroniser » |
 | 2026-12-23 | v2026.07.1 | cdb3a87 | ✅ émulateur seul (1404×1872) : barre haute (marge réelle, réglages, rotation, entrées), action « Synchroniser » (ajout, redémarrage, téléchargement, erreurs, entrées). ⏳ à valider sur l'appareil |
+| 2026-12-23 | v2026.07.1 | cdb3a87 | ⚠ émulateur seul : la bibliothèque se redessine après l'onglet « Synchroniser », l'action « Refresh Library » et un téléchargement à l'unité, **pas après la synchro native du catalogue OPDS** (idem avec b931143, où l'onglet ne rafraîchissait pas non plus) ; cf. `docs/ETAT.md` §8.1 |
