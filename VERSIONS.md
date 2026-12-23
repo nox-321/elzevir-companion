@@ -41,6 +41,7 @@ git -C device/upstream/koreader checkout v2026.07.1
 |---|---|---|
 | `2-elzevir-topbar.lua` | barre haute : titre centré + heure à droite, sans trait | `ReaderUI:init`, `ReaderView:paintTo`, `Device.screen`, `UIManager:setDirty`, `CreDocument:setPageMargins` |
 | `2-elzevir-sync.lua` | action « Synchroniser » (synchro OPDS forcée) proposée dans les onglets de SimpleUI | `PluginLoader:loadPlugins`, `NetworkMgr:runWhenConnected`, `Trapper` ; OPDS : `loadSettings`, `fetchFeed`, `fillPendingSyncs`, `downloadPendingSyncs`, `pending_syncs` ; SimpleUI : `QA.register`, `refreshLibrary` |
+| plugin `elzevir.koplugin` | « Configurer Elzevir » : catalogue OPDS et progression en une fenêtre | `PluginLoader.enabled_plugins`, `NetworkMgr:runWhenConnected`, `Trapper` ; OPDS : `loadSettings`, `servers`, `pending_syncs` ; kosync : `settings_obj`, `default_settings`, `registerEvents`, `getProgress`, `KOSyncQueue` |
 
 Règle : chaque patch doit **au moins** être chargé sans erreur et laisser les entrées fonctionnelles
 (tap → menu). Un patch qui bloque les entrées est un bug bloquant (déjà arrivé une fois, cf. README).

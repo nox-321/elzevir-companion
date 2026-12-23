@@ -91,6 +91,7 @@ des catalogues OPDS : les livres marqués « Envoyer à la liseuse » dans Elzev
 1. Copier `patches/2-elzevir-sync.lua` au même endroit que le patch précédent, puis redémarrer KOReader.
 2. Dans le catalogue OPDS de KOReader (une seule fois) : cocher la synchronisation du catalogue Elzevir
    (`…/opds/recent`) et choisir le dossier de synchronisation dans le menu du catalogue.
+   Le plugin Elzevir (§ 4) s'en charge.
 3. Dans les réglages de la barre de navigation de SimpleUI → **Onglets**, ajouter **Synchroniser**.
    La barre accepte 6 onglets (4 avec la pagination dans la barre).
 
@@ -101,13 +102,73 @@ des catalogues OPDS : les livres marqués « Envoyer à la liseuse » dans Elzev
 - à 6 onglets, le libellé est tronqué (« Synchron… ») ;
 - avant de supprimer le patch, retirer l'onglet ; sinon SimpleUI l'écarte lui-même au démarrage suivant.
 
+## 4. Le plugin « Elzevir »
+
+Une seule fenêtre pour configurer le catalogue OPDS et la synchronisation de la progression, sans recopier la
+clé de synchronisation.
+
+### Installation
+
+1. Brancher la liseuse en USB.
+2. Copier le **dossier** `plugins/elzevir.koplugin` dans le dossier `plugins/` de KOReader :
+
+   | Appareil | Chemin |
+   |---|---|
+   | Vivlio / PocketBook | `applications/koreader/plugins/` |
+   | Kobo | `.adds/koreader/plugins/` |
+
+3. Redémarrer KOReader.
+
+### Utilisation
+
+Menu supérieur → Outils → **Configurer Elzevir** (deuxième page du menu), depuis l'explorateur ou en lecture.
+Saisir l'adresse (`https://` est ajouté s'il manque), l'identifiant et le mot de passe, puis **Configurer**.
+
+- La **clé de synchronisation est remplacée** : les autres liseuses doivent être reconfigurées. C'est demandé avant.
+- Les autres catalogues OPDS sont gardés, sauf demande contraire. Une liseuse neuve en contient six, fournis par
+  KOReader.
+- « Action quand le Wi-Fi est coupé » passe sur « activer », sans quoi KOReader refuse la synchronisation
+  automatique.
+- Le dossier de synchronisation déjà choisi est conservé ; à défaut, c'est le dossier d'accueil.
+- Les réglages prennent effet sans redémarrer. En cas d'échec, la fenêtre garde la saisie : corriger et recommencer.
+
+Retrouver les anciens catalogues : KOReader fermé, remplacer `settings/opds.lua` par
+`settings/opds.lua.avant-elzevir`. Cette copie date de la première configuration et n'est jamais écrasée.
+
+### Désactivation
+
+Outils → Plus d'outils → Gestion des modules d'extension → **second** « Plugins intégrés » (la traduction française
+donne le même nom aux deux listes) → décocher **Elzevir**, puis redémarrer. Le catalogue et la progression
+restent configurés.
+
+### Limites connues
+
+- Le mot de passe est enregistré en clair dans `settings/opds.lua`, comme à la saisie manuelle.
+- **KOReader ne vérifie pas les certificats HTTPS** (tous plugins confondus) : la connexion est chiffrée, mais un
+  faux serveur ne serait pas détecté. Éviter les Wi-Fi publics.
+- L'entrée de menu disparaît si le plugin OPDS ou « Synchronisation de la progression » est désactivé ; une ligne
+  `elzevir:` de `crash.log` le signale.
+- Dépend d'API internes : une mise à jour majeure de KOReader peut le casser.
+- Testé sur **v2026.07.1** (émulateur Linux x86_64, 1404×1872), avec et sans SimpleUI. À valider sur la Vivlio :
+  clavier, activation du Wi-Fi, HTTPS.
+
+### Détails techniques (pour plus tard)
+
+| Point | Ce qu'il faut savoir |
+|---|---|
+| Réglages OPDS | Passer par `ui.opds` (`loadSettings`, `settings`, `servers`) : écrire le fichier à côté serait écrasé par l'instance chargée. |
+| Réglages kosync | `settings_obj` est partagé par la **classe** du plugin, qui n'a pas d'instance hors lecture : la prendre dans `PluginLoader.enabled_plugins`. |
+| **⚠ `auto_sync`** | kosync le coupe au démarrage si « Action quand le Wi-Fi est coupé » n'est pas sur « activer ». |
+| `LuaSettings:flush` | Ne signale pas un échec d'écriture : relire le fichier. |
+| Session Elzevir | Cookie `elzevir_session` à renvoyer soi-même ; le serveur n'exige ni `Origin` ni autre en-tête que `Content-Type: application/json`. |
+
 ---
 
 ## Versions figées et assemblage
 
 Tout ce qui tourne sur la liseuse est épinglé dans **[`VERSIONS.md`](VERSIONS.md)** : KOReader `v2026.07.1`
 (+ empreinte SHA-256 de l'archive officielle), SimpleUI au commit `b931143` du **fork `nox-321`**
-(sous-module `device/upstream/simpleui.koplugin`), et les patches de ce dossier.
+(sous-module `device/upstream/simpleui.koplugin`), et le plugin et les patches de ce dossier.
 
 Pour produire une arborescence prête à copier sur la liseuse, exactement à ces versions :
 
@@ -117,7 +178,7 @@ git submodule update --init --recursive
 ```
 
 Le script vérifie le commit du sous-module, télécharge l'archive KOReader, **contrôle son sha256**, puis
-assemble dans `build/device/` : KOReader + SimpleUI du fork + nos patches. `build/` n'est pas versionné.
+assemble dans `build/device/` : KOReader + SimpleUI du fork + notre plugin + nos patches. `build/` n'est pas versionné.
 
 Aucune mise à jour amont ne s'applique sans mettre à jour `VERSIONS.md` et revalider le rendu **et les
 entrées** sur l'émulateur (procédure complète dans §4 de `VERSIONS.md`).
