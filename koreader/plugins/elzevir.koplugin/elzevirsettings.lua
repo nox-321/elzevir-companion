@@ -193,7 +193,7 @@ local function classifyMenuOrder()
 end
 
 local function classifyElzevir(key)
-    if key == "simple_mode" then return "boolean" end
+    if key == "simple_mode" or key == "topbar" then return "boolean" end
 end
 
 --- Examen des valeurs

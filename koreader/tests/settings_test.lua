@@ -50,5 +50,9 @@ Settings.merge(reader, disabled, { plugins_disabled = { elzevir = true, calibre 
 check("module désactivé ici le reste", disabled.plugins_disabled.ssh == true and disabled.plugins_disabled.calibre == true)
 check("Elzevir jamais désactivé par une restauration", disabled.plugins_disabled.elzevir == nil)
 
+local elzevir = Settings.filter(files["settings/elzevir"], { topbar = false, simple_mode = true, keep_patches = true, last_backup = 1 })
+check("barre du haut et mode simple sauvegardés", elzevir.topbar == false and elzevir.simple_mode == true)
+check("état propre à la liseuse écarté", elzevir.keep_patches == nil and elzevir.last_backup == nil)
+
 print(failures == 0 and "tri des réglages : OK" or (failures .. " échec(s)"))
 os.exit(failures == 0 and 0 or 1)

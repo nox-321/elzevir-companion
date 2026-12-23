@@ -5,7 +5,7 @@
 #   ./device/install.sh            # assemble dans build/device
 #   ./device/install.sh --force    # retélécharge l'archive KOReader
 #
-# Sortie : build/device/applications/koreader/{plugins/{simpleui,elzevir}.koplugin,patches/*.lua}
+# Sortie : build/device/applications/koreader/{plugins/{simpleui,elzevir}.koplugin
 set -euo pipefail
 
 KO_TAG="v2026.07.1"
@@ -18,7 +18,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/build/device"
 CACHE="${ROOT}/build/.cache"
 SUBMODULE="${ROOT}/device/upstream/simpleui.koplugin"
-PATCHES="${ROOT}/device/koreader/patches"
 PLUGINS="${ROOT}/device/koreader/plugins"
 
 say() { printf '%s\n' "$*"; }
@@ -62,19 +61,14 @@ rm -rf "${OUT}/applications/koreader/plugins/simpleui.koplugin/.git"
 # Nos plugins
 cp -a "${PLUGINS}"/*.koplugin "${OUT}/applications/koreader/plugins/"
 
-# Nos patches
-mkdir -p "${OUT}/applications/koreader/patches"
-cp -a "${PATCHES}"/*.lua "${OUT}/applications/koreader/patches/"
-
 # --- 4. Récapitulatif ---------------------------------------------------------
 say ""
 say "Arborescence prête : ${OUT}"
 say "  KOReader   ${KO_TAG}"
 say "  SimpleUI   ${SIMPLEUI_COMMIT} (fork nox-321)"
 say "  Plugins    $(cd "${PLUGINS}" && ls -1d *.koplugin 2>/dev/null | tr '\n' ' ')"
-say "  Patches    $(cd "${PATCHES}" && ls -1 *.lua 2>/dev/null | tr '\n' ' ')"
 say ""
 say "Copier le CONTENU de ${OUT}/ sur la racine de la liseuse (fusion), puis :"
-say "  1. vérifier que applications/koreader/crash.log contient « Applying patch: ./patches/ »"
+say "  1. vérifier que le menu Outils contient « Elzevir », et retirer les anciens patchs s'il le propose"
 say "  2. tester un tap en haut de page (menu) AVANT de lire"
 say "  3. éjecter proprement le périphérique"

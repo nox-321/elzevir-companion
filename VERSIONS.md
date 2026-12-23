@@ -1,7 +1,7 @@
 # Versions figées — liseuse (Vivlio InkPad 4)
 
 Tout ce qui tourne sur la liseuse est **épinglé ici**. Aucune mise à jour n'est appliquée sans mettre ce
-tableau à jour et revalider les patches.
+tableau à jour et revalider le plugin.
 
 Dernière validation : **2026-12-23**, sur émulateur Linux x86_64 (1404×1872). Sur l'appareil réel (`PBInkPad4`), seul
 SimpleUI `b931143` a été validé (cf. §5).
@@ -15,13 +15,13 @@ SimpleUI `b931143` a été validé (cf. §5).
 | **KOReader** | `v2026.07.1` | release GitHub `koreader/koreader` (asset `koreader-pocketbook-v2026.07.1.zip`) | AGPL-3.0 |
 | ↳ empreinte de l'archive | `sha256:e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb` (38 Mo) | — | — |
 | **SimpleUI** | commit `cdb3a87` (2026-12-23) — « feat(library): rafraîchir la bibliothèque (action + hook OPDS) » | **fork** `nox-321/simpleui.koplugin` (amont : `doctorhetfield-cmd/simpleui.koplugin`) | GPL-3.0 |
-| **Patches Elzevir** | voir §3 | ce dépôt, `device/koreader/patches/` | AGPL-3.0 (compatibles) |
+| **Plugin Elzevir** | voir §3 | ce dépôt, `device/koreader/plugins/elzevir.koplugin/` | AGPL-3.0 (compatible) |
 | Firmware liseuse | `V743g.6.11.2419` (PocketBook 611) | Vivlio | propriétaire |
 
 ## 2. Pourquoi KOReader n'est pas copié dans ce dépôt
 
 Le dépôt KOReader pèse **74 Mo** et nous **ne modifions aucun fichier du cœur** : tout notre travail est
-fait de patches utilisateur, chargés par le mécanisme officiel `patches/`. Copier la source ici
+fait dans un plugin, chargé par le mécanisme officiel `plugins/`. Copier la source ici
 n'apporterait aucune garantie supplémentaire et alourdirait chaque clone.
 
 Le gel est donc **déclaratif et vérifiable** : version exacte + empreinte SHA-256 de l'archive officielle,
@@ -36,16 +36,22 @@ git -C device/upstream/koreader checkout v2026.07.1
 **SimpleUI, lui, est un sous-module** précisément parce que nous allons le modifier :
 `device/upstream/simpleui.koplugin` → fork `nox-321`, commit figé.
 
-## 3. Patches Elzevir
+## 3. Plugin Elzevir
 
-| Fichier | Rôle | Dépendances internes KOReader |
+Les anciens patchs `2-elzevir-topbar.lua` et `2-elzevir-sync.lua` y sont intégrés ; il n'y a plus de patch à copier.
+
+| Fonction | Fichier | Dépendances internes |
 |---|---|---|
-| `2-elzevir-topbar.lua` | barre haute : titre centré + heure à droite, sans trait | `ReaderUI:init`, `ReaderView:paintTo`, `Device.screen`, `UIManager:setDirty`, `CreDocument:setPageMargins` |
-| `2-elzevir-sync.lua` | action « Synchroniser » (synchro OPDS forcée) proposée dans les onglets de SimpleUI | `PluginLoader:loadPlugins`, `NetworkMgr:runWhenConnected`, `Trapper` ; OPDS : `loadSettings`, `fetchFeed`, `fillPendingSyncs`, `downloadPendingSyncs`, `pending_syncs` ; SimpleUI : `QA.register`, `refreshLibrary` |
-| plugin `elzevir.koplugin` | « Configurer Elzevir » : catalogue OPDS et progression en une fenêtre | `PluginLoader.enabled_plugins`, `NetworkMgr:runWhenConnected`, `Trapper` ; OPDS : `loadSettings`, `servers`, `pending_syncs` ; kosync : `settings_obj`, `default_settings`, `registerEvents`, `getProgress`, `KOSyncQueue` |
+| « Configurer Elzevir » | `main.lua` | `PluginLoader.enabled_plugins`, `NetworkMgr:runWhenConnected`, `Trapper` ; OPDS : `loadSettings`, `servers`, `pending_syncs` ; kosync : `settings_obj`, `default_settings`, `registerEvents`, `getProgress`, `KOSyncQueue` |
+| « Synchroniser » (menu et onglet de SimpleUI) | `elzevirsync.lua` | `PluginLoader:createPluginInstance`, `NetworkMgr:runWhenConnected`, `Trapper` ; OPDS : `loadSettings`, `fetchFeed`, `fillPendingSyncs`, `downloadPendingSyncs`, `pending_syncs` ; SimpleUI : `QA.register`, `refreshLibrary` |
+| Barre du haut | `elzevirtopbar.lua` | `ReaderView:registerViewModule`, `view_modules`, `CreDocument:setPageMargins`, `ReaderTypeset.unscaled_margins`, `UIManager:setDirty` |
+| Mode simple | `elzevirmenu.lua` | `MenuSorter`, `settings/*_menu_order.lua` |
+| Sauvegarde des réglages | `elzevirbackup.lua`, `elzevirsettings.lua` | `G_reader_settings`, SimpleUI : `infra/sui_store` |
+| Retrait des anciens patchs | `elzevirpatches.lua` | `userpatch.execution_status` |
+| Traductions | `elzevirlang.lua`, `elzevirlocales/` | réglage `language`, `gettext.current_lang` |
 
-Règle : chaque patch doit **au moins** être chargé sans erreur et laisser les entrées fonctionnelles
-(tap → menu). Un patch qui bloque les entrées est un bug bloquant (déjà arrivé une fois, cf. README).
+Règle : le plugin doit **au moins** se charger sans erreur et laisser les entrées fonctionnelles (tap → menu). Une
+barre qui bloque les entrées est un bug bloquant (déjà arrivé une fois, cf. README).
 
 ## 4. Procédure de mise à jour
 
@@ -63,4 +69,5 @@ Règle : chaque patch doit **au moins** être chargé sans erreur et laisser les
 |---|---|---|---|
 | 2026-12-23 | v2026.07.1 | b931143 | ✅ barre haute (rendu + entrées), OPDS (401/200, synchro `/opds/recent`, 4 téléchargements), flag « Synchroniser » |
 | 2026-12-23 | v2026.07.1 | cdb3a87 | ✅ émulateur seul (1404×1872) : barre haute (marge réelle, réglages, rotation, entrées), action « Synchroniser » (ajout, redémarrage, téléchargement, erreurs, entrées). ⏳ à valider sur l'appareil |
+| 2026-12-23 | v2026.07.1 | cdb3a87 | ✅ émulateur seul : patchs intégrés au plugin. Onglet « Synchroniser » conservé (redémarrages, lecteur ↔ bibliothèque, téléchargement), barre du haut identique au pixel près à celle du patch, retrait des anciens patchs, mode simple, sauvegarde et restauration. ⏳ à valider sur l'appareil |
 | 2026-12-23 | v2026.07.1 | cdb3a87 | ⚠ émulateur seul : la bibliothèque se redessine après l'onglet « Synchroniser », l'action « Refresh Library » et un téléchargement à l'unité, **pas après la synchro native du catalogue OPDS** (idem avec b931143, où l'onglet ne rafraîchissait pas non plus) ; cf. `docs/ETAT.md` §8.1 |

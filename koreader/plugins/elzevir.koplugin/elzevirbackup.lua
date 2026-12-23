@@ -18,6 +18,7 @@ local util = require("util")
 
 local Settings = require("elzevirsettings")
 local SimpleMenu = require("elzevirmenu")
+local t = require("elzevirlang").t
 
 local FORMAT = 1
 local MAX_BODY = 1024 * 1024 -- limite du serveur
@@ -117,8 +118,10 @@ local function open(name)
 end
 
 -- Contenu à sauvegarder d'un fichier ; nil s'il n'existe pas.
-local function read(name)
-    if name == Settings.ELZEVIR then return { simple_mode = SimpleMenu.isEnabled() } end
+local function read(name, state)
+    if name == Settings.ELZEVIR then
+        return { simple_mode = SimpleMenu.isEnabled(), topbar = state:isTrue("topbar") }
+    end
     local context = menuContext(name)
     if context then
         local path = SimpleMenu.userFile(context)
@@ -137,10 +140,11 @@ local function filter(file, data)
 end
 
 --- Document à envoyer (texte JSON) et nombre de réglages écartés ; nil et un message sinon.
-function Backup.create()
+--- `state` : réglages du plugin.
+function Backup.create(state)
     local files, refused = {}, 0
     for _i, file in ipairs(Settings.FILES) do
-        local data = read(file.name)
+        local data = read(file.name, state)
         if data then
             local kept, count = filter(file, data)
             refused = refused + count
@@ -154,8 +158,8 @@ function Backup.create()
         koreader_version = tostring(Version:getCurrentRevision() or "?"):sub(1, 40),
         files = files,
     })
-    if not ok then return nil, "Réglages impossibles à convertir (voir crash.log).", body end
-    if #body > MAX_BODY then return nil, "Réglages trop volumineux : Elzevir accepte 1 Mo au plus." end
+    if not ok then return nil, t("backup.notConvertible"), body end
+    if #body > MAX_BODY then return nil, t("backup.tooLarge") end
     return body, refused
 end
 
@@ -205,8 +209,9 @@ local function isSaved(settings)
 end
 
 --- Écrit les réglages triés. À appeler écran fermé, juste avant de quitter : à la fermeture,
---- KOReader enregistre encore ses réglages. Renvoie les noms des fichiers non écrits.
-function Backup.apply(plan)
+--- KOReader enregistre encore ses réglages. Renvoie les noms des fichiers non écrits (« menus » pour ceux des menus).
+--- `state` : réglages du plugin, que l'appelant enregistre.
+function Backup.apply(plan, state)
     local failed = {}
     for _i, file in ipairs(Settings.FILES) do
         local received = plan[file.name]
@@ -220,7 +225,10 @@ function Backup.apply(plan)
     end
 
     local simple = SimpleMenu.isEnabled()
-    if plan[Settings.ELZEVIR] then simple = plan[Settings.ELZEVIR].simple_mode end
+    local elzevir = plan[Settings.ELZEVIR]
+    if elzevir then simple = elzevir.simple_mode end
+    -- Absent d'une sauvegarde ancienne : garder le choix fait ici.
+    if elzevir and elzevir.topbar ~= nil then state:saveSetting("topbar", elzevir.topbar) end
     local ok = SimpleMenu.disable()
     for context, name in pairs(Settings.MENU_ORDER) do
         if plan[name] and ok then ok = SimpleMenu.writeUserFile(context, dump(plan[name], nil, true)) end

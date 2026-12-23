@@ -1,23 +1,13 @@
 --[[
-2-elzevir-sync.lua — Action « Synchroniser » pour la barre de navigation de SimpleUI.
-
-Un appui lance la synchronisation FORCÉE des catalogues OPDS cochés (l'équivalent de
-« Force sync all catalogs ») : les livres cochés « Synchroniser » dans Elzevir sont
-téléchargés dans le dossier de synchronisation.
-
-INSTALLATION
-  Copier ce fichier dans le dossier `patches/` de KOReader, redémarrer, puis ajouter
-  l'action à la barre dans les réglages de SimpleUI (voir device/README.md).
-  Le patch ne modifie pas la barre lui-même.
-
-PRÉREQUIS
-  SimpleUI et le plugin « OPDS » (fourni avec KOReader), un catalogue dont la
-  synchronisation est cochée et un dossier de synchronisation choisi.
+Synchronisation forcée des catalogues OPDS cochés (l'équivalent de « Force sync all catalogs ») :
+les livres cochés « Synchroniser » dans Elzevir sont téléchargés dans le dossier de synchronisation.
+Elle part du menu Elzevir, ou de l'action « Synchroniser » proposée dans les onglets de SimpleUI.
 
 COMMENT ÇA MARCHE
-  · SimpleUI retire de la barre tout onglet dont l'action n'est pas encore connue :
-    l'action est enregistrée juste après le chargement des plugins, avant que SimpleUI
-    ne soit instancié et ne lise sa barre.
+  · SimpleUI efface de sa barre tout onglet dont l'action n'est pas encore connue. L'action est
+    donc enregistrée avant la création du premier plugin : KOReader les a alors tous chargés, et
+    SimpleUI n'a pas encore lu sa barre. Ne pas compter sur l'ordre des plugins, qui dépend de
+    leur dossier.
   · Le navigateur OPDS sert sans être affiché (`extend`, donc sans `init`).
   · Les téléchargements restés en attente d'une synchro précédente sont d'abord oubliés
     pour les catalogues cochés. La synchro forcée relit de toute façon leur liste ;
@@ -28,9 +18,6 @@ LIMITES CONNUES
   · Écrase sans demander un fichier de même nom déjà présent.
   · 50 fichiers au plus par catalogue et par synchro (réglage du plugin OPDS).
   · Dépend d'API internes de SimpleUI et du plugin OPDS.
-
-Testée sur KOReader v2026.07.1 (émulateur Linux x86_64, 1404x1872) avec SimpleUI cdb3a87.
-Licence : AGPL-3.0 (cohérente avec KOReader).
 ]]
 
 local InfoMessage = require("ui/widget/infomessage")
@@ -42,7 +29,11 @@ local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local _ = require("gettext")
 
-local ACTION_ID = "elzevir_sync"
+local t = require("elzevirlang").t
+
+local ACTION_ID = "elzevir_sync" -- enregistré dans la barre des utilisateurs : ne pas changer
+
+local Sync = {}
 
 local function message(text)
     UIManager:show(InfoMessage:new{ text = text })
@@ -103,14 +94,14 @@ local function forceSync(ui, opds, OPDSBrowser)
     end
 end
 
-local function execute()
+function Sync.execute()
     local ui = currentUI()
     local opds = ui and ui.opds
     local ok, OPDSBrowser = pcall(require, "opdsbrowser")
     if not opds or not opds.loadSettings or not ok
             or not OPDSBrowser.fillPendingSyncs or not OPDSBrowser.downloadPendingSyncs then
         logger.warn("elzevir-sync: plugin OPDS absent ou incompatible")
-        message("Synchronisation impossible : le plugin OPDS est désactivé ou incompatible.")
+        message(t("sync.opdsMissing"))
         return
     end
 
@@ -120,12 +111,12 @@ local function execute()
         has_catalog = has_catalog or server.sync
     end
     if not has_catalog then
-        message("Aucun catalogue à synchroniser.\n\nDans le catalogue OPDS, appui long sur le catalogue Elzevir, puis cocher sa synchronisation.")
+        message(t("sync.noCatalog"))
         return
     end
     local dir = opds.opds_settings.sync_dir
     if not dir or lfs.attributes(dir, "mode") ~= "directory" then
-        message("Dossier de synchronisation absent.\n\nLe choisir dans le menu du catalogue OPDS.")
+        message(t("sync.noFolder"))
         return
     end
 
@@ -133,13 +124,10 @@ local function execute()
         local done, err = pcall(forceSync, ui, opds, OPDSBrowser)
         if not done then
             logger.warn("elzevir-sync: échec de la synchronisation", err)
-            message("La synchronisation a échoué.")
+            message(t("sync.failed"))
         end
     end)
 end
-
--- Pour « Synchroniser maintenant » du plugin Elzevir, avec ou sans SimpleUI.
-package.loaded["elzevir_sync"] = { execute = execute }
 
 local function register()
     local enabled = {}
@@ -161,21 +149,25 @@ local function register()
     end
     QA.register{
         id = ACTION_ID,
-        label = "Synchroniser",
+        label = t("sync.action"),
         icon = "nerd:F021",
         kind = "toggle",   -- s'exécute sur place, sans changer d'onglet
-        execute = execute,
+        execute = Sync.execute,
     }
 end
 
-local registered = false
-local orig_loadPlugins = PluginLoader.loadPlugins
-PluginLoader.loadPlugins = function(self)
-    local enabled, disabled = orig_loadPlugins(self)
-    if not registered then
-        registered = true
-        local ok, err = pcall(register)
-        if not ok then logger.warn("elzevir-sync: enregistrement impossible", err) end
+--- À appeler pendant le chargement des plugins : l'action sera enregistrée juste après.
+function Sync.registerBeforePlugins()
+    local registered = false
+    local createPluginInstance = PluginLoader.createPluginInstance
+    PluginLoader.createPluginInstance = function(...)
+        if not registered then
+            registered = true
+            local ok, err = pcall(register)
+            if not ok then logger.warn("elzevir-sync: enregistrement impossible", err) end
+        end
+        return createPluginInstance(...)
     end
-    return enabled, disabled
 end
+
+return Sync

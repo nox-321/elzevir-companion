@@ -16,6 +16,8 @@ local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local util = require("util")
 
+local t = require("elzevirlang").t
+
 local MARK = "-- Mode simple d'Elzevir."
 local SUFFIX = ".avant-elzevir"
 local SEPARATOR = "----------------------------"
@@ -38,8 +40,9 @@ local TABS = {
     } },
     { id = "elzevir_tab_main", icon = "elzevir", items = {
         "elzevir_sync", "elzevir_setup", SEPARATOR,
+        "elzevir_topbar", SEPARATOR,
         "elzevir_backup", "elzevir_restore", SEPARATOR,
-        "elzevir_last_backup",
+        "elzevir_last_backup", "elzevir_old_patches",
     } },
     { id = "elzevir_tab_device", icon = "appareil", items = {
         "network_wifi", "frontlight", "night_mode", SEPARATOR,
@@ -51,21 +54,22 @@ local TABS = {
     } },
 }
 
+-- Entrées de KOReader renommées : clé du texte.
 local LABELS = {
-    table_of_contents = "Table des matières",
-    go_to = "Aller à la page",
-    fulltext_search = "Rechercher dans le livre",
-    bookmarks = "Signets",
-    network_wifi = "Wi-Fi",
-    frontlight = "Lumière",
-    night_mode = "Mode nuit",
-    sleep = "Veille",
-    restart_koreader = "Redémarrer KOReader",
-    poweroff = "Éteindre",
-    simpleui = "Réglages de SimpleUI",
-    dictionary_settings = "Dictionnaires",
-    plugin_management = "Modules",
-    ota_update = "Mises à jour",
+    table_of_contents = "simple.tableOfContents",
+    go_to = "simple.goToPage",
+    fulltext_search = "simple.search",
+    bookmarks = "simple.bookmarks",
+    network_wifi = "simple.wifi",
+    frontlight = "simple.light",
+    night_mode = "simple.nightMode",
+    sleep = "simple.sleep",
+    restart_koreader = "simple.restart",
+    poweroff = "simple.powerOff",
+    simpleui = "simple.simpleui",
+    dictionary_settings = "simple.dictionaries",
+    plugin_management = "simple.plugins",
+    ota_update = "simple.updates",
 }
 
 local SimpleMenu = { CONTEXTS = CONTEXTS }
@@ -116,7 +120,7 @@ local function build(context, capture)
             for _j, id in ipairs(tab.items) do
                 shown[id] = true
                 if items[id] and LABELS[id] then
-                    items[id].text = LABELS[id]
+                    items[id].text = t(LABELS[id])
                     items[id].text_func = nil
                 end
             end

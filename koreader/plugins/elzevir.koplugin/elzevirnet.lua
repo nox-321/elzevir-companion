@@ -7,6 +7,8 @@ local mime = require("mime")
 local socket = require("socket")
 local socketutil = require("socketutil")
 
+local Lang = require("elzevirlang")
+
 -- Le serveur limite un document à 1 Mo ; au-delà, la réponse n'est pas la sienne.
 local MAX_RESPONSE = 2 * 1024 * 1024
 
@@ -21,6 +23,7 @@ end
 function Net.request(method, url, body, headers)
     local all_headers = {
         ["Accept"] = "application/json",
+        ["Accept-Language"] = Lang.current, -- langue des messages d'erreur
         ["Content-Type"] = body and "application/json" or nil,
         ["Content-Length"] = body and tostring(#body) or nil,
     }

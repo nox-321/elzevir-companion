@@ -5,7 +5,7 @@
 #   .\device\install.bat           # assemble dans build\device (double-cliquable)
 #   .\device\install.bat -Force    # retélécharge l'archive KOReader
 #
-# Sortie : build\device\applications\koreader\{plugins\{simpleui,elzevir}.koplugin,patches\*.lua}
+# Sortie : build\device\applications\koreader\{plugins\{simpleui,elzevir}.koplugin
 #
 # Compatible Windows PowerShell 5.1 et PowerShell 7. Ce fichier doit rester en UTF-8 AVEC BOM :
 # sans lui, PowerShell 5.1 lit les accents dans la page de codes du système.
@@ -30,7 +30,6 @@ $Build = Join-Path $Root 'build'
 $Out = Join-Path $Build 'device'
 $Cache = Join-Path $Build '.cache'
 $Submodule = Join-Path $Root 'device/upstream/simpleui.koplugin'
-$Patches = Join-Path $Root 'device/koreader/patches'
 $Plugins = Join-Path $Root 'device/koreader/plugins'
 
 function Say([string]$Message) { Write-Host $Message }
@@ -108,7 +107,6 @@ if (-not (Test-Path -LiteralPath $Ko -PathType Container)) {
     Die 'archive inattendue : applications/koreader introuvable'
 }
 $OutPlugins = Join-Path $Ko 'plugins'
-$OutPatches = Join-Path $Ko 'patches'
 
 # SimpleUI depuis le fork figé (sans le .git du sous-module)
 $OutSimpleUi = Join-Path $OutPlugins 'simpleui.koplugin'
@@ -121,21 +119,14 @@ $PluginDirs = @(Get-ChildItem -LiteralPath $Plugins -Directory | Where-Object { 
 if ($PluginDirs.Count -eq 0) { Die "aucun plugin dans $Plugins" }
 foreach ($dir in $PluginDirs) { Copy-Item -LiteralPath $dir.FullName -Destination $OutPlugins -Recurse -Force }
 
-# Nos patches
-New-Item -ItemType Directory -Force -Path $OutPatches | Out-Null
-$PatchFiles = @(Get-ChildItem -LiteralPath $Patches -File | Where-Object { $_.Name -like '*.lua' } | Sort-Object Name)
-if ($PatchFiles.Count -eq 0) { Die "aucun patch dans $Patches" }
-foreach ($file in $PatchFiles) { Copy-Item -LiteralPath $file.FullName -Destination $OutPatches -Force }
-
 # --- 4. Récapitulatif ---------------------------------------------------------
 Say ''
 Say "Arborescence prête : $Out"
 Say "  KOReader   $KoTag"
 Say "  SimpleUI   $SimpleUiCommit (fork nox-321)"
 Say "  Plugins    $(($PluginDirs | ForEach-Object { $_.Name }) -join ' ')"
-Say "  Patches    $(($PatchFiles | ForEach-Object { $_.Name }) -join ' ')"
 Say ''
 Say "Copier le CONTENU de $Out$([IO.Path]::DirectorySeparatorChar) sur la racine de la liseuse (fusion), puis :"
-Say '  1. vérifier que applications/koreader/crash.log contient « Applying patch: ./patches/ »'
+Say '  1. vérifier que le menu Outils contient « Elzevir », et retirer les anciens patchs s''il le propose'
 Say '  2. tester un tap en haut de page (menu) AVANT de lire'
 Say '  3. éjecter proprement le périphérique'
