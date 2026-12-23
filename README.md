@@ -81,3 +81,25 @@ Supprimer le fichier et redémarrer. Aucun réglage n'est modifié en base, rien
 | Marge | `document:setPageMargins()` avec la hauteur de la barre ajoutée à la marge haute. |
 | Modules | `ReaderView` est dans `apps/reader/modules/readerview` (un mauvais chemin fait échouer le patch, KOReader affiche alors « Error applying patch »). |
 | Divers | `require("ui/screen")` n'existe pas dans cette version : utiliser `Device.screen`. |
+
+---
+
+## Versions figées et assemblage
+
+Tout ce qui tourne sur la liseuse est épinglé dans **[`VERSIONS.md`](VERSIONS.md)** : KOReader `v2026.07.1`
+(+ empreinte SHA-256 de l'archive officielle), SimpleUI au commit `b931143` du **fork `nox-321`**
+(sous-module `device/upstream/simpleui.koplugin`), et les patches de ce dossier.
+
+Pour produire une arborescence prête à copier sur la liseuse, exactement à ces versions :
+
+```sh
+git submodule update --init --recursive
+./device/install.sh
+```
+
+Le script vérifie le commit du sous-module, télécharge l'archive KOReader, **contrôle son sha256**, puis
+assemble dans `build/device/` : KOReader + SimpleUI du fork + nos patches. `build/` n'est pas versionné.
+
+Aucune mise à jour amont ne s'applique sans mettre à jour `VERSIONS.md` et revalider le rendu **et les
+entrées** sur l'émulateur (procédure complète dans §4 de `VERSIONS.md`).
+
