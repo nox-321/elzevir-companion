@@ -47,6 +47,7 @@ local Screen = Device.screen
 
 local FONT_SIZE = 14
 local CLOCK_REFRESH_S = 20
+local CLOCK_RIGHT_MARGIN = 5   -- px (mis à l'échelle de l'écran), en plus du padding du cadre
 
 local state = { bar = nil, clock = nil, tick = nil }
 
@@ -76,11 +77,20 @@ local function buildBar(ui)
 
     local row_h = math.max(title_w:getSize().h, clock_w:getSize().h)
 
+    -- Marge supplémentaire à droite de l'heure (en plus du padding du cadre) :
+    -- un FrameContainer sans bordure dont le padding_right décale l'heure vers la gauche.
+    local clock_padded = FrameContainer:new{
+        bordersize = 0,
+        padding = 0,
+        padding_right = Screen:scaleBySize(CLOCK_RIGHT_MARGIN),
+        clock_w,
+    }
+
     local row = HorizontalGroup:new{
         align = "center",
         HorizontalSpan:new{ width = cell_w },
         CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = row_h }, title_w },
-        RightContainer:new{ dimen = Geom:new{ w = cell_w, h = row_h }, clock_w },
+        RightContainer:new{ dimen = Geom:new{ w = cell_w, h = row_h }, clock_padded },
     }
 
     local frame = FrameContainer:new{

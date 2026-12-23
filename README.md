@@ -39,9 +39,10 @@ C'est précisément ce que le patch ci-dessous remplace.
 
 ## 2. Le patch `2-elzevir-topbar.lua`
 
-Barre haute maison : titre centré (tronqué avec `…` si trop long), heure à droite,
-fond blanc sans bordure, marge haute réservée pour ne pas recouvrir le texte,
-horloge rafraîchie seulement quand la minute change (économie de rafraîchissements e-ink).
+Barre haute maison : titre centré (tronqué avec `…` si trop long), heure à droite
+avec une marge de 5 px (`CLOCK_RIGHT_MARGIN`), fond blanc sans bordure, marge haute réservée
+pour ne pas recouvrir le texte, horloge rafraîchie seulement quand la minute change
+(économie de rafraîchissements e-ink).
 
 ### Installation
 
