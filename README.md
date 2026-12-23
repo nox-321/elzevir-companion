@@ -86,7 +86,7 @@ Supprimer le fichier et redémarrer. Aucun réglage n'est modifié en base, rien
 ## 3. Le patch `2-elzevir-sync.lua`
 
 Ajoute l'action **Synchroniser** au choix des onglets de SimpleUI. Un appui lance la synchronisation forcée
-des catalogues OPDS : les livres cochés « Synchroniser » dans Elzevir sont téléchargés, puis décochés.
+des catalogues OPDS : les livres marqués « Envoyer à la liseuse » dans Elzevir sont téléchargés, puis démarqués.
 
 1. Copier `patches/2-elzevir-sync.lua` au même endroit que le patch précédent, puis redémarrer KOReader.
 2. Dans le catalogue OPDS de KOReader (une seule fois) : cocher la synchronisation du catalogue Elzevir
