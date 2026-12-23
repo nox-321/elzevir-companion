@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Assemble une arborescence KOReader prête à copier sur la liseuse,
-# exactement aux versions figées dans device/VERSIONS.md.
+# exactement aux versions figées dans VERSIONS.md.
 #
-#   ./device/install.sh            # assemble dans build/device
-#   ./device/install.sh --force    # retélécharge l'archive KOReader
+#   ./install.sh            # assemble dans build/device
+#   ./install.sh --force    # retélécharge l'archive KOReader
 #
 # Sortie : build/device/applications/koreader/{plugins/{simpleui,elzevir}.koplugin
 set -euo pipefail
@@ -14,22 +14,23 @@ KO_SHA256="e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb"
 KO_URL="https://github.com/koreader/koreader/releases/download/${KO_TAG}/${KO_ASSET}"
 SIMPLEUI_COMMIT="cdb3a87"
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="${ROOT}/build/device"
 CACHE="${ROOT}/build/.cache"
-SUBMODULE="${ROOT}/device/upstream/simpleui.koplugin"
-PLUGINS="${ROOT}/device/koreader/plugins"
+SUBMODULE="${ROOT}/upstream/simpleui.koplugin"
+PLUGINS="${ROOT}/koreader/plugins"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'ERREUR : %s\n' "$*" >&2; exit 1; }
 
-[ -d "$SUBMODULE" ] || die "sous-module absent : lancer « git submodule update --init --recursive »"
+# Sans initialisation le dossier existe mais il est vide : git répondrait pour le dépôt parent.
+[ -e "${SUBMODULE}/.git" ] || die "sous-module absent : lancer « git submodule update --init --recursive »"
 
 # --- 1. Vérifier que SimpleUI est bien au commit figé -------------------------
 HEAD_SHA="$(git -C "$SUBMODULE" rev-parse --short=7 HEAD)"
 if [ "$HEAD_SHA" != "$SIMPLEUI_COMMIT" ]; then
-  die "SimpleUI est à ${HEAD_SHA}, attendu ${SIMPLEUI_COMMIT} (cf. device/VERSIONS.md)
-       → git -C device/upstream/simpleui.koplugin checkout ${SIMPLEUI_COMMIT}"
+  die "SimpleUI est à ${HEAD_SHA}, attendu ${SIMPLEUI_COMMIT} (cf. VERSIONS.md)
+       → git -C upstream/simpleui.koplugin checkout ${SIMPLEUI_COMMIT}"
 fi
 say "✓ SimpleUI ${SIMPLEUI_COMMIT}"
 

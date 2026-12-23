@@ -1,4 +1,4 @@
--- Tests du tri des réglages sauvegardés. Depuis device/koreader : luajit tests/settings_test.lua
+-- Tests du tri des réglages sauvegardés. Depuis koreader : luajit tests/settings_test.lua
 package.path = "plugins/elzevir.koplugin/?.lua;" .. package.path
 local Settings = require("elzevirsettings")
 

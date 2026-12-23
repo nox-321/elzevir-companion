@@ -1,0 +1,12 @@
+# Assembled files, downloads and archives
+build/
+
+# Temporary files
+*.tmp
+*.part
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,238 @@
+# Guide de la liseuse (Vivlio + KOReader)
+
+Ce qui se règle **sur la liseuse**, pas dans l'application [Elzevir](https://github.com/nox-321/elzevir). Présentation du projet, en anglais :
+[`README.md`](../README.md).
+
+## Ce que ça donne
+
+![Aperçu en lecture](../captures/apercu-lecture.png)
+
+- **Haut** : titre du livre centré, heure à droite, **aucun trait de séparation**
+- **Bas** : uniquement `page / total`, centré, **sans trait**
+
+## 1. Réglages KOReader (aucun code, 2 minutes)
+
+### Bas de l'écran — pages seules, centrées, sans trait
+
+`Menu supérieur` → ⚙ Paramètres → **Barre d'état**
+
+| Réglage | Valeur |
+|---|---|
+| Configurer les éléments | **Numéro de page** coché, **tout le reste décoché** (dont « Barre de progression » : c'est elle qui dessine le trait) |
+| Afficher tous les éléments sélectionnés en même temps | **activé** |
+| Alignement | **centre** (inactif tant que la barre de progression est cochée) |
+| Afficher le séparateur de la barre d'état | **désactivé** |
+| Séparateur d'éléments | **aucun** |
+
+Testé sur KOReader 2026.07.1 : c'est le réglage qui produit la capture ci-dessus.
+
+### Barre d'état alternative — à laisser DÉSACTIVÉE
+
+`Menu supérieur` → ⚙ Paramètres → **Barre d'état** → **Barre d'état alternative**
+
+Elle sait afficher le titre et l'heure, mais :
+- le titre y est **à gauche** (placement figé par crengine, aucun réglage d'alignement) ;
+- elle dessine un **trait** sous l'en-tête, et aucune propriété crengine ne permet de le retirer
+  (vérifié dans les chaînes de `libkoreader-cre.so` : `window.status.title/author/clock/battery/line/pos.*`,
+  rien pour la règle).
+
+C'est précisément ce que remplace la barre du haut du plugin Elzevir (§ 2).
+
+## 2. Le plugin « Elzevir »
+
+- **Configurer Elzevir** : une seule fenêtre pour le catalogue OPDS et la synchronisation de la progression, sans
+  recopier la clé de synchronisation.
+- **Synchroniser** : télécharge les livres marqués « Envoyer à la liseuse », depuis le menu ou un onglet de SimpleUI.
+- **Barre du haut en lecture** : titre et heure, sans trait.
+- **Mode simple** : des menus courts, les mêmes dans la bibliothèque et en lecture.
+- **Sauvegarde des réglages** de KOReader et de SimpleUI sur Elzevir, et restauration.
+
+### Installation
+
+1. Brancher la liseuse en USB.
+2. Copier le **dossier** `koreader/plugins/elzevir.koplugin` (avec son dossier `icons`) dans le dossier `plugins/` de KOReader :
+
+   | Appareil | Chemin |
+   |---|---|
+   | Vivlio / PocketBook | `applications/koreader/plugins/` |
+   | Kobo | `.adds/koreader/plugins/` |
+
+3. Redémarrer KOReader.
+
+Tout est dans le menu supérieur → Outils → **Elzevir** (deuxième page du menu), depuis l'explorateur ou en lecture.
+
+Le plugin suit la langue de KOReader : français ou anglais, et anglais pour les autres langues. En ajouter une :
+[`TRANSLATING.md`](TRANSLATING.md).
+
+### Venir des anciens patchs
+
+`2-elzevir-sync.lua` et `2-elzevir-topbar.lua` sont maintenant dans le plugin. **Les laisser en place** en copiant le
+plugin : au démarrage, il propose de les retirer.
+
+- **Retirer** les renomme en `.disabled` (rien n'est supprimé), puis propose de redémarrer.
+- **Garder** : rien ne casse et rien n'apparaît en double. La question n'est plus posée, mais « Retirer les anciens
+  patchs » reste dans le menu Elzevir.
+- L'onglet **Synchroniser** déjà placé dans SimpleUI est conservé.
+- La barre du haut reste affichée. Si le patch a été retiré à la main avant le premier démarrage du plugin, cocher
+  « Barre du haut en lecture ».
+
+### Barre du haut en lecture
+
+Titre centré (tronqué avec `…` si trop long), heure à droite, fond blanc sans bordure. La marge haute est agrandie
+pour ne pas recouvrir le texte, et l'écran n'est rafraîchi que quand la minute change.
+
+Outils → Elzevir → **Barre du haut en lecture** (onglet Elzevir en mode simple). La case agit aussitôt, même livre
+ouvert. Décochée par défaut, sauf si l'ancien patch était là.
+
+- Livres EPUB et autres formats à texte ajustable seulement, pas les PDF.
+- En défilement continu, la marge haute n'existe pas : la barre recouvre le haut du texte.
+- Laisser la « Barre d'état alternative » désactivée (§ 1), sinon deux barres se superposent.
+
+### Synchroniser
+
+« Synchroniser maintenant » force la synchronisation des catalogues OPDS : les livres marqués « Envoyer à la liseuse »
+dans Elzevir sont téléchargés, puis démarqués. « Configurer Elzevir » prépare le catalogue et le dossier.
+
+Pour l'avoir dans la barre de SimpleUI : réglages de sa barre de navigation → **Onglets** → ajouter **Synchroniser**.
+La barre accepte 6 onglets (4 avec la pagination dans la barre).
+
+- Un fichier de même nom déjà présent est écrasé sans confirmation.
+- 50 fichiers au plus par catalogue et par synchro (réglable dans le menu du catalogue OPDS).
+- À 6 onglets, le libellé est tronqué (« Synchron… »).
+- Plugin désactivé ou supprimé : SimpleUI efface l'onglet au démarrage suivant ; il faudra le rajouter.
+
+### Configurer Elzevir
+
+Saisir l'adresse (`https://` est ajouté s'il manque), l'identifiant et le mot de passe, puis **Configurer**.
+
+- La **clé de synchronisation est remplacée** : les autres liseuses doivent être reconfigurées. C'est demandé avant.
+- Les autres catalogues OPDS sont gardés, sauf demande contraire. Une liseuse neuve en contient six, fournis par
+  KOReader.
+- « Action quand le Wi-Fi est coupé » passe sur « activer », sans quoi KOReader refuse la synchronisation
+  automatique.
+- Le dossier de synchronisation déjà choisi est conservé ; à défaut, c'est le dossier d'accueil.
+- Les réglages prennent effet sans redémarrer. En cas d'échec, la fenêtre garde la saisie : corriger et recommencer.
+
+Retrouver les anciens catalogues : KOReader fermé, remplacer `settings/opds.lua` par
+`settings/opds.lua.avant-elzevir`. Cette copie date de la première configuration et n'est jamais écrasée.
+
+### Mode simple
+
+Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu supérieur n'a plus que ces onglets :
+
+| Onglet | Contenu |
+|---|---|
+| Livre (en lecture) | Table des matières, Aller à la page, Rechercher dans le livre, Signets, Retour à la bibliothèque |
+| Elzevir | Synchroniser maintenant, Configurer Elzevir, Barre du haut en lecture, Sauvegarder les réglages, Restaurer une sauvegarde, Dernière sauvegarde |
+| Appareil | Wi-Fi, Lumière, Mode nuit, Veille, Redémarrer KOReader, Éteindre |
+| Avancé | Réglages de SimpleUI, Dictionnaires, Modules, Mises à jour, **Afficher tous les menus** |
+
+- **Revenir en arrière** : Avancé → Afficher tous les menus, puis redémarrer. Les anciens fichiers d'ordre des menus
+  sont remis tels quels.
+- Rien n'est désactivé : gestes, raccourcis et menu du bas ne changent pas.
+- Une entrée absente de la liseuse (Veille, par exemple) n'est pas affichée.
+- Le panneau rapide de SimpleUI, s'il est activé, reste le premier onglet.
+- Plugin désactivé ou supprimé : les menus complets reviennent seuls au démarrage suivant.
+- En dernier recours, par USB : supprimer `settings/reader_menu_order.lua` et
+  `settings/filemanager_menu_order.lua`, puis renommer ceux qui finissent par `.avant-elzevir` en retirant cette fin.
+
+### Sauvegarder et restaurer les réglages
+
+Utilise l'identifiant et le mot de passe du catalogue OPDS Elzevir ; il faut un serveur Elzevir à jour.
+
+- **Sauvegardé** : affichage, polices, barre d'état, menu du bas par défaut, gestes, raccourcis clavier, réglages de
+  SimpleUI, ordre des menus, mode simple, barre du haut.
+- **Jamais envoyé** : mots de passe, clés, jetons, Wi-Fi, adresses de serveurs, dossiers et chemins. Seuls les réglages
+  d'une liste connue partent (`elzevirsettings.lua`).
+- **Pas sauvegardé non plus** : livres, progression, statistiques, profils, dictionnaires, feuilles de style, images de
+  veille ou de fond, icônes et citations ajoutées, boutons de SimpleUI qui lancent une fonction d'un plugin.
+- **Restaurer** remplace ces réglages et redémarre KOReader. Un réglage absent de la sauvegarde reprend sa valeur par
+  défaut. Un plugin désactivé sur la liseuse le reste.
+- Sur une liseuse neuve : Configurer Elzevir d'abord, puis Restaurer une sauvegarde.
+- Avant de restaurer, les fichiers actuels sont copiés dans `settings/elzevir-avant-restauration/<date>/`. Ces copies
+  restent sur la liseuse et **contiennent ses mots de passe éventuels** ; elles ne sont jamais effacées.
+- Restaurer de préférence avec les mêmes versions de KOReader et de SimpleUI.
+
+### Désactivation
+
+En mode simple : Avancé → Modules. Sinon : Outils → Plus d'outils → Gestion des modules d'extension → **second** « Plugins intégrés » (la traduction française
+donne le même nom aux deux listes) → décocher **Elzevir**, puis redémarrer. Le catalogue et la progression
+restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
+
+### Limites connues
+
+- Le mot de passe est enregistré en clair dans `settings/opds.lua`, comme à la saisie manuelle.
+- **KOReader ne vérifie pas les certificats HTTPS** (tous plugins confondus) : la connexion est chiffrée, mais un
+  faux serveur ne serait pas détecté. Éviter les Wi-Fi publics.
+- « Configurer Elzevir » disparaît si le plugin OPDS ou « Synchronisation de la progression » est désactivé ; une ligne
+  `elzevir:` de `crash.log` le signale.
+- Dépend d'API internes : une mise à jour majeure de KOReader peut le casser.
+- Testé sur **v2026.07.1** (émulateur Linux x86_64, 1404×1872), avec et sans SimpleUI. À valider sur la Vivlio :
+  clavier, activation du Wi-Fi, HTTPS, redémarrage, Veille et Éteindre en mode simple.
+
+### Détails techniques (pour plus tard)
+
+| Point | Ce qu'il faut savoir |
+|---|---|
+| **⚠ Onglet de SimpleUI** | SimpleUI efface de sa barre, **sur le disque aussi**, un onglet dont l'action est inconnue quand il démarre. L'action est donc enregistrée au premier appel de `PluginLoader:createPluginInstance` : tous les plugins sont chargés, aucun n'est créé. L'ordre de création suit le chemin du dossier : ne pas s'y fier. |
+| **⚠ Barre du haut : jamais `UIManager:show()`** | Un widget plein écran posé sur la pile capture toutes les entrées : KOReader devient inutilisable. La barre est un « view module » (`ReaderView:registerViewModule`), peint par le lecteur. |
+| Marge haute | Hauteur de la barre ajoutée dans le `setPageMargins` du livre ouvert, par où passe chaque changement de réglage : pas de cumul, rien d'écrit dans les réglages du livre. KOReader y a déjà posé sa propre version (cache des appels) : la remettre en partant, sinon la marge ne change plus. |
+| **⚠ Hauteur de la barre** | Mesurer le cadre, pas le `TopContainer` : sa taille est celle de l'écran, et crengine plafonne alors la marge à 1/3 de la hauteur. |
+| Question au démarrage | L'accueil de SimpleUI s'ouvre juste après et la couvrirait : attendre une seconde. |
+| Réglages OPDS | Passer par `ui.opds` (`loadSettings`, `settings`, `servers`) : écrire le fichier à côté serait écrasé par l'instance chargée. |
+| Réglages kosync | `settings_obj` est partagé par la **classe** du plugin, qui n'a pas d'instance hors lecture : la prendre dans `PluginLoader.enabled_plugins`. |
+| **⚠ `auto_sync`** | kosync le coupe au démarrage si « Action quand le Wi-Fi est coupé » n'est pas sur « activer ». |
+| `LuaSettings:flush` | Ne signale pas un échec d'écriture : relire le fichier. |
+| Onglets de menu | Un plugin peut en créer : une entrée `{ icon = … }` dans `addToMainMenu`, citée dans `KOMenu:menu_buttons`. L'icône est cherchée depuis `resources/icons/mdlight`. |
+| **⚠ `*_menu_order.lua`** | Lu sans protection à l'ouverture du menu ; KOReader plante si une entrée vise un menu absent, et boucle si un menu se contient. Nos fichiers demandent donc l'ordre au plugin (`elzevirmenu.lua`) et rendent l'ordre précédent s'il manque. |
+| Réglages reçus | JSON décodé, jamais exécuté ; noms de fichiers d'une liste fixe ; écrits à la fermeture, après le dernier enregistrement de KOReader. |
+| Session Elzevir | Cookie `elzevir_session` à renvoyer soi-même ; le serveur n'exige ni `Origin` ni autre en-tête que `Content-Type: application/json`. |
+
+---
+
+## Versions figées et assemblage
+
+Tout ce qui tourne sur la liseuse est épinglé dans **[`VERSIONS.md`](../VERSIONS.md)** : KOReader `v2026.07.1`
+(+ empreinte SHA-256 de l'archive officielle), SimpleUI au commit `cdb3a87` du **fork `nox-321`**
+(sous-module `upstream/simpleui.koplugin`), et le plugin de ce dépôt.
+
+Pour produire une arborescence prête à copier sur la liseuse, exactement à ces versions :
+
+```sh
+git submodule update --init --recursive
+./install.sh
+```
+
+Sous Windows (PowerShell 5.1, fourni avec Windows 10 et 11, ou PowerShell 7), installer d'abord
+[Git pour Windows](https://git-scm.com/download/win), puis :
+
+```bat
+git submodule update --init --recursive
+install.bat
+```
+
+`install.bat` peut aussi être lancé par double-clic : il exécute `install.ps1` sans modifier la stratégie
+d'exécution de Windows et garde la fenêtre ouverte à la fin. `install.bat -Force` (`--force` pour
+`install.sh`) retélécharge l'archive KOReader.
+
+Les deux scripts font la même chose : ils vérifient le commit du sous-module, téléchargent l'archive KOReader,
+**contrôlent son sha256**, puis assemblent dans `build/device/` : KOReader + SimpleUI du fork + notre plugin.
+`build/` n'est pas versionné.
+
+### Archive du plugin seul
+
+`build/elzevir-liseuse.zip` se décompresse à la racine de la Vivlio (fusionner les dossiers). Aucun script ne la
+produit ; depuis la racine du dépôt :
+
+```sh
+rm -rf build/zip build/elzevir-liseuse.zip
+mkdir -p build/zip/applications/koreader/plugins
+cp -a koreader/plugins/elzevir.koplugin build/zip/applications/koreader/plugins/
+(cd build/zip && zip -qrDX ../elzevir-liseuse.zip applications)
+```
+
+### Mises à jour amont
+
+Aucune mise à jour amont ne s'applique sans mettre à jour `VERSIONS.md` et revalider le rendu **et les
+entrées** sur l'émulateur (procédure complète dans §4 de `VERSIONS.md`).
+

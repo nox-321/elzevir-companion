@@ -1,4 +1,4 @@
--- Tests des traductions du module. Depuis device/koreader : luajit tests/i18n_test.lua
+-- Tests des traductions du module. Depuis koreader : luajit tests/i18n_test.lua
 local PLUGIN = "plugins/elzevir.koplugin"
 package.path = PLUGIN .. "/?.lua;" .. package.path
 local Lang = require("elzevirlang")

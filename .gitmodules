@@ -1,0 +1,4 @@
+[submodule "upstream/simpleui.koplugin"]
+	path = upstream/simpleui.koplugin
+	url = https://github.com/nox-321/simpleui.koplugin
+	branch = main

@@ -1,9 +1,9 @@
 ﻿# Assemble une arborescence KOReader prête à copier sur la liseuse,
-# exactement aux versions figées dans device/VERSIONS.md.
-# Équivalent Windows de device/install.sh : garder les deux scripts en phase.
+# exactement aux versions figées dans VERSIONS.md.
+# Équivalent Windows d'install.sh : garder les deux scripts en phase.
 #
-#   .\device\install.bat           # assemble dans build\device (double-cliquable)
-#   .\device\install.bat -Force    # retélécharge l'archive KOReader
+#   .\install.bat           # assemble dans build\device (double-cliquable)
+#   .\install.bat -Force    # retélécharge l'archive KOReader
 #
 # Sortie : build\device\applications\koreader\{plugins\{simpleui,elzevir}.koplugin
 #
@@ -25,12 +25,12 @@ $KoSha256 = 'e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb'
 $KoUrl = "https://github.com/koreader/koreader/releases/download/$KoTag/$KoAsset"
 $SimpleUiCommit = 'cdb3a87'
 
-$Root = Split-Path -Parent $PSScriptRoot
+$Root = $PSScriptRoot
 $Build = Join-Path $Root 'build'
 $Out = Join-Path $Build 'device'
 $Cache = Join-Path $Build '.cache'
-$Submodule = Join-Path $Root 'device/upstream/simpleui.koplugin'
-$Plugins = Join-Path $Root 'device/koreader/plugins'
+$Submodule = Join-Path $Root 'upstream/simpleui.koplugin'
+$Plugins = Join-Path $Root 'koreader/plugins'
 
 function Say([string]$Message) { Write-Host $Message }
 function Die([string]$Message) {
@@ -63,8 +63,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $Submodule '.git'))) {
 $HeadSha = "$(git -C $Submodule rev-parse --short=7 HEAD)".Trim()
 if ($LASTEXITCODE -ne 0) { Die "git n'a pas pu lire le commit de SimpleUI (code $LASTEXITCODE)" }
 if ($HeadSha -ne $SimpleUiCommit) {
-    Die ("SimpleUI est à $HeadSha, attendu $SimpleUiCommit (cf. device/VERSIONS.md)`n" +
-        "       → git -C device/upstream/simpleui.koplugin checkout $SimpleUiCommit")
+    Die ("SimpleUI est à $HeadSha, attendu $SimpleUiCommit (cf. VERSIONS.md)`n" +
+        "       → git -C upstream/simpleui.koplugin checkout $SimpleUiCommit")
 }
 Say "✓ SimpleUI $SimpleUiCommit"
 

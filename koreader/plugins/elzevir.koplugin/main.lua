@@ -1,5 +1,5 @@
 --[[
-Plugin Elzevir — installation : voir device/README.md.
+Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-companion.
 
   · « Configurer Elzevir » : catalogue OPDS et synchronisation de la progression, en une seule
     fenêtre ;
