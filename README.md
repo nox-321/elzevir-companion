@@ -8,6 +8,7 @@ The KOReader plugin for [Elzevir](https://github.com/nox-321/elzevir), a self-ho
 
 - **Set up Elzevir**: enter the address, username and password once. The plugin adds the OPDS catalog, generates the sync key and turns on progress sync.
 - **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/nox-321/simpleui.koplugin).
+- **Inventory**: after each sync, or from the menu, tells Elzevir which EPUBs are in the sync folder. Only fingerprints are sent, never titles or file names.
 - **Top bar while reading**: book title and time, with no separator line. Off by default.
 - **Simple mode**: short menus, the same in the library and while reading. Reversible, and nothing is disabled.
 - **Settings backup**: saves the KOReader and SimpleUI settings to Elzevir and restores them. Passwords, keys, Wi-Fi networks, server addresses and folders are never sent.
@@ -80,12 +81,14 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 | `GET /opds/recent`, and the downloads it links to | HTTP Basic | **Sync now**, through KOReader's OPDS plugin |
 | `GET /users/auth`, `PUT /syncs/progress`, `GET /syncs/progress/:document` | `x-auth-user`, `x-auth-key` (MD5 of the sync key) | progress, through KOReader's "Progress sync" plugin |
 | `POST /device/backups`, `GET /device/backups`, `GET /device/backups/:id` | HTTP Basic | settings backup and restore |
+| `PUT /device/inventory` | HTTP Basic | inventory, after **Sync now** or from the menu |
 
-- **Version.** Elzevir has no numbered releases yet. Use a server recent enough to include the migration `006_device_backups.sql`. On an older one, setup and sync work, but backups do not.
-- **HTTPS.** Elzevir refuses the catalog and the backups over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
-- **Temporary password.** An account created or reset by an administrator must first choose its own password in the web app. Until then, the server refuses the sync key, the catalog and the backups.
+- **Version.** Elzevir has no numbered releases yet. Use a server recent enough to include the migration `006_device_backups.sql`. On an older one, setup and sync work, but backups do not. The inventory needs a server that has `PUT /device/inventory`; without it, syncing works as before.
+- **HTTPS.** Elzevir refuses the catalog, the backups and the inventory over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
+- **Temporary password.** An account created or reset by an administrator must first choose its own password in the web app. Until then, the server refuses the sync key, the catalog, the backups and the inventory.
 - **Flagged books.** `/opds/recent` only lists flagged books. The server clears the flag after a complete download by a client whose `User-Agent` starts with `KOReader/`.
 - **Backup format.** A JSON document with `format: 1`, 1 MB at most: see [`docs/SPEC-KO-SIMPLE.md`](docs/SPEC-KO-SIMPLE.md) §2 (French). A change on either side has to be made in both repositories.
+- **Inventory format.** See [`docs/SPEC-INVENTAIRE.md`](docs/SPEC-INVENTAIRE.md) §2 (French), also kept in both repositories.
 
 ## Security
 
@@ -98,6 +101,7 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 ```sh
 cd koreader
 luajit tests/i18n_test.lua
+luajit tests/inventory_test.lua
 luajit tests/settings_test.lua
 ```
 
@@ -116,7 +120,7 @@ luajit tests/settings_test.lua
 - [`docs/README.fr.md`](docs/README.fr.md): full guide in French, with KOReader display settings, every feature in detail, known limitations and technical notes.
 - [`docs/TRANSLATING.md`](docs/TRANSLATING.md): how to translate the plugin.
 - [`docs/NOTES.md`](docs/NOTES.md): open issues and KOReader pitfalls (French).
-- Specs (French): [setup](docs/SPEC-CONFIG-LISEUSE.md), [Sync action](docs/SPEC-BOUTON-SYNC.md), [simple mode and backups](docs/SPEC-KO-SIMPLE.md).
+- Specs (French): [setup](docs/SPEC-CONFIG-LISEUSE.md), [Sync action](docs/SPEC-BOUTON-SYNC.md), [simple mode and backups](docs/SPEC-KO-SIMPLE.md), [inventory](docs/SPEC-INVENTAIRE.md).
 
 ## License
 

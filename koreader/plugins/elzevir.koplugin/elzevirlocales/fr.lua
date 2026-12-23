@@ -32,6 +32,7 @@ return {
 
     -- Menu Elzevir
     ["menu.sync"] = "Synchroniser maintenant",
+    ["menu.inventory"] = "Envoyer l'inventaire",
     ["menu.setup"] = "Configurer Elzevir",
     ["menu.topbar"] = "Barre du haut en lecture",
     ["menu.oldPatches"] = "Retirer les anciens patchs",
@@ -76,6 +77,13 @@ return {
     ["sync.noCatalog"] = "Aucun catalogue à synchroniser.\n\nDans le catalogue OPDS, appui long sur le catalogue Elzevir, puis cocher sa synchronisation.",
     ["sync.noFolder"] = "Dossier de synchronisation absent.\n\nLe choisir dans le menu du catalogue OPDS.",
     ["sync.failed"] = "La synchronisation a échoué.",
+
+    -- Inventaire
+    ["inventory.running"] = "Envoi de l'inventaire… (appuyer pour annuler)",
+    ["inventory.done"] = "Inventaire envoyé à Elzevir.\n\nLivres sur la liseuse : {received}\nReconnus : {matched}\nInconnus : {unknown}",
+    ["inventory.noFolder"] = "Dossier de synchronisation absent ou illisible : rien n'a été envoyé.\n\nLe choisir dans le menu du catalogue OPDS.",
+    ["inventory.tooMany"] = "Plus de 5 000 livres : Elzevir n'accepte pas un inventaire aussi grand. Rien n'a été envoyé.",
+    ["inventory.unsupported"] = "Cette version d'Elzevir est trop ancienne pour recevoir l'inventaire.",
 
     -- Compte et réponses du serveur
     ["account.notConfigured"] = "Elzevir n'est pas configuré sur cette liseuse.",

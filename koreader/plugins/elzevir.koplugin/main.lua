@@ -5,6 +5,8 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
     fenêtre ;
   · « Synchroniser » : téléchargement des livres marqués, depuis le menu ou la barre de SimpleUI
     (`elzevirsync.lua`) ;
+  · inventaire : les livres présents sur la liseuse, signalés à Elzevir après chaque
+    synchronisation ou depuis le menu (`elzevirinventory.lua`) ;
   · barre du haut en lecture : titre et heure (`elzevirtopbar.lua`) ;
   · mode simple : des menus courts, les mêmes dans la bibliothèque et en lecture
     (`elzevirmenu.lua`) ;
@@ -83,6 +85,7 @@ local Lang = need("elzevirlang", "t")
 local Net = need("elzevirnet", "request")
 local SimpleMenu = need("elzevirmenu", "capture", "enable")
 local Backup = need("elzevirbackup", "create", "apply")
+local Inventory = need("elzevirinventory", "start")
 local Patches = need("elzevirpatches", "list", "isRunning", "retire")
 local Sync = need("elzevirsync", "execute", "registerBeforePlugins")
 local Topbar = need("elzevirtopbar", "attach", "start", "detach", "toggle")
@@ -358,6 +361,10 @@ function Elzevir:addToMainMenu(menu_items)
             text = t("menu.sync"),
             callback = function() self:synchronize() end,
         },
+        elzevir_inventory = {
+            text = t("menu.inventory"),
+            callback = function() self:sendInventory() end,
+        },
         elzevir_setup = self.can_configure and self.ui.opds and {
             text = t("menu.setup"),
             callback = function() self:showWindow() end,
@@ -409,8 +416,8 @@ function Elzevir:addToMainMenu(menu_items)
     end
 
     local sub_items = {}
-    for _i, id in ipairs{ "elzevir_sync", "elzevir_setup", "elzevir_topbar", "elzevir_backup", "elzevir_restore",
-            "elzevir_last_backup", "elzevir_old_patches" } do
+    for _i, id in ipairs{ "elzevir_sync", "elzevir_inventory", "elzevir_setup", "elzevir_topbar", "elzevir_backup",
+            "elzevir_restore", "elzevir_last_backup", "elzevir_old_patches" } do
         if entries[id] then table.insert(sub_items, entries[id]) end
     end
     sub_items[#sub_items].separator = true
@@ -529,12 +536,12 @@ local function callBackups(account, method, path, body)
         { Authorization = Net.basicAuth(account.username, account.password) })
 end
 
--- Message d'échec commun aux trois appels.
-local function explainFailure(code, data, headers)
+-- Message d'échec commun ; `not_found` : clé du texte pour un 404.
+local function explainFailure(code, data, headers, not_found)
     if not code then return t("server.unreachable") end
     if code == 401 then return t("server.badCredentials") end
     if code == 429 then return t("server.tooMany", { minutes = retryMinutes(headers) }) end
-    if code == 404 then return t("server.backupNotFound") end
+    if code == 404 then return t(not_found or "server.backupNotFound") end
     local detail = data and type(data.error) == "string" and "\n\n" .. data.error:sub(1, 200) or ""
     return t("server.failed", { status = code }) .. detail
 end
@@ -660,6 +667,56 @@ function Elzevir:showRestored()
     else
         message(text)
     end
+end
+
+--- Inventaire
+
+-- Dossier où « Synchroniser » range les livres ; nil s'il n'est pas choisi.
+function Elzevir:syncFolder()
+    if self.ui.opds then
+        self.ui.opds:loadSettings()
+        return self.ui.opds.opds_settings.sync_dir
+    end
+    local settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/opds.lua"):readSetting("settings")
+    return settings and settings.sync_dir
+end
+
+--- Après une synchronisation : rien n'est affiché, un échec va seulement dans crash.log.
+function Elzevir:sendInventoryQuietly()
+    local account = self:account()
+    if not account then return end
+    Inventory.start(self:syncFolder(), account, Backup.deviceName(), function(result)
+        if result.code ~= 200 then
+            logger.info("elzevir: inventaire non envoyé :", result.failure or result.code or "pas de réponse")
+        end
+    end)
+end
+
+--- Depuis le menu : le résultat est affiché, et un appui annule.
+function Elzevir:sendInventory()
+    self:withAccount(function(account)
+        local cancel
+        local info = InfoMessage:new{
+            text = t("inventory.running"),
+            dismiss_callback = function() if cancel then cancel() end end,
+        }
+        UIManager:show(info)
+        UIManager:forceRePaint()
+        cancel = Inventory.start(self:syncFolder(), account, Backup.deviceName(), function(result)
+            cancel = nil
+            UIManager:close(info)
+            local code, data = result.code, result.data
+            if result.failure == "folder" then
+                message(t("inventory.noFolder"))
+            elseif result.failure == "tooMany" then
+                message(t("inventory.tooMany"))
+            elseif code == 200 and data and data.received and data.matched and data.unknown then
+                message(t("inventory.done", { received = data.received, matched = data.matched, unknown = data.unknown }))
+            else
+                message(explainFailure(code, data, result.headers, "inventory.unsupported"))
+            end
+        end)
+    end)
 end
 
 --- Configuration

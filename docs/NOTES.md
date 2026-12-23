@@ -47,6 +47,7 @@ copies » (doublons) n'est pas suivi d'un rafraîchissement.
 |---|---|
 | **`UIManager:show()`** | un widget plein écran posé sur la pile **capture toutes les entrées** → KOReader inutilisable. Ne jamais faire ça pour un overlay. |
 | Bon mécanisme | peindre avec le lecteur (« view module » de `ReaderView`, comme `ReaderFooter`), puis `UIManager:setDirty(ui, "ui")`. |
+| **`InfoMessage` avec SimpleUI** | SimpleUI (`sui_native_widgets.lua`) le remplace et copie `dismiss_callback` à l'affichage. `Trapper` le pose après : un appui ferme « Téléchargement en cours… » **sans arrêter** le téléchargement. Le donner dès `InfoMessage:new`. |
 | Arbre de widgets | `WidgetContainer:paintTo` ne peint **que `self[1]`** : un enfant ajouté à `ReaderUI` n'est jamais dessiné. |
 | Chemins de modules | `ReaderView` = `apps/reader/modules/readerview` ; `require("ui/screen")` **n'existe pas** → `Device.screen`. |
 | Patchs utilisateur | préfixes `0`/`1` = très tôt, `2` = après UIManager, **`8`/`9` = avant fermeture** (un patch de test en `9-` ne s'exécute pas au démarrage). |

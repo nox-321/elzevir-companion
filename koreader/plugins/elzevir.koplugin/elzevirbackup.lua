@@ -139,6 +139,11 @@ local function filter(file, data)
     return kept, refused
 end
 
+--- Nom de la liseuse, le même pour les sauvegardes et l'inventaire.
+function Backup.deviceName()
+    return tostring(Device.model or "KOReader"):sub(1, 80)
+end
+
 --- Document à envoyer (texte JSON) et nombre de réglages écartés ; nil et un message sinon.
 --- `state` : réglages du plugin.
 function Backup.create(state)
@@ -154,7 +159,7 @@ function Backup.create(state)
     end
     local ok, body = pcall(json.encode, {
         format = FORMAT,
-        device = tostring(Device.model or "KOReader"):sub(1, 80),
+        device = Backup.deviceName(),
         koreader_version = tostring(Version:getCurrentRevision() or "?"):sub(1, 40),
         files = files,
     })

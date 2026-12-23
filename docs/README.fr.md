@@ -43,6 +43,7 @@ C'est précisément ce que remplace la barre du haut du plugin Elzevir (§ 2).
 - **Configurer Elzevir** : une seule fenêtre pour le catalogue OPDS et la synchronisation de la progression, sans
   recopier la clé de synchronisation.
 - **Synchroniser** : télécharge les livres marqués « Envoyer à la liseuse », depuis le menu ou un onglet de SimpleUI.
+- **Inventaire** : signale à Elzevir les livres réellement présents sur la liseuse.
 - **Barre du haut en lecture** : titre et heure, sans trait.
 - **Mode simple** : des menus courts, les mêmes dans la bibliothèque et en lecture.
 - **Sauvegarde des réglages** de KOReader et de SimpleUI sur Elzevir, et restauration.
@@ -101,6 +102,22 @@ La barre accepte 6 onglets (4 avec la pagination dans la barre).
 - À 6 onglets, le libellé est tronqué (« Synchron… »).
 - Plugin désactivé ou supprimé : SimpleUI efface l'onglet au démarrage suivant ; il faudra le rajouter.
 
+### Inventaire de la liseuse
+
+À la fin de chaque « Synchroniser », le plugin envoie à Elzevir les empreintes des EPUB du **dossier de synchronisation**,
+sous-dossiers compris. Aucun titre ni nom de fichier ne part. Outils → Elzevir → **Envoyer l'inventaire** fait la même
+chose à la demande et affiche le résultat.
+
+- Après une synchronisation, rien n'est affiché : un échec, ou un serveur trop ancien, ne gêne pas (une ligne
+  `elzevir:` dans `crash.log`).
+- Chaque envoi remplace le précédent. Si le dossier ou un sous-dossier est illisible, rien n'est envoyé.
+- Dossiers et fichiers cachés, dossiers `.sdr` et fichiers vides sont ignorés.
+- Un livre rangé hors de ce dossier, ou modifié sur la liseuse, n'est pas reconnu.
+- Un EPUB copié par USB n'est pas reconnu non plus, même s'il a aussi été importé dans Elzevir : le serveur réécrit le
+  fichier à l'import. Prendre celui d'Elzevir.
+- La synchronisation native du catalogue OPDS n'envoie pas d'inventaire.
+- 5 000 livres au plus ; au-delà, rien n'est envoyé.
+
 ### Configurer Elzevir
 
 Saisir l'adresse (`https://` est ajouté s'il manque), l'identifiant et le mot de passe, puis **Configurer**.
@@ -123,7 +140,7 @@ Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu sup
 | Onglet | Contenu |
 |---|---|
 | Livre (en lecture) | Table des matières, Aller à la page, Rechercher dans le livre, Signets, Retour à la bibliothèque |
-| Elzevir | Synchroniser maintenant, Configurer Elzevir, Barre du haut en lecture, Sauvegarder les réglages, Restaurer une sauvegarde, Dernière sauvegarde |
+| Elzevir | Synchroniser maintenant, Envoyer l'inventaire, Configurer Elzevir, Barre du haut en lecture, Sauvegarder les réglages, Restaurer une sauvegarde, Dernière sauvegarde |
 | Appareil | Wi-Fi, Lumière, Mode nuit, Veille, Redémarrer KOReader, Éteindre |
 | Avancé | Réglages de SimpleUI, Dictionnaires, Modules, Mises à jour, **Afficher tous les menus** |
 
@@ -186,6 +203,7 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 | Onglets de menu | Un plugin peut en créer : une entrée `{ icon = … }` dans `addToMainMenu`, citée dans `KOMenu:menu_buttons`. L'icône est cherchée depuis `resources/icons/mdlight`. |
 | **⚠ `*_menu_order.lua`** | Lu sans protection à l'ouverture du menu ; KOReader plante si une entrée vise un menu absent, et boucle si un menu se contient. Nos fichiers demandent donc l'ordre au plugin (`elzevirmenu.lua`) et rendent l'ordre précédent s'il manque. |
 | Réglages reçus | JSON décodé, jamais exécuté ; noms de fichiers d'une liste fixe ; écrits à la fermeture, après le dernier enregistrement de KOReader. |
+| Inventaire | Parcours, empreintes et envoi dans un sous-processus, sans `Trapper` : un appui n'importe où l'annulerait. Empreintes gardées dans `settings/elzevir-inventaire.lua` (supprimable). Une liste vide passe par `json.util.InitArray`, sinon elle est écrite `{}`. |
 | Session Elzevir | Cookie `elzevir_session` à renvoyer soi-même ; le serveur n'exige ni `Origin` ni autre en-tête que `Content-Type: application/json`. |
 
 ---

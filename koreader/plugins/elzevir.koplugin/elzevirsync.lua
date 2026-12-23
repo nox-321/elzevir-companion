@@ -13,6 +13,8 @@ COMMENT ÇA MARCHE
     pour les catalogues cochés. La synchro forcée relit de toute façon leur liste ;
     un doublon serait demandé deux fois, et le second essai (404 : Elzevir décoche le
     livre dès le premier envoi) ferait supprimer le fichier qui vient d'arriver.
+  · L'inventaire part une fois les téléchargements finis, interrompus ou inutiles, sans rien
+    afficher : son échec ne gêne pas la synchronisation.
 
 LIMITES CONNUES
   · Écrase sans demander un fichier de même nom déjà présent.
@@ -44,6 +46,12 @@ local function currentUI()
     local FileManager = package.loaded["apps/filemanager/filemanager"]
     local ReaderUI = package.loaded["apps/reader/readerui"]
     return FileManager and FileManager.instance or ReaderUI and ReaderUI.instance
+end
+
+local function sendInventory(ui)
+    if not ui.elzevir then return end
+    local ok, err = pcall(ui.elzevir.sendInventoryQuietly, ui.elzevir)
+    if not ok then logger.warn("elzevir-sync: inventaire impossible", err) end
 end
 
 local function forceSync(ui, opds, OPDSBrowser)
@@ -88,9 +96,11 @@ local function forceSync(ui, opds, OPDSBrowser)
             browser:downloadPendingSyncs()
             -- Le téléchargement a lieu dans un sous-processus : SimpleUI n'en sait rien ici.
             if ui.simpleui and ui.simpleui.refreshLibrary then ui.simpleui:refreshLibrary() end
+            sendInventory(ui)
         end)
-    elseif not failed then
-        message(_("Up to date!"))
+    else
+        if not failed then message(_("Up to date!")) end
+        sendInventory(ui)
     end
 end
 

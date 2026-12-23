@@ -32,6 +32,7 @@ return {
 
     -- Elzevir menu
     ["menu.sync"] = "Sync now",
+    ["menu.inventory"] = "Send inventory",
     ["menu.setup"] = "Set up Elzevir",
     ["menu.topbar"] = "Top bar while reading",
     ["menu.oldPatches"] = "Remove the old patches",
@@ -76,6 +77,13 @@ return {
     ["sync.noCatalog"] = "No catalog to sync.\n\nIn the OPDS catalog, long-press the Elzevir catalog, choose “Edit”, then check “Sync catalog”.",
     ["sync.noFolder"] = "Sync folder not found.\n\nChoose it in the OPDS catalog menu.",
     ["sync.failed"] = "The sync failed.",
+
+    -- Inventory
+    ["inventory.running"] = "Sending inventory… (tap to cancel)",
+    ["inventory.done"] = "Inventory sent to Elzevir.\n\nBooks on the e-reader: {received}\nRecognized: {matched}\nUnknown: {unknown}",
+    ["inventory.noFolder"] = "Sync folder missing or unreadable: nothing was sent.\n\nChoose it in the OPDS catalog menu.",
+    ["inventory.tooMany"] = "More than 5,000 books: Elzevir does not accept an inventory that large. Nothing was sent.",
+    ["inventory.unsupported"] = "This version of Elzevir is too old to receive the inventory.",
 
     -- Account and server responses
     ["account.notConfigured"] = "Elzevir is not set up on this e-reader.",
