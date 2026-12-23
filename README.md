@@ -67,14 +67,17 @@ Supprimer le fichier et redémarrer. Aucun réglage n'est modifié en base, rien
 
 - Rotation / changement de taille d'écran non géré en cours de session (redémarrer KOReader).
 - Dépend d'API internes : une mise à jour majeure de KOReader peut le casser.
-- Testé sur **v2026.07.1** uniquement (émulateur Linux x86_64, 600×800).
+- Testé sur **v2026.07.1** (émulateur Linux x86_64 600×800), **entrées vérifiées** : un tap en haut
+  ouvre bien le menu KOReader.
 
 ### Détails techniques (pour plus tard)
 
 | Point | Ce qu'il faut savoir |
 |---|---|
-| Point d'accroche | `ReaderUI.init` s'exécute **avant** `UIManager:show(reader)` : afficher la barre immédiatement la fait recouvrir par la page. D'où `UIManager:scheduleIn(1, …)`. |
-| Ne pas insérer dans l'arbre | `WidgetContainer:paintTo` ne peint **que `self[1]`** : un enfant ajouté à `ReaderUI` n'est jamais dessiné. Il faut passer par la pile (`UIManager:show`). |
-| Rafraîchissement | `UIManager:setDirty` ne fonctionne que sur les widgets **de la pile** (« we only ever check the dirty flag on top-level widgets »). |
+| **⚠ Piège majeur : ne JAMAIS utiliser `UIManager:show()`** | Un widget plein écran posé sur la pile **capture toutes les entrées** : taps, gestes et boutons deviennent inertes, KOReader est inutilisable. C'est le bug de la v1 du patch. |
+| Bon mécanisme de peinture | `ReaderView:paintTo` : on appelle l'original puis on peint la barre par-dessus, dans le même blitbuffer. C'est exactement ce que fait `ReaderFooter` (`ReaderView` peint `self[2] = footer`). Aucun impact sur les entrées. |
+| Ne pas insérer dans l'arbre | `WidgetContainer:paintTo` ne peint **que `self[1]`** : un enfant ajouté à `ReaderUI` n'est jamais dessiné. |
+| Rafraîchissement | `UIManager:setDirty(ui, "ui")` sur le `ReaderUI` : c'est lui le widget de pile, et sa repeinte redessine la page **et** notre barre. |
 | Marge | `document:setPageMargins()` avec la hauteur de la barre ajoutée à la marge haute. |
-| Piège | `require("ui/screen")` n'existe pas dans cette version : utiliser `Device.screen`. |
+| Modules | `ReaderView` est dans `apps/reader/modules/readerview` (un mauvais chemin fait échouer le patch, KOReader affiche alors « Error applying patch »). |
+| Divers | `require("ui/screen")` n'existe pas dans cette version : utiliser `Device.screen`. |

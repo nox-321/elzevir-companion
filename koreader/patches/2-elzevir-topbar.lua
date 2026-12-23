@@ -1,7 +1,7 @@
 --[[
 Elzevir — barre haute « titre centré + heure à droite », sans trait de séparation.
 
-Testée sur KOReader v2026.07.1 (émulateur Linux x86_64, écran 600x800).
+Testée sur KOReader v2026.07.1 (émulateur Linux x86_64, 600x800) : rendu ET entrées vérifiés.
 
 INSTALLATION
   Copier ce fichier dans le dossier « patches » de KOReader :
@@ -16,15 +16,19 @@ PRÉREQUIS
   Laisser la « Barre d'état alternative » de KOReader DÉSACTIVÉE
   (menu supérieur > Paramètres > Barre d'état > Alt Status Bar = off),
   sinon deux barres se superposent en haut.
+  Le bas de l'écran reste géré par la barre d'état normale.
 
-  Le bas de l'écran reste géré par la barre d'état normale :
-  ne garder que « Numéro de page », alignement centre, séparateur désactivé.
+COMMENT ÇA MARCHE (et le piège à ne pas reproduire)
+  La barre est peinte par le lecteur lui-même : on accroche ReaderView:paintTo
+  et on dessine après le contenu de la page. C'est exactement ce que fait
+  ReaderFooter (ReaderView peint self[2] = footer).
+  ⚠ NE PAS utiliser UIManager:show() : cela empile un widget plein écran qui
+  capture TOUTES les entrées (taps, gestes, boutons) et rend KOReader inutilisable.
 
 LIMITES CONNUES
-  · Ne gère pas la rotation / le changement de taille d'écran en cours de session
-    (redémarrer KOReader après une rotation).
+  · Rotation / changement de taille d'écran non géré en cours de session.
   · Le titre est tronqué avec « … » s'il dépasse un tiers de la largeur.
-  · Dépend des API internes de KOReader : une mise à jour majeure peut le casser.
+  · Dépend d'API internes : une mise à jour majeure de KOReader peut le casser.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
@@ -36,6 +40,7 @@ local Geom = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local ReaderUI = require("apps/reader/readerui")
+local ReaderView = require("apps/reader/modules/readerview")
 local RightContainer = require("ui/widget/container/rightcontainer")
 local Size = require("ui/size")
 local TextWidget = require("ui/widget/textwidget")
@@ -49,7 +54,7 @@ local FONT_SIZE = 14
 local CLOCK_REFRESH_S = 20
 local CLOCK_RIGHT_MARGIN = 5   -- px (mis à l'échelle de l'écran), en plus du padding du cadre
 
-local state = { bar = nil, clock = nil, tick = nil }
+local state = { bar = nil, clock = nil, tick = nil, ui = nil }
 
 local function bookTitle(ui)
     if ui.doc_props then
@@ -77,8 +82,8 @@ local function buildBar(ui)
 
     local row_h = math.max(title_w:getSize().h, clock_w:getSize().h)
 
-    -- Marge supplémentaire à droite de l'heure (en plus du padding du cadre) :
-    -- un FrameContainer sans bordure dont le padding_right décale l'heure vers la gauche.
+    -- Marge supplémentaire à droite de l'heure (un FrameContainer sans bordure
+    -- dont le padding_right décale le texte vers la gauche).
     local clock_padded = FrameContainer:new{
         bordersize = 0,
         padding = 0,
@@ -113,10 +118,14 @@ end
 
 local function removeBar()
     stopClock()
-    if state.bar then
-        UIManager:close(state.bar)
-        state.bar = nil
-        state.clock = nil
+    state.bar = nil
+    state.clock = nil
+    state.ui = nil
+end
+
+local function repaint()
+    if state.ui then
+        UIManager:setDirty(state.ui, "ui")
     end
 end
 
@@ -142,13 +151,7 @@ local function install(ui)
 
     state.bar = bar
     state.clock = clock_w
-
-    -- Afficher APRÈS le lecteur : ReaderUI.init s'exécute avant UIManager:show(reader),
-    -- un affichage immédiat serait recouvert par la page.
-    UIManager:scheduleIn(1, function()
-        if not state.bar then return end
-        UIManager:show(state.bar)
-    end)
+    state.ui = ui
 
     local function tick()
         if not state.clock then return end
@@ -156,11 +159,21 @@ local function install(ui)
         -- Ne repeindre que si la minute a changé : évite un rafraîchissement e-ink inutile
         if now ~= state.clock.text then
             state.clock:setText(now)
-            UIManager:setDirty(state.bar, "ui")
+            repaint()
         end
         state.tick = UIManager:scheduleIn(CLOCK_REFRESH_S, tick)
     end
     state.tick = UIManager:scheduleIn(CLOCK_REFRESH_S, tick)
+end
+
+-- Peinture : on dessine la barre par-dessus la page, dans le même blitbuffer.
+-- C'est le mécanisme utilisé par ReaderFooter, et il ne touche pas aux entrées.
+local orig_paint = ReaderView.paintTo
+ReaderView.paintTo = function(self, bb, x, y)
+    orig_paint(self, bb, x, y)
+    if state.bar then
+        state.bar:paintTo(bb, x, y)
+    end
 end
 
 local orig_init = ReaderUI.init
