@@ -7,14 +7,47 @@ Besoin et règles : [`SPEC-MAJ-MODULE.md`](SPEC-MAJ-MODULE.md). Usage sur la lis
 1. Mettre `version = "X.Y.Z"` dans `koreader/plugins/elzevir.koplugin/_meta.lua` (garder cette forme : elle est lue sans exécuter le fichier).
 2. Ajouter une section `## X.Y.Z` à [`CHANGELOG.md`](../CHANGELOG.md). La liseuse en montre les 12 premières lignes, 600 octets au plus : du texte simple, l'essentiel d'abord.
 3. Valider sur l'émulateur puis sur la liseuse, compléter le journal de [`VERSIONS.md`](../VERSIONS.md), commiter.
-4. Pousser le tag : `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. Pousser sur `main`.
+5. Sur GitHub, onglet Actions, ouvrir le run « Release » en attente : **Review deployments**, cocher `release`, **Approve and deploy**. Les notes et l'empreinte sont dans le résumé du run.
 
-`.github/workflows/release.yml` vérifie que le tag égale la version, lance les tests, puis publie `elzevir-koplugin-X.Y.Z.zip` et son `.sha256`. L'archive ne contient que `elzevir.koplugin`. Le premier travail n'a qu'un accès en lecture ; seul le second peut écrire, et il n'installe rien.
+Ne pas créer le tag à la main : `.github/workflows/release.yml` contrôle la version et le journal, construit `elzevir-koplugin-X.Y.Z.zip` (le seul dossier `elzevir.koplugin`) et son `.sha256`, lance les tests, attend l'approbation, puis crée ensemble le tag `vX.Y.Z` et la release sur le commit testé. Seul le dernier travail peut écrire, et il n'exécute aucun fichier du dépôt.
+
+| Cas | Effet |
+|---|---|
+| La version a déjà sa release | rien |
+| Nouveau push avant l'approbation | le run en attente est annulé, celui du dernier commit le remplace ; seul le dernier commit de `main` peut être publié |
+| Refus, ou pas de réponse en 30 jours | rien n'est publié ; pour reprendre, relancer le run du dernier commit |
+| Échec passager | relancer le run du dernier commit (**Re-run jobs**) ; il faut approuver de nouveau |
+| Le tag existe sans release | sur le même commit : la release est publiée ; sur un autre : échec, prendre une nouvelle version |
+| Version plus petite que la dernière release | échec |
+| Dernier commit poussé avec `[skip ci]` | pas de run, et les précédents ne peuvent plus publier : pousser un autre commit |
+
+Un run interrompu pendant la publication peut laisser une release en brouillon, invisible des liseuses : la supprimer.
 
 - Tant que le dépôt est privé, ou sans release, la liseuse affiche « GitHub a répondu 404 ».
 - Ne jamais remplacer une release publiée : en publier une nouvelle.
 - Le module accepte des noms en lettres sans accent, chiffres, « . », « _ » et « - » seulement, et des modules `elzevir….lua` tous présents. Une release qui ne respecte pas ces règles serait refusée par les liseuses.
-- Qui contrôle le compte GitHub contrôle les liseuses : double authentification, et règle de protection des tags `v*`.
+- Qui contrôle le compte GitHub contrôle les liseuses : double authentification.
+
+### Réglages du dépôt
+
+À faire par le propriétaire, **avant** de pousser une version :
+
+1. Settings → Environments → **New environment**, nommé `release` :
+   - **Required reviewers** : cocher, ajouter `nox-321`, enregistrer avec **Save protection rules** ;
+   - **Prevent self-review** : laisser décoché, sinon le propriétaire ne peut pas approuver ses propres pushes ;
+   - **Allow administrators to bypass configured protection rules** : décocher ;
+   - **Deployment branches and tags** : **Selected branches and tags**, avec la seule branche `main`.
+2. Settings → Rules → Rulesets → `releases` (tags `v*`) : décocher **Restrict creations**, garder **Restrict updates** et **Restrict deletions**. Sans cela, le workflow ne peut pas créer le tag.
+
+### Ce que garantit l'approbation
+
+GitHub crée sans protection un environnement qui n'existe pas. Le workflow lit donc ses réglages (permission `actions: read`), avant l'attente puis avant de publier, et échoue sans relecteur requis.
+
+- **Garanti** : avec ce workflow, un push sur `main` ne publie rien sans l'accord d'un relecteur, et seul le commit testé est publié.
+- **Pas garanti** : l'approbation protège d'une publication par erreur, pas d'une personne ou d'un jeton qui peut écrire dans le dépôt. Celui-ci peut modifier le workflow, pousser un tag sur un commit qui contient l'ancien workflow (jusqu'à la 1.0.1, il publie dès qu'un tag est poussé), ou créer directement tag et release, puisque la création des tags `v*` n'est plus interdite. Réserver l'accès en écriture.
+- Un administrateur peut changer ces réglages. Il échappe aussi à la règle sur les tags tant qu'il figure dans sa **Bypass list**.
+- L'approbation ne remplace pas la relecture : elle porte sur tout le contenu du commit.
 
 ## Sécurité
 

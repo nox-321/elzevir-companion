@@ -139,7 +139,7 @@ luajit tests/upload_test.lua
 | `koreader/plugins/elzevir.koplugin/` | the plugin |
 | `koreader/tests/` | tests |
 | `upstream/simpleui.koplugin/` | submodule: SimpleUI, unmodified |
-| `.github/workflows/release.yml` | publishes a release when a version tag is pushed ([procedure](MISE-A-JOUR.md), French) |
+| `.github/workflows/release.yml` | publishes each new version pushed to `main`, once approved ([procedure](MISE-A-JOUR.md), French) |
 | `CHANGELOG.md` | notes of each version |
 | `install.sh`, `install.ps1`, `install.bat` | assembly scripts, to be kept in step |
 | `VERSIONS.md` | pinned versions, update procedure, validation log (French) |

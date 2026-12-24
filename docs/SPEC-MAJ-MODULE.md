@@ -11,7 +11,7 @@ Dépôt concerné : `elzevir-companion`, rendu **public**.
 ## 2. Releases
 
 - Version `X.Y.Z` dans `_meta.lua` ; première version `1.0.0`.
-- Pousser un tag `vX.Y.Z` lance GitHub Actions : tests Lua, contrôle que le tag égale la version du module, construction de `elzevir-koplugin-X.Y.Z.zip` (le seul dossier `elzevir.koplugin`), publication de la release avec son empreinte SHA-256 et les notes.
+- Pousser sur `main` une version sans release lance GitHub Actions : contrôle de la version et du `CHANGELOG.md`, construction de `elzevir-koplugin-X.Y.Z.zip` (le seul dossier `elzevir.koplugin`), tests Lua. Après **approbation** par le propriétaire : création du tag `vX.Y.Z` et de la release, avec son empreinte SHA-256 et les notes. Sans approbation exigée par GitHub, rien n'est publié.
 - SimpleUI et KOReader ne sont pas concernés.
 
 ## 3. Sur la liseuse
