@@ -49,7 +49,7 @@ sont pas sauvegardés (ils viennent du projet).
 On garde les **10 dernières** par (utilisateur, `device`) et 50 au plus par utilisateur ; les plus anciennes sont
 supprimées dans la même transaction. Au plus 30 envois par quart d'heure et par utilisateur (429).
 
-Stockage : migration `006_device_backups.sql`, table `device_backups` (suppression en cascade avec l'utilisateur),
+Stockage : table `device_backups` (suppression en cascade avec l'utilisateur),
 contenu dans la base : il suit la sauvegarde de `/data`.
 
 ## 3. Lot B — module

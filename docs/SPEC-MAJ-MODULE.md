@@ -6,7 +6,6 @@ Dépôt concerné : `elzevir-companion`, rendu **public**.
 
 - Licence ajoutée (`LICENSE`). `main.lua` et `VERSIONS.md` annoncent déjà AGPL-3.0.
 - Relecture de l'historique : ni adresse personnelle, ni domaine de production, ni secret.
-- Liens vers `elzevir` (privé) signalés comme tels dans le README.
 - La visibilité est changée par le propriétaire, sur GitHub.
 
 ## 2. Releases
