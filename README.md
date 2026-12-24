@@ -13,6 +13,7 @@ The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/n
 - **Automatic sync**: at startup, at wake-up or every few hours, without a window. Off by default. On PocketBook it turns Wi-Fi on, then off again.
 - **Send missing books**: uploads the EPUBs and CBZ comics you pick from the e-reader to Elzevir.
 - **Inventory**: shows in Elzevir which books are on the e-reader.
+- **Highlights and reading time**: shows in Elzevir the passages you highlight, your notes, and how much you read. Nothing is changed on the e-reader.
 - **Settings backup**: saves and restores your KOReader settings, never your passwords.
 - **Top bar and simple mode**: title and time while reading, and shorter menus. Both optional.
 - **Updates**: installs new versions from the menu, and can go back.

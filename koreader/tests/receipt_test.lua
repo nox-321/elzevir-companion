@@ -47,7 +47,8 @@ for _, refusal in ipairs{ {}, { 500, { error = "x" } }, { 401, { error = "x" } }
 end
 assert(requests[1] == "POST https://x/device/received aa,bb")
 local items = { { file = "/l/a.epub" }, { file = "/l/c.epub" }, { file = "/l/b.epub", catalog = "autre" } }
-Receipt.removeArrived(items, function(item) return item.catalog ~= "autre" end)
+local place = { hasArrived = function(_, item, arrived) return arrived[item.file] ~= nil end }
+Receipt.removeArrived(items, place, function(item) return item.catalog ~= "autre" end)
 assert(#items == 2 and items[1].file == "/l/c.epub" and items[2].catalog == "autre")
 
 answer = { 200, { received = 2 } }

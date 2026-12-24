@@ -110,5 +110,15 @@ local selected = Inventory.select(listed, { ["/a"] = { md5 = "1" }, ["/b"] = { m
     { "2", "inconnue" })
 check("un seul fichier par empreinte", #selected == 1 and selected[1].path == "/b" and selected[1].md5 == "2")
 
+--- Identifiants donnés par le serveur
+
+local entries_by_path = { ["/a"] = { md5 = "1" }, ["/b"] = { md5 = "2" }, ["/copie/b"] = { md5 = "2" }, ["/c"] = { md5 = "3" } }
+listed[5] = { path = "/c", name = "c", size = 4 }
+local ids = Inventory.identify(listed, entries_by_path, { book_ids = { ["2"] = 1234567 }, unknown_books = { "1" } })
+check("identifiant de chaque copie", ids["/b"] == "1234567" and ids["/copie/b"] == "1234567")
+check("inconnu, illisible : absents", ids["/a"] == nil and ids["/abîmé"] == nil)
+check("connu, mais de plusieurs livres ou supprimé", ids["/c"] == false)
+check("serveur antérieur", Inventory.identify(listed, entries_by_path, { unknown_books = {} }) == nil)
+
 print(failures == 0 and "inventaire : OK" or (failures .. " échec(s)"))
 os.exit(failures == 0 and 0 or 1)

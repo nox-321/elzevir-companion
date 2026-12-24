@@ -2,6 +2,26 @@
 
 The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text.
 
+## 1.2.1
+
+A book corrected in Elzevir and flagged again now replaces the file already on the e-reader instead of adding a second one. The file keeps its name, so reading progress, annotations and book information are kept. This applies to "Sync now" and to automatic sync.
+
+Another book is never overwritten: the plugin compares the contents first, and saves the book as "Title (2)" if the name is taken. Before this version, two books with the same author and title overwrote each other.
+
+Books downloaded before this version are recognized with an up-to-date Elzevir server. Duplicates already there are not deleted. "Sync now" no longer replaces the book you are reading: it tells you to close it first.
+
+"Update Elzevir", "Sync now", backups, inventory and setup no longer stop without a word when Wi-Fi is already connecting or fails to connect: a message says so, even with WifiIndicator. Automatic sync still never shows anything.
+
+A CBZ whose download was interrupted (Wi-Fi lost, canceled, e-reader asleep) resumes where it stopped at the next sync, automatic or not, instead of starting over. If the book was corrected in the meantime, it starts from the beginning. It only appears in the library once complete and checked. This needs an up-to-date Elzevir server.
+
+New in Elzevir, off by default: when you finish a book in a series, the next volume is flagged for the e-reader, and arrives at the next sync. Turn it on in the web app, Settings, "Next volume, automatically".
+
+Your highlights and notes now appear in Elzevir, on the new "Highlights" page, with search and export. They are sent at each sync, for books Elzevir has. Deleting one on the e-reader deletes it in Elzevir; removing the book does not.
+
+Your reading time appears too, on the "Statistics" page: time read, reading calendar, time per book. It comes from KOReader's reading statistics; if they are disabled, nothing is sent.
+
+Both are visible to you only, and nothing is changed on the e-reader. This needs an up-to-date Elzevir server.
+
 ## 1.2.0
 
 CBZ comics, 300 MB at most: "Send missing books" and the inventory now include them, next to EPUBs. Sync downloads them, however long it takes, and progress sync uses their page numbers. A CBR (RAR archive) has to be converted to CBZ first.

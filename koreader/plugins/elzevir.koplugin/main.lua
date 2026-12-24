@@ -7,11 +7,15 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
     (`elzevirsync.lua`) ;
   · synchronisation automatique et silencieuse : à l'allumage, à l'extinction, toutes les x heures
     (`elzevirauto.lua`, `elzevirdownload.lua`, `elzevirwifi.lua`) ;
+  · un livre corrigé puis renvoyé remplace l'ancien, sans doublon (`elzevirplace.lua`) ;
+  · un CBZ dont le téléchargement a été coupé reprend où il en était (`elzevirpartial.lua`) ;
   · accusés de réception : un livre n'est démarqué dans Elzevir qu'une fois arrivé (`elzevirreceipt.lua`) ;
   · rafraîchissement de la bibliothèque de SimpleUI après un téléchargement (`elzevirlibrary.lua`) ;
   · fiche des bandes dessinées, lue dans leur `ComicInfo.xml` (`elzevircards.lua`, `elzevircomicinfo.lua`) ;
   · inventaire : les livres présents sur la liseuse, signalés à Elzevir après chaque
     synchronisation ou depuis le menu (`elzevirinventory.lua`) ;
+  · surlignages, notes et temps de lecture, envoyés après l'inventaire (`elzevirreading.lua`, `elzevirhighlights.lua`,
+    `elzevirstatistics.lua`) ;
   · envoi à Elzevir des livres absents de sa bibliothèque, choisis dans une liste (`elzevirimport.lua`,
     `elzevirupload.lua`) ;
   · barre du haut en lecture : titre et heure (`elzevirtopbar.lua`) ;
@@ -80,7 +84,7 @@ local InfoMessage = need("ui/widget/infomessage", "new")
 local LuaSettings = need("luasettings", "open", "flush")
 local Menu = need("ui/widget/menu", "new")
 local MultiInputDialog = need("ui/widget/multiinputdialog", "new", "getFields", "onSwitchFocus")
-local NetworkMgr = need("ui/network/manager", "runWhenConnected")
+need("ui/network/manager", "runWhenConnected", "isConnected")
 local PluginLoader = need("pluginloader")
 local Trapper = need("ui/trapper", "wrap", "confirm")
 local UIManager = need("ui/uimanager", "show", "close", "forceRePaint", "nextTick", "broadcastEvent",
@@ -94,6 +98,7 @@ local sha2 = need("ffi/sha2", "md5")
 local util = need("util", "trim", "writeToFile")
 
 local Lang = need("elzevirlang", "t")
+local Connect = need("elzevirconnect", "run")
 local Net = need("elzevirnet", "request", "explain", "retryMinutes")
 local SimpleMenu = need("elzevirmenu", "capture", "enable")
 local Backup = need("elzevirbackup", "create", "apply")
@@ -110,6 +115,11 @@ need("elzevirformats", "of")
 need("elzevircomicinfo", "read", "parse")
 need("elzevircards", "update", "forget")
 need("elzevirreceipt", "add", "send")
+need("elzevirpartial", "new", "watch", "prune")
+need("elzevirhighlights", "changed", "encode")
+need("elzevirstatistics", "changed", "encode")
+local Reading = need("elzevirreading", "start", "cancel")
+need("elzevirplace", "new", "put", "isOpen")
 local Topbar = need("elzevirtopbar", "attach", "start", "detach", "toggle")
 local Update = need("elzevirupdate", "check", "prepare", "install", "previousVersion", "restore", "cleanUp")
 
@@ -680,7 +690,7 @@ function Elzevir:withAccount(callback)
     Auto.yield()
     local account = self:account()
     if account then
-        NetworkMgr:runWhenConnected(function() callback(account) end)
+        Connect.run(function() callback(account) end)
     elseif self.can_configure and self.ui.opds then
         self:offerSetup(t("account.notConfigured"))
     else
@@ -864,7 +874,9 @@ end
 function Elzevir:sendInventoryQuietly()
     local account = self:account()
     if not account then return end
-    Inventory.start(self:syncFolder(), account, Identity.fields(self.state), function(result)
+    local identity = Identity.fields(self.state)
+    Inventory.start(self:syncFolder(), account, identity, function(result)
+        Reading.start(account, identity, result)
         if result.code ~= 200 then
             logger.info("elzevir: inventaire non envoyé :", result.failure or result.code or "pas de réponse")
         end
@@ -877,12 +889,19 @@ function Elzevir:withInventory(callback)
         local cancel
         local info = InfoMessage:new{
             text = t("inventory.running"),
-            dismiss_callback = function() if cancel then cancel() end end,
+            dismiss_callback = function()
+                if not cancel then return end
+                cancel()
+                cancel = nil
+                UIManager:nextTick(function() message(t("inventory.cancelled")) end)
+            end,
         }
         UIManager:show(info)
         UIManager:forceRePaint()
-        cancel = Inventory.start(self:syncFolder(), account, Identity.fields(self.state), function(result)
+        local identity = Identity.fields(self.state)
+        cancel = Inventory.start(self:syncFolder(), account, identity, function(result)
             cancel = nil
+            Reading.start(account, identity, result)
             UIManager:close(info)
             local code, data = result.code, result.data
             if result.failure == "folder" then
@@ -946,7 +965,12 @@ local function runUpdateStep(text, func, callback)
     local cancel
     local info = InfoMessage:new{
         text = text,
-        dismiss_callback = function() if cancel then cancel() end end,
+        dismiss_callback = function()
+            if not cancel then return end
+            cancel()
+            cancel = nil
+            UIManager:nextTick(function() message(t("update.cancelled")) end)
+        end,
     }
     UIManager:show(info)
     UIManager:forceRePaint()
@@ -962,7 +986,7 @@ function Elzevir:update()
     if replaced then return UIManager:askForRestart(t("update.restartFirst")) end
     local path, current = self.path, self.version
     Auto.yield()
-    NetworkMgr:runWhenConnected(function()
+    Connect.run(function()
         runUpdateStep(t("update.checking"), function() return Update.check(current) end, function(release)
             if not Update.isNewer(release.version, current) then
                 return message(t("update.upToDate", { version = current }))
@@ -1121,11 +1145,11 @@ function Elzevir:showWindow()
         attempt = this_attempt
         local function start()
             dialog:onCloseKeyboard()
-            NetworkMgr:runWhenConnected(function()
+            Connect.run(function()
                 if attempt ~= this_attempt then return end
                 attempt = nil
                 Trapper:wrap(function() self:configure(account, close) end)
-            end)
+            end, function() return attempt == this_attempt end)
         end
         if account.address:find("^http:") then
             UIManager:show(ConfirmBox:new{

@@ -10,6 +10,8 @@ COMMENT ÇA MARCHE
   · Une fiche remplie doit aussi remplacer celle que KOReader et SimpleUI gardent : la ligne de « Explorateur avec
     couvertures » est corrigée sur place, puis `BookMetadataChanged` est annoncé. L'effacer (`InvalidateMetadataCache`)
     ferait disparaître série et résumé d'un accueil ouvert.
+  · Un livre remplacé (`elzevirplace.lua`) garde son chemin : KOReader le croit inchangé. Son ancienne ligne est donc
+    effacée ; elle est refaite comme pour un nouveau livre. Un CBZ garde la sienne, corrigée d'après sa fiche.
   · Un accueil de SimpleUI déjà ouvert ne remet à jour que la progression : `markAllStale` l'oblige à relire les titres.
   · L'ancien fork de SimpleUI savait déjà le faire (`refreshLibrary`). S'il est encore installé,
     rien n'est accroché ici : on se contente de l'appeler après « Synchroniser ».
@@ -25,6 +27,8 @@ local UIManager = require("ui/uimanager")
 local logger = require("logger")
 
 local Cards = require("elzevircards")
+local Formats = require("elzevirformats")
+local Place = require("elzevirplace")
 local Task = require("elzevirtask")
 local t = require("elzevirlang").t
 
@@ -52,9 +56,12 @@ local function loaded(name)
     return type(module) == "table" and module or {}
 end
 
--- Nouvelles fiches : chemin → champs affichés, `false` pour un champ vide.
-local function announceCards(cards)
+-- Fiches changées : `cards`, chemin → champs affichés, `false` pour un champ vide ; `replaced`, livres remplacés.
+local function announce(cards, replaced)
     local covers = loaded("bookinfomanager")
+    for _i, path in ipairs(replaced) do
+        if (Formats.of(path) or {}).id ~= "cbz" then call(covers.deleteBookInfo, covers, path) end
+    end
     for path, card in pairs(cards) do
         card.has_meta = "Y"
         call(covers.setBookInfoProperties, covers, path, card)
@@ -63,8 +70,10 @@ local function announceCards(cards)
 end
 
 local function refreshNow(cards)
-    local has_cards = cards and next(cards) ~= nil
-    if has_cards then announceCards(cards) end
+    cards = cards or {}
+    local replaced = call(Place.takeReplaced) or {}
+    local changed = next(cards) ~= nil or #replaced > 0
+    if changed then announce(cards, replaced) end
     local fm = loaded("apps/filemanager/filemanager").instance
     if fm and fm.simpleui and fm.simpleui.refreshLibrary then
         call(fm.simpleui.refreshLibrary, fm.simpleui)
@@ -73,10 +82,10 @@ local function refreshNow(cards)
     local scan = loaded("engines/sui_library_scan")
     call(scan.invalidate)
     call(scan.invalidateTextMeta)
-    if fm and not has_cards then call(fm.onRefresh, fm) end
+    if fm and not changed then call(fm.onRefresh, fm) end
     -- Les écrans d'accueil gardent leur propre liste ; un écran fermé est laissé tel quel.
     local engine = loaded("engines/sui_screen_engine")
-    if has_cards then call(engine.markAllStale) end
+    if changed then call(engine.markAllStale) end
     for _i, id in ipairs(call(engine.knownScreenIds) or {}) do
         call(engine.refreshScreen, id, false)
     end

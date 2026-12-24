@@ -90,6 +90,7 @@ return {
     ["sync.opdsMissing"] = "Cannot sync: the OPDS plugin is disabled or incompatible.",
     ["sync.noCatalog"] = "No catalog to sync.\n\nIn the OPDS catalog, long-press the Elzevir catalog, choose “Edit”, then check “Sync catalog”.",
     ["sync.noFolder"] = "Sync folder not found.\n\nChoose it in the OPDS catalog menu.",
+    ["sync.openBook"] = "The open book was not replaced: it stays flagged in Elzevir.\n\nClose it, then sync again.",
     ["sync.failed"] = "The sync failed.",
 
     -- Automatic sync
@@ -122,6 +123,7 @@ return {
     ["library.refresh"] = "Elzevir: refresh the library",
 
     -- Module update
+    ["update.cancelled"] = "Update cancelled.",
     ["update.checking"] = "Checking for a new version… (tap to cancel)",
     ["update.upToDate"] = "Elzevir is up to date (version {version}).",
     ["update.available"] = "Elzevir {version} is available. Installed version: {current}.",
@@ -144,6 +146,7 @@ return {
 
     -- Inventory
     ["inventory.running"] = "Sending inventory… (tap to cancel)",
+    ["inventory.cancelled"] = "Sending the inventory was cancelled.",
     ["inventory.done"] = "Inventory sent to Elzevir.\n\nBooks on the e-reader: {received}\nRecognized: {matched}\nUnknown: {unknown}",
     ["inventory.noFolder"] = "Sync folder missing or unreadable: nothing was sent.\n\nChoose it in the OPDS catalog menu.",
     ["inventory.tooMany"] = "More than 5,000 books: Elzevir does not accept an inventory that large. Nothing was sent.",
@@ -183,6 +186,8 @@ return {
     -- Account and server responses
     ["account.notConfigured"] = "Elzevir is not set up on this e-reader.",
     ["account.noCatalog"] = "No Elzevir catalog with a username and password on this e-reader.",
+    ["network.busy"] = "A Wi-Fi connection is already in progress. Try again in a minute.",
+    ["network.failed"] = "Wi-Fi did not connect: the action you asked for was not started.",
     ["server.unreachable"] = "Server unreachable.\n\nCheck the Wi-Fi connection.",
     ["server.badCredentials"] = "Elzevir rejected the username or password.\n\nRun “Set up Elzevir” again.",
     ["server.tooMany"] = "Too many requests. Try again in {minutes} min.",

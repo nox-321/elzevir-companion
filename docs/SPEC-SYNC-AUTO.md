@@ -29,7 +29,7 @@ Elle affiche la date et le résultat de la dernière synchronisation automatique
 - **Sans blocage** : la lecture reste utilisable ; « Synchroniser maintenant » reste comme aujourd'hui.
 - Pas deux synchronisations à la fois ; au moins 10 minutes entre deux automatiques.
 - L'intervalle ne court pas pendant la veille : une échéance dépassée est rattrapée au réveil.
-- Un téléchargement interrompu ne laisse aucun fichier partiel, et le livre reste à télécharger.
+- Un téléchargement interrompu ne laisse aucun fichier partiel, et le livre reste à télécharger. (Depuis la 1.2.1, un CBZ est repris : `SPEC-1.2.1-NOUVEAUTES.md` §1.)
 
 ## 4. À prouver avant de livrer
 

@@ -8,6 +8,7 @@ Everything the [README](../README.md) leaves out. Using the plugin day to day is
 - **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin). The SimpleUI library then shows the new books, also after a download from KOReader's own OPDS catalog.
 - **Automatic sync**: Sync → **Configure sync**. See [below](#automatic-sync).
 - **Inventory**: after each sync, or from the menu, tells Elzevir which books (EPUB and CBZ) are in the sync folder. Only fingerprints are sent, never titles or file names.
+- **Highlights and reading time**: after the inventory, sends the highlights and notes of the books Elzevir has, and the time KOReader's reading statistics recorded per book and per day. Only what changed is sent, without a window. KOReader's files are only read. Plain bookmarks are ignored, and nothing is sent about reading time if the statistics are disabled. Highlights made with a very old KOReader are sent once the book has been opened again.
 - **Send missing books**: lists the books (EPUB and CBZ) in the sync folder that Elzevir does not have and uploads the ones you tick. Books deleted from Elzevir are listed separately, and only put back if you ask. Never automatic; nothing on the e-reader is changed or deleted.
 - **Top bar while reading**: book title and time, with no separator line. Off by default.
 - **Simple mode**: short menus, the same in the library and while reading. Reversible, and nothing is disabled.
@@ -39,22 +40,35 @@ It downloads the flagged books and sends the inventory, in the background. It ne
 
 - **Wi-Fi.** On PocketBook, if Wi-Fi is off, the plugin turns it on, tries the saved networks for 30 seconds at most, and turns it off afterwards. Wi-Fi that was already on stays on, and so does Wi-Fi you start using in the meantime. On other devices, the plugin never turns Wi-Fi on: it only syncs if already connected.
 - **When turning off.** Wi-Fi is not turned on and no book is downloaded, because the system may freeze KOReader at any moment. If Wi-Fi is already connected, the inventory is sent, in 4 seconds at most. The rest is done at the next wake-up or start.
-- **Interrupted downloads.** No partial file is left, and the book stays flagged. A book is unflagged only once the e-reader has confirmed that it arrived; a confirmation that could not be sent goes out before the next sync.
+- **Interrupted downloads.** The book stays flagged, and nothing incomplete appears in the library. A comic (CBZ) [resumes](#cbz-comics) at the next sync; an EPUB starts over. A book is unflagged only once the e-reader has confirmed that it arrived; a confirmation that could not be sent goes out before the next sync.
 - The book being read is not replaced: it stays flagged until a sync finds it closed.
 - KOReader's own "Progress sync" still connects by itself when a book is open, and may show its own windows.
 
 ⚠ Turning Wi-Fi on silently uses an undocumented PocketBook command (`netagent connect_silent`), [reported to work](https://github.com/szymonnogiec/koreader-pocketbook-wifi) on InkPad 4 and Verse, but not on InkPad Color 3. It has not been tested on the Vivlio InkPad 4 with this plugin. If it fails, the sync gives up without a message.
+
+## Corrected books
+
+After a correction in Elzevir, flag the book again: its next sync **replaces the file already on the e-reader, under its current name**. Reading progress, annotations and "Book information" are kept, and the libraries of KOReader and SimpleUI show the new title. File names come from the catalog (author and title) when a book first arrives, and do not follow later corrections; Elzevir does not rename its own files either.
+
+- This applies to "Sync now" and automatic sync, for the Elzevir catalog only. The sync of KOReader's own OPDS plugin still names files after the new title.
+- **Another book is never replaced.** The plugin finds the file by the book's identifier, then compares the contents: apart from the book's details, everything must be identical. Otherwise the book is saved under the usual name, or as "Title (2)" if that name is taken by another book, or by the reading progress (`.sdr`) of a book that is gone.
+- A book downloaded before 1.2.1, copied by hand or moved to a subfolder of the sync folder is recognized too, with an Elzevir server that has this feature. With an older server, only the books downloaded since 1.2.1, or whose name has not changed, are.
+- An open book is not replaced: it stays flagged. "Sync now" says so.
+- Duplicates already there are not deleted: only the one read last is updated.
+- SimpleUI's home screen shows the old title of an EPUB you have started until you open it again.
+- If KOReader is set to store book metadata by file hash, it takes any changed file for a new book: progress and annotations do not follow. The default setting is not affected.
 
 ## CBZ comics
 
 They follow the same path as EPUBs: sync, inventory, sending missing books, progress (as a page number). They need an Elzevir server with CBZ support; an older one refuses them, and the plugin says so.
 
 - **Size.** 300 MB at most (EPUB: 100 MB). Larger files are greyed out in the list. Files are read and written piece by piece, never loaded whole.
-- **Time.** Neither "Sync now" nor sending has a total time limit on the e-reader: they only give up when nothing moves, for 15 seconds when downloading or 2 minutes when sending. An interrupted transfer starts again from the beginning. Automatic sync starts no new book after 15 minutes, finishes the current one, and stops after an hour.
+- **Time.** Neither "Sync now" nor sending has a total time limit on the e-reader: they only give up when nothing moves, for 15 seconds when downloading or 2 minutes when sending. Automatic sync starts no new book after 15 minutes, finishes the current one, and stops after an hour.
+- **Interrupted downloads resume** where they stopped at the next sync, manual or automatic, with an Elzevir server that has this feature. If the book was corrected in the meantime, or with an older server, the download starts from the beginning. Until then, the sync folder holds a hidden file (`.elzevir-….part`), checked in full before the comic joins the library, and deleted if the book is unflagged. An interrupted *sending* starts over.
 - **Use Sync rather than KOReader's OPDS catalog** for large files: downloading one book from the catalog freezes the screen until it is done, and a cut may leave a truncated file.
 - If you restricted the file types in the OPDS catalog's sync settings, add `cbz` to them: otherwise flagged comics are skipped without a message.
 - **Title, authors, series.** KOReader ignores the `ComicInfo.xml` of a comic. After each sync, and once after the update for comics already there, the plugin copies title, authors, series, volume, language and summary from it into KOReader's "Book information", for the CBZ files of the sync folder. The comic itself is not changed. A field you edited or reset there is never touched again. No readable `ComicInfo.xml`: nothing changes.
-- **Corrections made in Elzevir** arrive with the file: flag the book again. Elzevir names files after the author, series, volume and title: when one of these changes, the comic arrives as a new file, and the old one stays until you delete it.
+- **Corrections made in Elzevir** arrive with the file: flag the book again. The file already there is replaced ([above](#corrected-books)).
 - **CBR** (RAR) is not accepted, even renamed to `.cbz`: convert it. The top bar does not apply to comics.
 
 ## Installation
@@ -105,6 +119,8 @@ The previous version is kept: **Go back to Elzevir X.Y.Z** swaps the two, in eit
 
 The plugin checks GitHub's HTTPS certificate, which KOReader does not do by itself. If it cannot, it refuses to update: check the e-reader's date first. Updating through an HTTP proxy is not supported. Details, in French: [`MISE-A-JOUR.md`](MISE-A-JOUR.md).
 
+If Wi-Fi is already connecting, or does not connect, a message says so and nothing is started: try again. This is true of every action you start yourself, not of automatic sync, which stays silent.
+
 Only the plugin is updated this way, not KOReader or SimpleUI.
 
 ### By hand
@@ -134,15 +150,17 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 | `POST /device/backups`, `GET /device/backups`, `GET /device/backups/:id` | HTTP Basic | settings backup and restore |
 | `POST /device/received` | HTTP Basic | confirming the books that arrived, after a sync and before the next one |
 | `PUT /device/inventory` | HTTP Basic | inventory, after a sync or from the menu |
+| `PUT /device/annotations`, `PUT /device/statistics` | HTTP Basic | highlights, notes and reading time, after the inventory |
 | `POST /device/books` | HTTP Basic | sending the books missing from the server |
 
 - **Version.** Elzevir has no numbered releases yet. Use the current [elzevir-server](https://github.com/nox-321/elzevir-server). On an older server without `/device/backups`, setup and sync work, but backups do not. The inventory needs a server that has `PUT /device/inventory`; without it, syncing works as before. Sending books needs `POST /device/books`; on an older server, the plugin says so. Putting back deleted books needs a server that lists them (`removed_books`); otherwise the button is not shown.
 - **E-reader identity.** Backups and inventories carry `device_id`, `name` and `model`: see [`SPEC-LISEUSES.md`](SPEC-LISEUSES.md) §3 (French), kept in both repositories. An older server answers 400; the plugin then sends the request again without them, and that server tells e-readers apart by model only.
-- **HTTPS.** Elzevir refuses the catalog, the backups, the inventory and the books sent over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
+- **HTTPS.** Elzevir refuses the catalog, the backups, the inventory, the highlights, the reading time and the books sent over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
 - **Temporary password.** An account created or reset by an administrator must first choose its own password in the web app. Until then, the server refuses the sync key, the catalog, the backups, the inventory and the books sent.
 - **Flagged books.** `/opds/recent` only lists flagged books. The plugin adds `X-Elzevir-Ack: 1` to its downloads, and the server clears the flag when `POST /device/received` confirms the book. Without that header (KOReader's own OPDS catalog) or on a server without that route, the flag is cleared as soon as the server has sent the file to a client whose `User-Agent` starts with `KOReader/`: a connection lost at the very end then loses the book, which has to be flagged again.
 - **Backup format.** A JSON document with `format: 1`, 1 MB at most: see [`SPEC-KO-SIMPLE.md`](SPEC-KO-SIMPLE.md) §2 (French). A change on either side has to be made in both repositories.
 - **Inventory format.** See [`SPEC-INVENTAIRE.md`](SPEC-INVENTAIRE.md) §2 (French), also kept in both repositories.
+- **Highlights and reading time.** See [`SPEC-1.2.1-NOUVEAUTES.md`](SPEC-1.2.1-NOUVEAUTES.md) §3 and §4 (French) and the server's `docs/COMPANION.md`. The response to the inventory says what the server already has; an older server does not, and the plugin sends nothing.
 - **Sent books.** See [`SPEC-IMPORT-LISEUSE.md`](SPEC-IMPORT-LISEUSE.md) §2 (French), also kept in both repositories. One book per request: EPUB, 100 MB at most, or CBZ, 300 MB ([`SPEC-CBZ.md`](SPEC-CBZ.md)). The server refuses a format it does not know with `415`. A reverse proxy in front of Elzevir must accept that size, and leave it time to arrive: Traefik 3 cuts requests after 60 seconds by default.
 
 ## Security
@@ -158,6 +176,7 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 cd koreader
 luajit tests/auto_test.lua
 luajit tests/cards_test.lua
+luajit tests/connect_test.lua
 luajit tests/device_test.lua
 luajit tests/download_test.lua
 luajit tests/i18n_test.lua
@@ -165,6 +184,9 @@ luajit tests/import_test.lua
 luajit tests/inventory_test.lua
 luajit tests/library_test.lua
 luajit tests/net_test.lua
+luajit tests/partial_test.lua
+luajit tests/place_test.lua
+luajit tests/reading_test.lua
 luajit tests/receipt_test.lua
 luajit tests/settings_test.lua
 luajit tests/sync_test.lua
@@ -191,4 +213,4 @@ luajit tests/wifi_test.lua
 - [`TRANSLATING.md`](TRANSLATING.md): how to translate the plugin.
 - [`MISE-A-JOUR.md`](MISE-A-JOUR.md): publishing a release, and how updates are secured (French).
 - [`NOTES.md`](NOTES.md): open issues and KOReader pitfalls (French).
-- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md), [confirming received books](SPEC-ACCUSE-RECEPTION.md), [comics](SPEC-CBZ.md).
+- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md), [confirming received books](SPEC-ACCUSE-RECEPTION.md), [corrected books](SPEC-DOUBLON.md), [comics](SPEC-CBZ.md), [new in 1.2.1](SPEC-1.2.1-NOUVEAUTES.md).

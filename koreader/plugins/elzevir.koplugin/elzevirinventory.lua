@@ -98,9 +98,28 @@ function Inventory.select(files, entries, hashes)
     return selected
 end
 
+--- Livre de chaque fichier selon la réponse `data` : chemin → identifiant (texte). Faux pour un fichier que le serveur
+--- connaît sans l'attribuer à un seul livre ; absent s'il ne le connaît pas. Nil avec un serveur qui ne le dit pas.
+function Inventory.identify(files, entries, data)
+    if type(data.book_ids) ~= "table" or type(data.unknown_books) ~= "table" then return end
+    local unknown, found = {}, {}
+    for _i, hash in ipairs(data.unknown_books) do unknown[hash] = true end
+    for _i, file in ipairs(files) do
+        local entry = entries[file.path]
+        local id = entry and data.book_ids[entry.md5]
+        if type(id) == "number" then
+            found[file.path] = string.format("%.0f", id)
+        elseif entry and not unknown[entry.md5] then
+            found[file.path] = false
+        end
+    end
+    return found
+end
+
 --- Dans un sous-processus. Renvoie `failure` (« folder », « tooMany ») ou la réponse du serveur, avec
--- dans `unknown_files` les livres absents de sa bibliothèque, et dans `removed_files` ceux qui en ont été
--- supprimés et peuvent y revenir (nil si le serveur ne les indique pas).
+--- dans `unknown_files` les livres absents de sa bibliothèque, et dans `removed_files` ceux qui en ont été
+--- supprimés et peuvent y revenir (nil si le serveur ne les indique pas). `book_files` : voir `Inventory.identify`.
+--- `known_files` : fichiers des livres de la bibliothèque, liste de { path, md5, id }, dans l'ordre des chemins.
 function Inventory.send(dir, account, identity)
     local files, unreadable = Inventory.scan(dir)
     if not files then
@@ -130,12 +149,20 @@ function Inventory.send(dir, account, identity)
         local hashes = code == 200 and data and data[key]
         return type(hashes) == "table" and Inventory.select(files, entries, hashes) or nil
     end
+    local book_files = code == 200 and data and Inventory.identify(files, entries, data) or nil
+    local known_files = book_files and {}
+    for _i, file in ipairs(book_files and files or {}) do
+        local id = book_files[file.path]
+        if id then table.insert(known_files, { path = file.path, md5 = entries[file.path].md5, id = id }) end
+    end
     return {
         code = code,
         data = data,
         headers = headers,
         unknown_files = listed("unknown_books"),
         removed_files = listed("removed_books"),
+        book_files = book_files,
+        known_files = known_files,
     }
 end
 

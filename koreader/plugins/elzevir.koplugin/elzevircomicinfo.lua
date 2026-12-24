@@ -13,71 +13,31 @@ local bit = require("bit")
 local ffi = require("ffi")
 local util = require("util")
 
-local MAX_LISTING = 2 * 1024 * 1024
-local MAX_ENTRIES = 5000
+local Zip = require("elzevirzip")
+
 local MAX_XML = 512 * 1024
 local MAX_TITLE, MAX_NAME, MAX_NAMES, MAX_DESCRIPTION = 500, 200, 2000, 20000 -- en caractères
 local MAX_AUTHORS = 30
 local MAX_VOLUME = 1000 -- au-delà, `Volume` est l'année de la série
 local MAX_DEPTH = 32
 
-local END_SIZE, MAX_COMMENT = 22, 65535
-local ENTRY_SIZE, HEADER_SIZE = 46, 30
+local HEADER_SIZE = 30
 
 local ComicInfo = {}
 
 --- Archive
 
-local function u16(data, at)
-    local a, b = data:byte(at + 1, at + 2)
-    return a + b * 256
-end
-
-local function u32(data, at)
-    return u16(data, at) + u16(data, at + 2) * 65536
-end
-
-local function readAt(file, offset, size)
-    if not file:seek("set", offset) then return end
-    local data = size > 0 and file:read(size) or ""
-    return data and #data == size and data or nil
-end
-
--- Liste des fichiers de l'archive, et leur nombre.
-local function readListing(file)
-    local size = file:seek("end")
-    if not size or size < END_SIZE then return end
-    local start = math.max(0, size - END_SIZE - MAX_COMMENT)
-    local tail = readAt(file, start, size - start)
-    if not tail then return end
-    for at = #tail - END_SIZE, 0, -1 do
-        if tail:sub(at + 1, at + 4) == "PK\5\6" and at + END_SIZE + u16(tail, at + 20) == #tail then
-            local count, length, offset = u16(tail, at + 10), u32(tail, at + 12), u32(tail, at + 16)
-            if count > MAX_ENTRIES or length > MAX_LISTING or offset + length > start + at then return end
-            return readAt(file, offset, length), count
-        end
-    end
-end
-
-local function isComicInfo(name)
+--- Ce fichier d'une archive est-il un `ComicInfo.xml` ?
+function ComicInfo.isCard(name)
     local dir = name:lower():match("^(.*)comicinfo%.xml$")
-    return dir and (dir == "" or dir:sub(-1) == "/") and not dir:find("__macosx/", 1, true)
+    return dir ~= nil and (dir == "" or dir:sub(-1) == "/") and not dir:find("__macosx/", 1, true)
 end
 
--- Le `ComicInfo.xml` le plus proche de la racine : { flags, method, crc, packed, size, offset }.
-local function findEntry(listing, count)
-    local found, length
-    local at = 0
-    for _i = 1, count do
-        if at + ENTRY_SIZE > #listing or listing:sub(at + 1, at + 4) ~= "PK\1\2" then return end
-        local name_size = u16(listing, at + 28)
-        local name = listing:sub(at + ENTRY_SIZE + 1, at + ENTRY_SIZE + name_size)
-        if isComicInfo(name) and (not found or name_size < length) then
-            length = name_size
-            found = { flags = u16(listing, at + 8), method = u16(listing, at + 10), crc = u32(listing, at + 16),
-                packed = u32(listing, at + 20), size = u32(listing, at + 24), offset = u32(listing, at + 42) }
-        end
-        at = at + ENTRY_SIZE + name_size + u16(listing, at + 30) + u16(listing, at + 32)
+-- Le `ComicInfo.xml` le plus proche de la racine.
+local function findEntry(entries)
+    local found
+    for _i, entry in ipairs(entries) do
+        if ComicInfo.isCard(entry.name) and (not found or #entry.name < #found.name) then found = entry end
     end
     return found
 end
@@ -100,13 +60,13 @@ end
 function ComicInfo.read(path)
     local file = io.open(path, "rb")
     if not file then return end
-    local listing, count = readListing(file)
-    local entry = listing and findEntry(listing, count)
+    local entries = Zip.entries(file)
+    local entry = entries and findEntry(entries)
     local data
     if entry and bit.band(entry.flags, 1) == 0 and entry.size > 0 and entry.size <= MAX_XML and entry.packed <= 2 * MAX_XML then
-        local header = readAt(file, entry.offset, HEADER_SIZE)
+        local header = Zip.readAt(file, entry.offset, HEADER_SIZE)
         if header and header:sub(1, 4) == "PK\3\4" then
-            data = readAt(file, entry.offset + HEADER_SIZE + u16(header, 26) + u16(header, 28), entry.packed)
+            data = Zip.readAt(file, entry.offset + HEADER_SIZE + Zip.u16(header, 26) + Zip.u16(header, 28), entry.packed)
         end
     end
     file:close()

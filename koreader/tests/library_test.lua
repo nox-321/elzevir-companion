@@ -11,6 +11,7 @@ local function check(label, condition)
 end
 
 local calls, actions, warnings, ticks
+local replaced = {} -- livres remplacés, à annoncer
 local work, results -- fiches : travail en cours, puis ce qu'il renvoie
 local function count(name) return function() calls[name] = (calls[name] or 0) + 1 end end
 local function tick()
@@ -34,6 +35,11 @@ local function setup(simpleui, engine)
     package.loaded["elzevircards"] = { hasRun = function() return true end, update = function(dir)
         assert(dir == "/livres")
         return results
+    end }
+    package.loaded["elzevirplace"] = { takeReplaced = function()
+        local paths = replaced
+        replaced = {}
+        return paths
     end }
     package.loaded["elzevirtask"] = { run = function(func, callback)
         assert(not work, "un seul remplissage à la fois")
@@ -122,6 +128,21 @@ results = nil
 tick()
 work()
 check("remplissage en échec : rien ne casse", warnings == 0 and calls.screen == 2)
+
+--- Livres remplacés sous le même nom
+
+local deleted = {}
+package.loaded["bookinfomanager"].deleteBookInfo = function(_self, path) table.insert(deleted, path) end
+calls, results, replaced = {}, {}, { "/livres/a.epub", "/livres/b.cbz" }
+Library.refresh()
+tick()
+work()
+check("EPUB remplacé : son ancienne ligne est effacée, pas celle du CBZ", #deleted == 1 and deleted[1] == "/livres/a.epub")
+check("livre remplacé : annoncé une fois, accueils relus", calls.BookMetadataChanged == 1 and calls.stale == 1 and not calls.list)
+Library.refresh()
+tick()
+work()
+check("puis rafraîchissement ordinaire", #deleted == 1 and calls.BookMetadataChanged == 1 and calls.list == 1)
 engine.markAllStale, package.loaded["bookinfomanager"] = nil, nil
 
 --- Fork encore installé

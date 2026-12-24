@@ -74,12 +74,12 @@ function Receipt.send(account)
     save(journal, kept)
 end
 
---- Retire de `items` (liste de { file }) les livres déjà arrivés dont l'accusé n'est pas encore parti. À appeler
---- après `Receipt.send`. `concerns(item)`, facultatif : faux pour un livre d'un autre catalogue.
-function Receipt.removeArrived(items, concerns)
+--- Retire de `items` les livres déjà arrivés dont l'accusé n'est pas encore parti. À appeler après `Receipt.send`.
+--- `place` : voir `elzevirplace.lua`. `concerns(item)`, facultatif : faux pour un livre d'un autre catalogue.
+function Receipt.removeArrived(items, place, concerns)
     local _journal, books = open()
     for i = #items, 1, -1 do
-        if books[items[i].file] and (not concerns or concerns(items[i])) then table.remove(items, i) end
+        if (not concerns or concerns(items[i])) and place:hasArrived(items[i], books) then table.remove(items, i) end
     end
 end
 

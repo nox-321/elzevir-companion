@@ -1,79 +1,83 @@
 --[[
-Synchronisation silencieuse : téléchargement des livres marqués, puis inventaire. Tout s'exécute dans un
+Synchronisation silencieuse : téléchargement des livres marqués, inventaire, puis surlignages et temps de lecture. Tout s'exécute dans un
 sous-processus (`elzevirtask.lua`), sans rien afficher.
 
 COMMENT ÇA MARCHE
   · Le navigateur OPDS de KOReader fournit la liste et les noms de fichiers, comme « Synchroniser maintenant » ;
     il n'affiche rien ici. Le téléchargement, lui, est fait par le module : celui de KOReader écrit directement
     dans le fichier final, et une coupure y laisserait un livre tronqué.
-  · Un livre est écrit au fil de l'eau dans `.elzevir.part`, puis renommé une fois complet. Coupé, il est repris du début.
+  · Un livre déjà là est remplacé sous son nom actuel (`elzevirplace.lua`).
+  · Un livre est écrit au fil de l'eau dans un fichier caché, puis renommé une fois complet. Coupé, un CBZ reprend où il en
+    était, un EPUB du début (`elzevirpartial.lua`).
   · Seul le catalogue Elzevir est lu : les autres renverraient chaque fois leurs derniers livres.
   · L'en-tête `X-Elzevir-Ack` demande au serveur d'attendre l'accusé de réception (`elzevirreceipt.lua`) pour
     démarquer le livre : une coupure, même à la toute fin, le laisse marqué.
   · « Synchroniser maintenant » télécharge aussi par `Download.fetch` (`elzevirsync.lua`).
 ]]
 
-local ffiUtil = require("ffi/util")
 local http = require("socket.http")
-local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
-local socket = require("socket")
 local socketutil = require("socketutil")
 
 local Cards = require("elzevircards")
 local Inventory = require("elzevirinventory")
+local Partial = require("elzevirpartial")
+local Place = require("elzevirplace")
+local Reading = require("elzevirreading")
 local Receipt = require("elzevirreceipt")
 
-local PART = "/.elzevir.part"
 local BLOCK_TIMEOUT_S = 15 -- sans rien recevoir ; pas de limite au total, un gros livre peut être long
 
 local Download = {}
 
---- Efface le fichier partiel laissé par une interruption.
+--- Efface le fichier partiel laissé par une interruption, sauf celui d'un CBZ, qui sera repris.
 function Download.cleanUp(dir)
-    if dir then os.remove(dir .. PART) end
+    if dir then os.remove(Partial.plainPath(dir)) end
 end
 
 --- Dans le sous-processus
 
---- Télécharge un livre ({ file, url, username, password }) dans `dir`, dossier de synchronisation. Vrai s'il est complet et
---- en place, l'accusé restant à envoyer ; sinon faux et le statut reçu (nil sans réponse). Bloque.
-function Download.fetch(item, dir, account)
-    local part = dir .. PART
-    local file = io.open(part, "wb")
-    if not file then return false end
-    local size, written = 0, true
-    socketutil:set_timeout(BLOCK_TIMEOUT_S, -1)
-    local ok, code, headers = pcall(function()
-        return socket.skip(1, http.request{
-            url = item.url,
-            headers = { ["Accept-Encoding"] = "identity", [Receipt.HEADER] = "1" },
-            user = item.username,
-            password = item.password,
-            redirect = false, -- elle emporterait les identifiants
-            sink = function(chunk)
-                if not chunk then return 1 end
-                written = file:write(chunk) and true or false
-                size = size + #chunk
-                return written and 1 or nil, "écriture impossible"
-            end,
-        })
-    end)
-    socketutil:reset_timeout()
-    written = written and file:flush() and true or false
-    if written then ffiUtil.fsyncOpenedFile(file) end
-    written = file:close() and written
+--- Range le livre complet `part` et note l'accusé à envoyer. Faux s'il n'a pas pu l'être.
+function Download.keep(item, place, part)
+    local path, replaces = place:put(item, part)
+    if not path then return false end
+    if not replaces then Cards.forget(path) end
+    Receipt.add(path, place.account)
+    return true
+end
 
-    if lfs.attributes(item.file, "mode") ~= "file" then Cards.forget(item.file) end
-    local expected = ok and type(headers) == "table" and tonumber(headers["content-length"])
-    if ok and code == 200 and written and size > 0 and (not expected or expected == size)
-            and os.rename(part, item.file) then
-        Receipt.add(item.file, account)
-        return true
+--- Télécharge un livre ({ file, url, username, password }) et le range avec `place` (`elzevirplace.lua`). Vrai s'il est
+--- complet et en place, l'accusé restant à envoyer ; sinon faux et le statut reçu (nil sans réponse). Bloque.
+function Download.fetch(item, place)
+    local partial = Partial.new(item, place)
+    local headers = partial:headers()
+    headers["Accept-Encoding"], headers[Receipt.HEADER] = "identity", "1"
+    local code
+    socketutil:set_timeout(BLOCK_TIMEOUT_S, -1)
+    local ok, done, problem = pcall(http.request, {
+        url = item.url,
+        headers = headers,
+        user = item.username,
+        password = item.password,
+        redirect = false, -- elle emporterait les identifiants
+        create = Partial.watch(item.url, function(status, answer)
+            code = status
+            partial:start(status, answer)
+        end),
+        sink = function(chunk, cut)
+            if chunk then return partial:write(chunk) and 1 or nil, "écriture impossible ou réponse refusée" end
+            return not cut and 1 or nil, cut
+        end,
+    })
+    socketutil:reset_timeout()
+
+    if partial:finish(ok and done ~= nil) then
+        local kept = Download.keep(item, place, partial.path)
+        partial:discard()
+        if kept then return true end
     end
-    os.remove(part)
-    logger.warn("elzevir: livre non téléchargé :", ok and code or "erreur", size, expected)
-    return false, ok and type(code) == "number" and code or nil
+    logger.warn("elzevir: livre non téléchargé :", code or "pas de réponse", partial.size, partial.expected, not (ok and done) and (ok and problem or done) or "")
+    return false, code
 end
 
 -- Livres marqués : liste de { file, url, username, password } ; nil si le catalogue est illisible.
@@ -116,18 +120,22 @@ function Download.run(job)
     Download.cleanUp(dir)
     local result = { books = 0, left = 0 }
     Receipt.send(job.account) -- avant de lire le catalogue : ces livres n'ont pas à y être
+    local place = Place.new{ dir = dir, account = job.account, identity = job.identity, open_file = job.open_file }
     local pending = listBooks(job)
     result.catalog = pending ~= nil
     if pending then
-        Receipt.removeArrived(pending)
+        Receipt.removeArrived(pending, place)
+        Partial.prune(pending, place)
         for _i, item in ipairs(pending) do
             -- Remplacer le livre ouvert gênerait la lecture : il reste marqué, et viendra plus tard.
-            if job.inventory_only or item.file == job.open_file then
+            if job.inventory_only then
                 result.left = result.left + 1
             elseif job.deadline and os.time() >= job.deadline then
                 result.left = result.left + 1
                 result.late = true
-            elseif Download.fetch(item, dir, job.account) then
+            elseif place:isOpen(item) then
+                result.left = result.left + 1
+            elseif Download.fetch(item, place) then
                 result.books = result.books + 1
             else
                 result.left = result.left + 1
@@ -139,6 +147,9 @@ function Download.run(job)
     local sent = Inventory.send(dir, job.account, job.identity)
     result.code, result.failure = sent.code, sent.failure
     result.received = sent.code == 200 and sent.data ~= nil and sent.data.received ~= nil
+    -- À la mise en veille, le temps manque pour attendre KOReader.
+    local ok, problem = pcall(Reading.send, job.account, job.identity, sent, not job.inventory_only)
+    if not ok then logger.warn("elzevir: journal de lecture non envoyé", problem) end
     return result
 end
 

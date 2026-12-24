@@ -90,6 +90,7 @@ return {
     ["sync.opdsMissing"] = "Synchronisation impossible : le plugin OPDS est désactivé ou incompatible.",
     ["sync.noCatalog"] = "Aucun catalogue à synchroniser.\n\nDans le catalogue OPDS, appui long sur le catalogue Elzevir, puis cocher sa synchronisation.",
     ["sync.noFolder"] = "Dossier de synchronisation absent.\n\nLe choisir dans le menu du catalogue OPDS.",
+    ["sync.openBook"] = "Le livre ouvert n'a pas été remplacé : il reste marqué dans Elzevir.\n\nFermez-le, puis synchronisez de nouveau.",
     ["sync.failed"] = "La synchronisation a échoué.",
 
     -- Synchronisation automatique
@@ -122,6 +123,7 @@ return {
     ["library.refresh"] = "Elzevir : rafraîchir la bibliothèque",
 
     -- Mise à jour du module
+    ["update.cancelled"] = "Mise à jour annulée.",
     ["update.checking"] = "Recherche d'une nouvelle version… (appuyer pour annuler)",
     ["update.upToDate"] = "Elzevir est à jour (version {version}).",
     ["update.available"] = "Elzevir {version} est disponible. Version installée : {current}.",
@@ -144,6 +146,7 @@ return {
 
     -- Inventaire
     ["inventory.running"] = "Envoi de l'inventaire… (appuyer pour annuler)",
+    ["inventory.cancelled"] = "Envoi de l'inventaire annulé.",
     ["inventory.done"] = "Inventaire envoyé à Elzevir.\n\nLivres sur la liseuse : {received}\nReconnus : {matched}\nInconnus : {unknown}",
     ["inventory.noFolder"] = "Dossier de synchronisation absent ou illisible : rien n'a été envoyé.\n\nLe choisir dans le menu du catalogue OPDS.",
     ["inventory.tooMany"] = "Plus de 5 000 livres : Elzevir n'accepte pas un inventaire aussi grand. Rien n'a été envoyé.",
@@ -183,6 +186,8 @@ return {
     -- Compte et réponses du serveur
     ["account.notConfigured"] = "Elzevir n'est pas configuré sur cette liseuse.",
     ["account.noCatalog"] = "Aucun catalogue Elzevir avec identifiant et mot de passe sur cette liseuse.",
+    ["network.busy"] = "Une connexion Wi-Fi est déjà en cours. Réessayer dans une minute.",
+    ["network.failed"] = "Le Wi-Fi ne s'est pas connecté : l'action demandée n'a pas été lancée.",
     ["server.unreachable"] = "Serveur injoignable.\n\nVérifier la connexion Wi-Fi.",
     ["server.badCredentials"] = "Identifiants refusés par Elzevir.\n\nRefaire « Configurer Elzevir ».",
     ["server.tooMany"] = "Trop de demandes. Réessayer dans {minutes} min.",

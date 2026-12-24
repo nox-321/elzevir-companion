@@ -10,24 +10,24 @@ COMMENT ÇA MARCHE
     leur dossier.
   · Le navigateur OPDS sert sans être affiché (`extend`, donc sans `init`).
   · Les livres du catalogue Elzevir sont téléchargés par le module, à la place du plugin OPDS (`downloadFile`) :
-    fichier final écrit une fois complet, puis accusé de réception (`elzevirreceipt.lua`). La liste, les noms de
-    fichiers, la progression et l'interruption restent ceux du plugin OPDS, comme tout le reste pour les autres
-    catalogues.
+    fichier final écrit une fois complet, à la place du même livre s'il est déjà là (`elzevirplace.lua`), puis accusé de
+    réception (`elzevirreceipt.lua`). La liste, les noms des nouveaux fichiers, la progression et l'interruption
+    restent ceux du plugin OPDS, comme tout le reste pour les autres catalogues.
+  · Un CBZ coupé ou interrompu reprend à la synchro suivante (`elzevirpartial.lua`).
   · Les accusés en attente partent avant la lecture des listes, ceux de cette synchro avec l'inventaire.
   · Les téléchargements restés en attente d'une synchro précédente sont d'abord oubliés
     pour les catalogues cochés. La synchro forcée relit de toute façon leur liste ;
     un doublon serait téléchargé deux fois.
   · L'inventaire part une fois les téléchargements finis, interrompus ou inutiles, sans rien
-    afficher : son échec ne gêne pas la synchronisation.
+    afficher, suivi des surlignages et du temps de lecture : leur échec ne gêne pas la synchronisation.
 
 LIMITES CONNUES
-  · Écrase sans demander un fichier de même nom déjà présent.
+  · Autres catalogues : écrase sans demander un fichier de même nom déjà présent.
   · 50 fichiers au plus par catalogue et par synchro (réglage du plugin OPDS).
   · Dépend d'API internes de SimpleUI et du plugin OPDS.
 ]]
 
 local InfoMessage = require("ui/widget/infomessage")
-local NetworkMgr = require("ui/network/manager")
 local PluginLoader = require("pluginloader")
 local Trapper = require("ui/trapper")
 local UIManager = require("ui/uimanager")
@@ -36,9 +36,14 @@ local logger = require("logger")
 local _ = require("gettext")
 
 local Auto = require("elzevirauto")
+local Connect = require("elzevirconnect")
 local Download = require("elzevirdownload")
+local Identity = require("elzevirdevice")
 local Inventory = require("elzevirinventory")
 local Library = require("elzevirlibrary")
+local Partial = require("elzevirpartial")
+local Place = require("elzevirplace")
+local Reading = require("elzevirreading")
 local Receipt = require("elzevirreceipt")
 local t = require("elzevirlang").t
 
@@ -63,20 +68,38 @@ local function sendInventory(ui)
     if not ok then logger.warn("elzevir-sync: inventaire impossible", err) end
 end
 
--- Livres du catalogue Elzevir : téléchargés par le module, avec accusé de réception.
-local function confirmReceipts(browser, account, OPDSBrowser)
-    local ours = {}
+-- Livre ouvert ; nil hors lecture.
+local function openFile()
+    local reader = (package.loaded["apps/reader/readerui"] or {}).instance
+    return reader and reader.document and reader.document.file
+end
+
+-- Livres du catalogue Elzevir : téléchargés et rangés par le module, avec accusé de réception. `listed` : sa liste a été lue.
+local function takeOver(browser, account, ui, OPDSBrowser, listed)
+    local place = Place.new{ dir = browser.settings.sync_dir, account = account,
+        identity = Identity.fields(ui.elzevir.state), open_file = openFile() }
+    local ours, items = {}, {}
     local function isOurs(item) return item.catalog == account.server.url end
-    Receipt.removeArrived(browser.pending_syncs, isOurs)
+    Receipt.removeArrived(browser.pending_syncs, place, isOurs)
     for _i, item in ipairs(browser.pending_syncs) do
-        if isOurs(item) then ours[item.url] = true end
+        if isOurs(item) then
+            ours[item.url] = true
+            table.insert(items, item)
+        end
     end
+    if listed then Partial.prune(items, place) end
     browser.downloadFile = function(self, path, url, username, password, ...)
         if ours[url] then
             local item = { file = path, url = url, username = username, password = password }
-            local done, code = Download.fetch(item, self.settings.sync_dir, account)
-            -- Redirection : le module n'en suit pas, le plugin OPDS si.
+            if place:isOpen(item) then
+                Place.noteOpen()
+                return false
+            end
+            local done, code = Download.fetch(item, place)
             if done or not code or code < 300 or code >= 400 then return done end
+            -- Redirection : le module n'en suit pas, le plugin OPDS si. Il écrirait sur le fichier d'un autre livre.
+            local part = Partial.plainPath(place.dir)
+            return OPDSBrowser.downloadFile(self, part, url, username, password) and Download.keep(item, place, part)
         end
         return OPDSBrowser.downloadFile(self, path, url, username, password, ...)
     end
@@ -86,6 +109,7 @@ local function forceSync(ui, opds, OPDSBrowser)
     local failed = false
     local account = ui.elzevir and ui.elzevir:account()
     Inventory.cancel() -- il enverrait les mêmes accusés ; un nouveau part à la fin
+    Reading.cancel()
     local browser = OPDSBrowser:extend{
         settings = opds.opds_settings,
         servers = opds.servers,
@@ -121,17 +145,18 @@ local function forceSync(ui, opds, OPDSBrowser)
     end)
     UIManager:close(info)
     if not ok then error(err, 0) end
-    if account then confirmReceipts(browser, account, OPDSBrowser) end
+    if account then takeOver(browser, account, ui, OPDSBrowser, account.server.sync and not failed) end
 
     if #opds.pending_syncs > 0 then
         Trapper:wrap(function()
             Auto.hold()
             local done, problem = pcall(browser.downloadPendingSyncs, browser)
             Auto.unhold()
-            Download.cleanUp(opds.opds_settings.sync_dir) -- livre interrompu
+            Download.cleanUp(opds.opds_settings.sync_dir) -- EPUB interrompu ; un CBZ sera repris
             if not done then error(problem, 0) end
             Library.refresh()
             sendInventory(ui)
+            if Place.takeOpen() then message(t("sync.openBook")) end
         end)
     else
         if not failed then message(_("Up to date!")) end
@@ -167,7 +192,7 @@ function Sync.execute()
         return
     end
 
-    NetworkMgr:runWhenConnected(function()
+    Connect.run(function()
         local done, err = pcall(forceSync, ui, opds, OPDSBrowser)
         if not done then
             logger.warn("elzevir-sync: échec de la synchronisation", err)

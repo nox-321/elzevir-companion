@@ -57,6 +57,15 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
   8. Batterie : une nuit avec « Toutes les 1 h » (rien ne doit se passer en veille).
 - **Accusés de réception** (1.2.0) : « Synchroniser maintenant », Wi-Fi coupé pendant un téléchargement, puis rétabli. Le livre
   reste marqué, arrive à la synchro suivante, puis est démarqué.
+- **Livre corrigé puis renvoyé** (1.2.1) : un EPUB et un CBZ commencés, titre corrigé dans Elzevir, recochés. Un seul fichier, même
+  page, nouveau titre dans la bibliothèque.
+- **Reprise d'un CBZ** (1.2.1), fichier d'environ 300 Mo : Wi-Fi coupé au milieu, puis « Annuler », puis mise en veille pendant une
+  synchronisation automatique. Chaque synchro reprend où la précédente s'est arrêtée ; mesurer la vérification finale.
+- **Surlignages et temps de lecture** (1.2.1) : un passage surligné, une note, puis « Synchroniser maintenant » livre ouvert et livre
+  fermé. Durée du premier envoi avec tout l'historique ; pages tournées normalement pendant l'envoi ; temps du jour identique à
+  celui des statistiques de KOReader.
+- **Wi-Fi qui ne se connecte pas** (1.2.1) : hors de portée du réseau, « Mettre à jour Elzevir » et « Synchroniser maintenant »,
+  avec WifiIndicator. Un message, un seul, le dit.
 - **CBZ** (1.2.0), avec un fichier d'environ 300 Mo :
   1. « Synchroniser maintenant » : durée, écran qui se met en veille ou non pendant l'attente, Wi-Fi qui tient.
   2. Synchronisation automatique du même fichier, en lisant un autre livre : les pages se tournent normalement.

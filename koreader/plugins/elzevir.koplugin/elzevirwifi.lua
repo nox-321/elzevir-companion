@@ -69,6 +69,11 @@ function Wifi.isBusy()
     return phase ~= nil or NetworkMgr.pending_connection == true
 end
 
+--- La connexion ou l'extinction en cours est-elle la nôtre ? Les actions attendent alors leur tour.
+function Wifi.isWorking()
+    return phase ~= nil
+end
+
 -- `isWifiOn` signifie « connecté » sur PocketBook. L'interface disparaît quand la radio est éteinte.
 local function radioOn()
     for _i, name in ipairs{ "eth0", "wlan0" } do
