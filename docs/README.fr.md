@@ -115,6 +115,9 @@ synchronisation native du catalogue OPDS, liste de téléchargements ou livre à
   réglages des gestes, « Navigateur de fichiers ».
 - Après « Écraser » ou « Télécharger des copies » (fichiers en double de la synchronisation native), utiliser ce geste.
 
+**Module conseillé : [WifiIndicator](https://github.com/asxelot/wifiindicator.koplugin)** (GPL-3.0). Il remplace les fenêtres de
+connexion Wi-Fi de KOReader par une petite icône. Sa connexion non bloquante vise les Kobo et les Kindle, pas la Vivlio.
+
 **Venir du SimpleUI modifié (fork `nox-321`)** : copier le plugin Elzevir, puis remplacer le dossier `simpleui.koplugin` par
 la version officielle et redémarrer. L'onglet Synchroniser, les réglages et le geste « Refresh Library » déjà choisi sont
 conservés. Si l'ancien SimpleUI reste en place, rien ne casse et rien n'est fait en double, mais la synchronisation native

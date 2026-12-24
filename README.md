@@ -23,6 +23,7 @@ In English and French.
 - An Elzevir server reachable over HTTPS.
 - KOReader v2026.07.1. The plugin is developed for a Vivlio InkPad 4 (PocketBook), and has so far been tested mostly on the emulator.
 - **[SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) strongly recommended**: it provides the home screen and the Sync tab shown above. The plugin also works without it.
+- [WifiIndicator](https://github.com/asxelot/wifiindicator.koplugin) recommended: it replaces KOReader's Wi-Fi connection popups with a small icon. Its non-blocking connection targets Kobo and Kindle.
 
 ## Installation
 
