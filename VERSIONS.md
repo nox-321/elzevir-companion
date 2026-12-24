@@ -15,7 +15,7 @@ SimpleUI `b931143` a été validé (cf. §5).
 | **KOReader** | `v2026.07.1` | release GitHub `koreader/koreader` (asset `koreader-pocketbook-v2026.07.1.zip`) | AGPL-3.0 |
 | ↳ empreinte de l'archive | `sha256:e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb` (38 Mo) | — | — |
 | **SimpleUI** | commit `b931143` (2026-12-22) — « fix(focus): let the D-pad enter the bar again after other code closes the bridge » | dépôt officiel `doctorhetfield-cmd/simpleui.koplugin`, non modifié | GPL-3.0 |
-| **Plugin Elzevir** | `1.0.0` (cf. §3) | ce dépôt, `koreader/plugins/elzevir.koplugin/` | AGPL-3.0 (compatible) |
+| **Plugin Elzevir** | `1.0.1` (cf. §3) | ce dépôt, `koreader/plugins/elzevir.koplugin/` | AGPL-3.0 (compatible) |
 | Firmware liseuse | `V743g.6.11.2419` (PocketBook 611) | Vivlio | propriétaire |
 
 ## 2. Pourquoi KOReader n'est pas copié dans ce dépôt

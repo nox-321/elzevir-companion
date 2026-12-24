@@ -12,16 +12,32 @@ for name, kind in pairs{ ["ui/widget/confirmbox"] = "question", ["ui/widget/info
     package.loaded[name] = widget(kind)
 end
 package.loaded["ui/widget/container/widgetcontainer"] = { extend = function(_class, class)
-    class.new = widget("liste").new
+    class.new = function(_, options)
+        options.kind = "liste"
+        return setmetatable(options, { __index = class })
+    end
     return class
 end }
-package.loaded["ui/uimanager"] = { show = function(_self, window) shown = window end }
-package.loaded["device"] = { screen = {} }
+local refreshed
+package.loaded["ui/uimanager"] = {
+    show = function(_self, window) shown = window end,
+    setDirty = function(_self, window, mode, region) refreshed = window == shown and mode ~= nil and region == nil end,
+}
+package.loaded["device"] = { screen = { getWidth = function() return 100 end, getHeight = function() return 200 end } }
 package.loaded["elzevirlang"] = { t = function(key, params) return key .. (params and ":" .. tostring(params.count) or "") end }
-for _, name in ipairs{ "ffi/blitbuffer", "ui/widget/buttondialog", "ui/widget/buttontable", "ui/widget/container/framecontainer",
-        "ui/widget/menu", "ui/widget/verticalgroup", "util", "elzevirnet", "elzevirupload" } do
+for _, name in ipairs{ "ffi/blitbuffer", "ui/widget/buttondialog", "elzevirnet" } do
     package.loaded[name] = {}
 end
+for _, name in ipairs{ "ui/widget/buttontable", "ui/widget/container/framecontainer", "ui/widget/menu", "ui/widget/verticalgroup" } do
+    package.loaded[name] = { new = function(_class, options)
+        options.getSize = function() return { w = 100, h = 20 } end
+        options.getButtonById = function() return { setText = function() end } end
+        options.updateItems = function() end
+        return options
+    end }
+end
+package.loaded["util"] = { getFriendlySize = tostring }
+package.loaded["elzevirupload"] = { MAX_SIZE = 10 }
 local Import = require("elzevirimport")
 
 local failures = 0
@@ -65,6 +81,14 @@ check("réaffiché : proposé", shown.ok_text == "import.showRemoved:1")
 choose({ a }, { b, c }, state("a", "c"))
 check("ignorés et supprimés : les deux choix", shown.text:find("import.allIgnored:2", 1, true)
     and shown.other_buttons[1][1].text == "import.showRemoved:1")
+
+-- Sur encre électronique, une zone dessinée sans être rafraîchie garde l'écran précédent.
+choose({ { md5 = "d", name = "d.epub", size = 1 } }, {})
+shown:init()
+check("ouverture : tout l'écran rafraîchi, boutons compris", refreshed)
+refreshed = false
+shown:toggle(shown.menu.item_table[1])
+check("livre coché : boutons rafraîchis", refreshed and #shown:selection() == 1)
 
 print(failures == 0 and "choix des livres : OK" or (failures .. " échec(s)"))
 os.exit(failures == 0 and 0 or 1)

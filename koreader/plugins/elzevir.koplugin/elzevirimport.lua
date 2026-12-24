@@ -194,17 +194,19 @@ function Chooser:build()
         VerticalGroup:new{ align = "left", self.menu, self.buttons },
     }
     self.dimen = self[1]:getSize()
+    self:refresh()
 end
 
-function Chooser:rebuild()
-    self:build()
+-- ⚠ Menu ne rafraîchit que sa propre surface. Sans ceci, les boutons sont dessinés en mémoire mais
+-- l'encre électronique garde à leur place l'écran précédent (invisible sur un émulateur ordinaire).
+function Chooser:refresh()
     UIManager:setDirty(self, "ui")
 end
 
 -- La liste du dessous compte aussi les livres ignorés et supprimés.
 function Chooser:ignoredChanged()
     if self.parent then self.parent:build() end
-    self:rebuild()
+    self:build()
 end
 
 function Chooser:send()
@@ -245,6 +247,7 @@ function Chooser:toggle(item)
     local button = self.buttons:getButtonById("send")
     button:setText(t("import.send", { count = #self:selection() }), button.width)
     self.menu:updateItems(nil, true)
+    self:refresh()
     return true
 end
 
@@ -254,7 +257,7 @@ function Chooser:ignoreSelection()
     if #split(self.files, self.state) > 0 then return self:ignoredChanged() end
     UIManager:close(self)
     if self.parent then
-        self.parent:rebuild()
+        self.parent:build()
     else
         nothingToSend(t("import.nothingLeft"), self.removed or {}, self.state, self.on_send)
     end
