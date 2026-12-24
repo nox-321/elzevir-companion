@@ -7,6 +7,7 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
     (`elzevirsync.lua`) ;
   · synchronisation automatique et silencieuse : à l'allumage, à l'extinction, toutes les x heures
     (`elzevirauto.lua`, `elzevirdownload.lua`, `elzevirwifi.lua`) ;
+  · accusés de réception : un livre n'est démarqué dans Elzevir qu'une fois arrivé (`elzevirreceipt.lua`) ;
   · rafraîchissement de la bibliothèque de SimpleUI après un téléchargement (`elzevirlibrary.lua`) ;
   · inventaire : les livres présents sur la liseuse, signalés à Elzevir après chaque
     synchronisation ou depuis le menu (`elzevirinventory.lua`) ;
@@ -103,7 +104,8 @@ local Library = need("elzevirlibrary", "install", "refresh")
 local Sync = need("elzevirsync", "execute", "registerBeforePlugins")
 local Task = need("elzevirtask", "run")
 local Auto = need("elzevirauto", "attach", "change", "yield")
-local Download = need("elzevirdownload", "lostBooks", "forgetLost")
+need("elzevirdownload", "run", "fetch")
+need("elzevirreceipt", "add", "send")
 local Topbar = need("elzevirtopbar", "attach", "start", "detach", "toggle")
 local Update = need("elzevirupdate", "check", "prepare", "install", "previousVersion", "restore", "cleanUp")
 
@@ -497,22 +499,12 @@ local function autoSummary()
     return table.concat(lines, "\n")
 end
 
--- Livres dont la coupure a fait perdre la marque. La liste ouvre sa propre fenêtre : dans celle des réglages,
--- elle pousserait les boutons hors de l'écran.
-local function showLostBooks(lost)
-    local list = "• " .. table.concat(lost, "\n• ", 1, math.min(#lost, MAX_LISTED))
-    if #lost > MAX_LISTED then list = list .. "\n" .. t("list.more", { count = #lost - MAX_LISTED }) end
-    UIManager:show(InfoMessage:new{ text = t("auto.lost", { books = list }) })
-    Download.forgetLost()
-end
-
 local function hoursLabel(hours)
     return hours == 0 and t("auto.everyNever") or t("auto.everyHours", { hours = hours })
 end
 
 function Elzevir:configureSync()
     local settings = Auto.settings()
-    local lost = Download.lostBooks()
     local dialog
     -- Une nouvelle fenêtre à chaque changement : elle est ainsi rafraîchie en entier.
     local function change(name, value)
@@ -535,18 +527,8 @@ function Elzevir:configureSync()
             align = "left",
             callback = function() self:chooseInterval(settings.hours or 0, function(hours) change("hours", hours) end) end,
         } },
+        { { text = t("button.close"), callback = function() UIManager:close(dialog) end } },
     }
-    if #lost > 0 then
-        table.insert(buttons, { {
-            text = t("auto.lostButton", { count = #lost }),
-            align = "left",
-            callback = function()
-                UIManager:close(dialog)
-                showLostBooks(lost)
-            end,
-        } })
-    end
-    table.insert(buttons, { { text = t("button.close"), callback = function() UIManager:close(dialog) end } })
     dialog = ButtonDialog:new{
         title = t("menu.autoSync") .. "\n\n" .. t("auto.help") .. "\n\n" .. autoSummary(),
         buttons = buttons,

@@ -21,6 +21,7 @@ local util = require("util")
 
 local Identity = require("elzevirdevice")
 local Net = require("elzevirnet")
+local Receipt = require("elzevirreceipt")
 local Task = require("elzevirtask")
 
 local FORMAT = 1
@@ -139,11 +140,21 @@ end
 
 local running -- annule l'envoi en cours
 
+--- Abandonne l'envoi en cours, s'il y en a un.
+function Inventory.cancel()
+    if running then running() end
+    running = nil
+end
+
 --- Envoie l'inventaire sans attendre, avec l'identité `identity` (`elzevirdevice.lua`) ; `callback` reçoit le résultat de `Inventory.send`, ou {} en cas d'erreur.
+--- Les accusés de réception en attente partent d'abord.
 --- Un envoi encore en cours est abandonné : celui-ci est plus récent. Renvoie une fonction qui annule.
 function Inventory.start(dir, account, identity, callback)
-    if running then running() end
-    running = Task.run(function() return Inventory.send(dir, account, identity) end, function(result)
+    Inventory.cancel()
+    running = Task.run(function()
+        Receipt.send(account)
+        return Inventory.send(dir, account, identity)
+    end, function(result)
         callback(result or {})
     end)
     return running

@@ -55,7 +55,7 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
   6. Veille courte puis longue, couvercle, bouton, pendant un téléchargement ; mise en veille non retardée.
   7. « À l'extinction », Wi-Fi allumé : l'inventaire a-t-il le temps de partir ?
   8. Batterie : une nuit avec « Toutes les 1 h » (rien ne doit se passer en veille).
-- **Livre démarqué sans être arrivé** : le serveur efface la marque quand il a remis le fichier à son système, pas quand la
-  liseuse l'a reçu. Le module ne peut que le signaler ; seul un accusé de réception côté serveur l'éviterait.
+- **Accusés de réception** (1.1.1) : « Synchroniser maintenant », Wi-Fi coupé pendant un téléchargement, puis rétabli. Le livre
+  reste marqué, arrive à la synchro suivante, puis est démarqué.
 - Le reste est listé dans [`README.fr.md`](README.fr.md), « Limites connues », et dans le journal de
   [`VERSIONS.md`](../VERSIONS.md) § 5.

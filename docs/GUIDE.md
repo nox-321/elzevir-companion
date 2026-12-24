@@ -39,7 +39,7 @@ It downloads the flagged books and sends the inventory, in the background. It ne
 
 - **Wi-Fi.** On PocketBook, if Wi-Fi is off, the plugin turns it on, tries the saved networks for 30 seconds at most, and turns it off afterwards. Wi-Fi that was already on stays on, and so does Wi-Fi you start using in the meantime. On other devices, the plugin never turns Wi-Fi on: it only syncs if already connected.
 - **When turning off.** Wi-Fi is not turned on and no book is downloaded, because the system may freeze KOReader at any moment. If Wi-Fi is already connected, the inventory is sent, in 4 seconds at most. The rest is done at the next wake-up or start.
-- **Interrupted downloads.** No partial file is left, and the book stays flagged. One exception: if the connection drops at the very end of a small book, the server may already have cleared the flag. **Configure sync** then lists the book, so that you can flag it again.
+- **Interrupted downloads.** No partial file is left, and the book stays flagged. A book is unflagged only once the e-reader has confirmed that it arrived; a confirmation that could not be sent goes out before the next sync.
 - The book being read is not replaced: it stays flagged until a sync finds it closed.
 - KOReader's own "Progress sync" still connects by itself when a book is open, and may show its own windows.
 
@@ -117,9 +117,10 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 | `POST /api/auth/login` | username and password (JSON) | setup; returns the `elzevir_session` cookie |
 | `POST /api/auth/sync-key` | session cookie, and the password again | setup; returns `sync_key` and invalidates the previous key |
 | `POST /api/auth/logout` | session cookie | end of setup |
-| `GET /opds/recent`, and the downloads it links to | HTTP Basic | **Sync now**, through KOReader's OPDS plugin, and automatic sync |
+| `GET /opds/recent`, and the downloads it links to | HTTP Basic | **Sync now**, listed by KOReader's OPDS plugin, and automatic sync |
 | `GET /users/auth`, `PUT /syncs/progress`, `GET /syncs/progress/:document` | `x-auth-user`, `x-auth-key` (MD5 of the sync key) | progress, through KOReader's "Progress sync" plugin |
 | `POST /device/backups`, `GET /device/backups`, `GET /device/backups/:id` | HTTP Basic | settings backup and restore |
+| `POST /device/received` | HTTP Basic | confirming the books that arrived, after a sync and before the next one |
 | `PUT /device/inventory` | HTTP Basic | inventory, after a sync or from the menu |
 | `POST /device/books` | HTTP Basic | sending the books missing from the server |
 
@@ -127,7 +128,7 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 - **E-reader identity.** Backups and inventories carry `device_id`, `name` and `model`: see [`SPEC-LISEUSES.md`](SPEC-LISEUSES.md) §3 (French), kept in both repositories. An older server answers 400; the plugin then sends the request again without them, and that server tells e-readers apart by model only.
 - **HTTPS.** Elzevir refuses the catalog, the backups, the inventory and the books sent over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
 - **Temporary password.** An account created or reset by an administrator must first choose its own password in the web app. Until then, the server refuses the sync key, the catalog, the backups, the inventory and the books sent.
-- **Flagged books.** `/opds/recent` only lists flagged books. The server clears the flag after a complete download by a client whose `User-Agent` starts with `KOReader/`.
+- **Flagged books.** `/opds/recent` only lists flagged books. The plugin adds `X-Elzevir-Ack: 1` to its downloads, and the server clears the flag when `POST /device/received` confirms the book. Without that header (KOReader's own OPDS catalog) or on a server without that route, the flag is cleared as soon as the server has sent the file to a client whose `User-Agent` starts with `KOReader/`: a connection lost at the very end then loses the book, which has to be flagged again.
 - **Backup format.** A JSON document with `format: 1`, 1 MB at most: see [`SPEC-KO-SIMPLE.md`](SPEC-KO-SIMPLE.md) §2 (French). A change on either side has to be made in both repositories.
 - **Inventory format.** See [`SPEC-INVENTAIRE.md`](SPEC-INVENTAIRE.md) §2 (French), also kept in both repositories.
 - **Sent books.** See [`SPEC-IMPORT-LISEUSE.md`](SPEC-IMPORT-LISEUSE.md) §2 (French), also kept in both repositories. One EPUB per request, 100 MB at most. A reverse proxy in front of Elzevir must accept that size.
@@ -150,7 +151,9 @@ luajit tests/i18n_test.lua
 luajit tests/import_test.lua
 luajit tests/inventory_test.lua
 luajit tests/library_test.lua
+luajit tests/receipt_test.lua
 luajit tests/settings_test.lua
+luajit tests/sync_test.lua
 luajit tests/update_test.lua
 luajit tests/upload_test.lua
 luajit tests/wifi_test.lua
@@ -174,4 +177,4 @@ luajit tests/wifi_test.lua
 - [`TRANSLATING.md`](TRANSLATING.md): how to translate the plugin.
 - [`MISE-A-JOUR.md`](MISE-A-JOUR.md): publishing a release, and how updates are secured (French).
 - [`NOTES.md`](NOTES.md): open issues and KOReader pitfalls (French).
-- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md).
+- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md), [confirming received books](SPEC-ACCUSE-RECEPTION.md).

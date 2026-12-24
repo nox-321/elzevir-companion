@@ -96,12 +96,13 @@ ouvert. Décochée par défaut, sauf si l'ancien patch était là.
 ### Synchroniser
 
 Outils → Elzevir → **Synchroniser** → **Synchroniser maintenant** force la synchronisation des catalogues OPDS : les livres marqués « Envoyer à la liseuse »
-dans Elzevir sont téléchargés, puis démarqués. « Configurer Elzevir » prépare le catalogue et le dossier.
+dans Elzevir sont téléchargés, puis démarqués une fois arrivés. « Configurer Elzevir » prépare le catalogue et le dossier.
 
 Pour l'avoir dans la barre de SimpleUI : réglages de sa barre de navigation → **Onglets** → ajouter **Synchroniser**.
 La barre accepte 6 onglets (4 avec la pagination dans la barre).
 
-- Un fichier de même nom déjà présent est écrasé sans confirmation.
+- Un fichier de même nom déjà présent est écrasé sans confirmation, une fois le nouveau complet.
+- **Téléchargement coupé ou interrompu** : le livre reste marqué dans Elzevir, et viendra à la synchro suivante.
 - 50 fichiers au plus par catalogue et par synchro (réglable dans le menu du catalogue OPDS).
 - À 6 onglets, le libellé est tronqué (« Synchron… »).
 - Plugin désactivé ou supprimé : SimpleUI efface l'onglet au démarrage suivant ; il faudra le rajouter.
@@ -123,11 +124,10 @@ date et le résultat de la dernière ; les échecs sont aussi dans `crash.log`.
   au plus, puis l'éteint. Un Wi-Fi déjà allumé le reste, de même si vous vous en servez entre-temps.
 - **Autres liseuses** : le module n'allume pas le Wi-Fi. Il ne synchronise que si elle est déjà connectée.
 - **À l'extinction**, il n'allume pas le Wi-Fi et ne télécharge aucun livre : le système peut figer KOReader à tout
-  moment. Si le Wi-Fi est déjà connecté, l'inventaire part, en 4 secondes au plus. Le reste est fait au réveil ou au
+  moment. Si le Wi-Fi est déjà connecté, l'inventaire part (et les accusés de réception en attente), en 4 secondes au plus. Le reste est fait au réveil ou au
   démarrage suivant.
 - Au moins 10 minutes séparent deux synchronisations automatiques. Une action manuelle l'interrompt et passe devant.
-- **Téléchargement coupé** : aucun fichier partiel, et le livre reste marqué. Exception : si la connexion tombe à la toute
-  fin d'un petit livre, le serveur peut l'avoir déjà démarqué. La fenêtre propose alors **Livres à marquer de nouveau**.
+- **Téléchargement coupé** : aucun fichier partiel, et le livre reste marqué.
 - Le livre ouvert n'est pas remplacé : il reste marqué jusqu'à une synchronisation où il est fermé.
 - Seul le catalogue Elzevir est lu, pas les autres catalogues OPDS.
 - La progression reste gérée par KOReader, qui se connecte de lui-même quand un livre est ouvert et peut afficher ses
@@ -313,7 +313,8 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 | Inventaire | Parcours, empreintes et envoi dans un sous-processus, sans `Trapper` : un appui n'importe où l'annulerait. Empreintes gardées dans `settings/elzevir-inventaire.lua` (supprimable). Une liste vide passe par `json.util.InitArray`, sinon elle est écrite `{}`. |
 | **⚠ Wi-Fi sur PocketBook** | `NetworkMgr:turnOnWifi` appelle `NetConnect` : il fige KOReader et ouvre la liste des réseaux du système si aucun n'est connu. `turnOffWifi` peut laisser la radio allumée. `isWifiOn` veut dire « connecté ». D'où `elzevirwifi.lua`, où tout appel au système se fait dans un sous-processus (`WiFiPower(0)` peut durer 20 s). Ne jamais appeler `netagent net off` : il désactive le réseau de toute la liseuse. |
 | Synchronisation automatique | « Suspend » veut dire veille, couvercle fermé ou autre application au premier plan, et le système peut figer KOReader aussitôt. L'heure fait foi, pas les minuteurs. `NetworkConnected` n'est pas annoncé : kosync pourrait ouvrir une fenêtre. Options désactivées, `NetworkMgr` n'est pas modifié. |
-| **⚠ Téléchargement OPDS de KOReader** | Il écrit directement dans le fichier final : une coupure y laisse un livre tronqué. La synchronisation automatique passe par `.elzevir.part`, puis renomme. |
+| **⚠ Téléchargement OPDS de KOReader** | Il écrit directement dans le fichier final : une coupure y laisse un livre tronqué. Pour le catalogue Elzevir, le module passe par `.elzevir.part`, puis renomme. « Synchroniser maintenant » garde la liste et la fenêtre du plugin OPDS : seule la fonction `downloadFile` de son navigateur est remplacée. |
+| Accusés de réception | Le serveur démarque un livre quand la liseuse confirme son empreinte (`elzevirreceipt.lua`, [`SPEC-ACCUSE-RECEPTION.md`](SPEC-ACCUSE-RECEPTION.md)). Livres arrivés mais pas encore confirmés : `settings/elzevir-recus.lua` ; le supprimer ne coûte qu'un nouveau téléchargement. Un serveur sans `/device/received` (404), ou le catalogue OPDS ouvert depuis KOReader, démarque dès l'envoi : une coupure à la toute fin y perd encore un petit livre, à marquer de nouveau. |
 | Envoi des livres | Un sous-processus par livre (`elzevirtask.lua`), lu par morceaux de 16 Ko : la mémoire ne dépend pas de la taille. Le serveur peut refuser et couper avant la fin de l'envoi : lire quand même sa réponse (`step` de LuaSocket), sinon un « trop gros » passe pour une panne de réseau. Nom de fichier en `filename*` (RFC 5987), sinon les accents sont lus en latin-1. |
 | Rotation | `SetRotationMode` ne prévient que la fenêtre de KOReader : une liste plein écran doit se redessiner elle-même aux nouvelles dimensions. |
 | Fenêtre « Configurer Elzevir » | Quatre champs avec un intitulé chacun passent sous le clavier virtuel (1404×1872), boutons compris : l'identifiant et le mot de passe ont le leur dans le champ. |

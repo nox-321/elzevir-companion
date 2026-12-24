@@ -117,8 +117,6 @@ return {
     ["auto.books"] = "Books downloaded: {count}",
     ["auto.left"] = "Books left to download: {count}",
     ["auto.wifiLeftOn"] = "WARNING: Wi-Fi could not be turned off.",
-    ["auto.lostButton"] = "Books to flag again: {count}",
-    ["auto.lost"] = "Download cut off, books to flag again in Elzevir:\n{books}",
 
     -- SimpleUI library
     ["library.refresh"] = "Elzevir: refresh the library",

@@ -117,8 +117,6 @@ return {
     ["auto.books"] = "Livres téléchargés : {count}",
     ["auto.left"] = "Livres restant à télécharger : {count}",
     ["auto.wifiLeftOn"] = "ATTENTION : le Wi-Fi n'a pas pu être éteint.",
-    ["auto.lostButton"] = "Livres à marquer de nouveau : {count}",
-    ["auto.lost"] = "Téléchargement coupé, livres à marquer de nouveau dans Elzevir :\n{books}",
 
     -- Bibliothèque de SimpleUI
     ["library.refresh"] = "Elzevir : rafraîchir la bibliothèque",

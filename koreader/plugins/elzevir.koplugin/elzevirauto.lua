@@ -8,8 +8,8 @@ COMMENT ÇA MARCHE
   · L'heure de la liseuse fait foi, pas un minuteur : il s'arrête en veille. Tout est revu au réveil.
   · Sur PocketBook, « Suspend » veut dire veille, couvercle fermé ou autre application au premier plan, et le
     système peut figer KOReader aussitôt. À ce moment, le Wi-Fi n'est donc pas allumé et aucun livre n'est
-    téléchargé : une coupure pourrait faire démarquer un livre non reçu. Seul l'inventaire part, si le Wi-Fi est déjà
-    connecté ; le reste est fait au réveil.
+    téléchargé. Seuls l'inventaire et les accusés de réception en attente partent, si le Wi-Fi est déjà connecté ; le
+    reste est fait au réveil.
   · Une action manuelle du module interrompt la synchronisation automatique et garde le Wi-Fi.
 ]]
 

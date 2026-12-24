@@ -9,10 +9,14 @@ COMMENT ÇA MARCHE
     SimpleUI n'a pas encore lu sa barre. Ne pas compter sur l'ordre des plugins, qui dépend de
     leur dossier.
   · Le navigateur OPDS sert sans être affiché (`extend`, donc sans `init`).
+  · Les livres du catalogue Elzevir sont téléchargés par le module, à la place du plugin OPDS (`downloadFile`) :
+    fichier final écrit une fois complet, puis accusé de réception (`elzevirreceipt.lua`). La liste, les noms de
+    fichiers, la progression et l'interruption restent ceux du plugin OPDS, comme tout le reste pour les autres
+    catalogues.
+  · Les accusés en attente partent avant la lecture des listes, ceux de cette synchro avec l'inventaire.
   · Les téléchargements restés en attente d'une synchro précédente sont d'abord oubliés
     pour les catalogues cochés. La synchro forcée relit de toute façon leur liste ;
-    un doublon serait demandé deux fois, et le second essai (404 : Elzevir décoche le
-    livre dès le premier envoi) ferait supprimer le fichier qui vient d'arriver.
+    un doublon serait téléchargé deux fois.
   · L'inventaire part une fois les téléchargements finis, interrompus ou inutiles, sans rien
     afficher : son échec ne gêne pas la synchronisation.
 
@@ -32,7 +36,10 @@ local logger = require("logger")
 local _ = require("gettext")
 
 local Auto = require("elzevirauto")
+local Download = require("elzevirdownload")
+local Inventory = require("elzevirinventory")
 local Library = require("elzevirlibrary")
+local Receipt = require("elzevirreceipt")
 local t = require("elzevirlang").t
 
 local ACTION_ID = "elzevir_sync" -- enregistré dans la barre des utilisateurs : ne pas changer
@@ -56,8 +63,29 @@ local function sendInventory(ui)
     if not ok then logger.warn("elzevir-sync: inventaire impossible", err) end
 end
 
+-- Livres du catalogue Elzevir : téléchargés par le module, avec accusé de réception.
+local function confirmReceipts(browser, account, OPDSBrowser)
+    local ours = {}
+    local function isOurs(item) return item.catalog == account.server.url end
+    Receipt.removeArrived(browser.pending_syncs, isOurs)
+    for _i, item in ipairs(browser.pending_syncs) do
+        if isOurs(item) then ours[item.url] = true end
+    end
+    browser.downloadFile = function(self, path, url, username, password, ...)
+        if ours[url] then
+            local item = { file = path, url = url, username = username, password = password }
+            local done, code = Download.fetch(item, self.settings.sync_dir, account)
+            -- Redirection : le module n'en suit pas, le plugin OPDS si.
+            if done or not code or code < 300 or code >= 400 then return done end
+        end
+        return OPDSBrowser.downloadFile(self, path, url, username, password, ...)
+    end
+end
+
 local function forceSync(ui, opds, OPDSBrowser)
     local failed = false
+    local account = ui.elzevir and ui.elzevir:account()
+    Inventory.cancel() -- il enverrait les mêmes accusés ; un nouveau part à la fin
     local browser = OPDSBrowser:extend{
         settings = opds.opds_settings,
         servers = opds.servers,
@@ -86,18 +114,21 @@ local function forceSync(ui, opds, OPDSBrowser)
     UIManager:show(info)
     UIManager:forceRePaint()
     local ok, err = pcall(function()
+        if account then Receipt.send(account) end
         for _i, server in ipairs(opds.servers) do
             if server.sync then browser:fillPendingSyncs(server) end
         end
     end)
     UIManager:close(info)
     if not ok then error(err, 0) end
+    if account then confirmReceipts(browser, account, OPDSBrowser) end
 
     if #opds.pending_syncs > 0 then
         Trapper:wrap(function()
             Auto.hold()
             local done, problem = pcall(browser.downloadPendingSyncs, browser)
             Auto.unhold()
+            Download.cleanUp(opds.opds_settings.sync_dir) -- livre interrompu
             if not done then error(problem, 0) end
             Library.refresh()
             sendInventory(ui)

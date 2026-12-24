@@ -8,82 +8,24 @@ COMMENT ÇA MARCHE
     dans le fichier final, et une coupure y laisserait un livre tronqué.
   · Un livre est écrit dans `.elzevir.part`, puis renommé une fois complet.
   · Seul le catalogue Elzevir est lu : les autres renverraient chaque fois leurs derniers livres.
-
-⚠ Le serveur démarque un livre dès qu'il a remis tout le fichier à son système. Si la connexion est coupée
-juste après, un petit livre (moins de quelques Mo) est démarqué sans être arrivé, et rien ne permet de le redemander
-d'ici. Les livres interrompus sont donc notés : celui qui n'est ensuite ni dans le catalogue, ni sur la liseuse, est
-signalé dans « Configurer la synchronisation ».
+  · L'en-tête `X-Elzevir-Ack` demande au serveur d'attendre l'accusé de réception (`elzevirreceipt.lua`) pour
+    démarquer le livre : une coupure, même à la toute fin, le laisse marqué.
+  · « Synchroniser maintenant » télécharge aussi par `Download.fetch` (`elzevirsync.lua`).
 ]]
 
-local DataStorage = require("datastorage")
-local LuaSettings = require("luasettings")
 local ffiUtil = require("ffi/util")
 local http = require("socket.http")
-local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local socket = require("socket")
 local socketutil = require("socketutil")
 
 local Inventory = require("elzevirinventory")
+local Receipt = require("elzevirreceipt")
 
 local PART = "/.elzevir.part"
 local BLOCK_TIMEOUT_S = 15 -- sans rien recevoir ; pas de limite au total, un gros livre peut être long
 
 local Download = {}
-
---- Livres interrompus
-
-local function openJournal()
-    return LuaSettings:open(DataStorage:getSettingsDir() .. "/elzevir-interrompus.lua")
-end
-
--- `interrupted` et `lost` : chemin → vrai.
-local function note(path, interrupted)
-    local journal = openJournal()
-    local books, lost = journal:readSetting("interrupted") or {}, journal:readSetting("lost") or {}
-    books[path], lost[path] = interrupted or nil, nil
-    journal:saveSetting("interrupted", books)
-    journal:saveSetting("lost", lost)
-    journal:flush()
-end
-
--- Un livre interrompu qui n'est plus proposé et n'est pas arrivé a été démarqué par la coupure.
-local function findLost(pending)
-    local journal = openJournal()
-    local books = journal:readSetting("interrupted")
-    if not books or not next(books) then return end
-    local offered = {}
-    for _i, item in ipairs(pending) do offered[item.file] = true end
-    local lost = journal:readSetting("lost") or {}
-    for path in pairs(books) do
-        if not offered[path] then
-            books[path] = nil
-            if not lfs.attributes(path, "mode") then lost[path] = true end
-        end
-    end
-    journal:saveSetting("interrupted", books)
-    journal:saveSetting("lost", lost)
-    journal:flush()
-end
-
---- Noms des livres démarqués sans être arrivés.
-function Download.lostBooks()
-    local names = {}
-    for path in pairs(openJournal():readSetting("lost") or {}) do
-        if not lfs.attributes(path, "mode") then -- recoché et téléchargé depuis
-            table.insert(names, (path:match("[^/]+$"):gsub("%.[^.]*$", "")))
-        end
-    end
-    table.sort(names)
-    return names
-end
-
-function Download.forgetLost()
-    local journal = openJournal()
-    if journal:hasNot("lost") then return end
-    journal:delSetting("lost")
-    journal:flush()
-end
 
 --- Efface le fichier partiel laissé par une interruption.
 function Download.cleanUp(dir)
@@ -92,18 +34,18 @@ end
 
 --- Dans le sous-processus
 
--- Télécharge un livre ; renvoie vrai s'il est complet et en place.
-local function fetch(item, dir)
+--- Télécharge un livre ({ file, url, username, password }) dans `dir`, dossier de synchronisation. Vrai s'il est complet et
+--- en place, l'accusé restant à envoyer ; sinon faux et le statut reçu (nil sans réponse). Bloque.
+function Download.fetch(item, dir, account)
     local part = dir .. PART
     local file = io.open(part, "wb")
     if not file then return false end
-    note(item.file, true)
     local size, written = 0, true
     socketutil:set_timeout(BLOCK_TIMEOUT_S, -1)
     local ok, code, headers = pcall(function()
         return socket.skip(1, http.request{
             url = item.url,
-            headers = { ["Accept-Encoding"] = "identity" },
+            headers = { ["Accept-Encoding"] = "identity", [Receipt.HEADER] = "1" },
             user = item.username,
             password = item.password,
             redirect = false, -- elle emporterait les identifiants
@@ -123,13 +65,12 @@ local function fetch(item, dir)
     local expected = ok and type(headers) == "table" and tonumber(headers["content-length"])
     if ok and code == 200 and written and size > 0 and (not expected or expected == size)
             and os.rename(part, item.file) then
-        note(item.file, false)
+        Receipt.add(item.file, account)
         return true
     end
     os.remove(part)
     logger.warn("elzevir: livre non téléchargé :", ok and code or "erreur", size, expected)
-    if ok and type(code) == "number" and code ~= 200 then note(item.file, false) end -- refusé, pas coupé
-    return false
+    return false, ok and type(code) == "number" and code or nil
 end
 
 -- Livres marqués : liste de { file, url, username, password } ; nil si le catalogue est illisible.
@@ -170,15 +111,16 @@ function Download.run(job)
     local dir = job.settings.sync_dir
     Download.cleanUp(dir)
     local result = { books = 0, left = 0 }
+    Receipt.send(job.account) -- avant de lire le catalogue : ces livres n'ont pas à y être
     local pending = listBooks(job)
     result.catalog = pending ~= nil
     if pending then
-        if #pending < (job.settings.sync_max_dl or 50) then findLost(pending) end
+        Receipt.removeArrived(pending)
         for _i, item in ipairs(pending) do
             -- Remplacer le livre ouvert gênerait la lecture : il reste marqué, et viendra plus tard.
             if job.inventory_only or item.file == job.open_file then
                 result.left = result.left + 1
-            elseif fetch(item, dir) then
+            elseif Download.fetch(item, dir, job.account) then
                 result.books = result.books + 1
             else
                 result.left = result.left + 1
@@ -186,6 +128,7 @@ function Download.run(job)
             end
         end
     end
+    if result.books > 0 then Receipt.send(job.account) end
     local sent = Inventory.send(dir, job.account, job.identity)
     result.code, result.failure = sent.code, sent.failure
     result.received = sent.code == 200 and sent.data ~= nil and sent.data.received ~= nil
