@@ -9,6 +9,7 @@ return {
     ["button.configure"] = "Set up",
     ["button.continue"] = "Continue",
     ["button.delete"] = "Delete",
+    ["button.interrupt"] = "Stop",
     ["button.keep"] = "Keep",
     ["button.remove"] = "Remove",
     ["button.restore"] = "Restore",
@@ -30,9 +31,13 @@ return {
     ["date.month11"] = "Nov",
     ["date.month12"] = "Dec",
 
+    -- Shortened lists
+    ["list.more"] = "… and {count} more",
+
     -- Elzevir menu
     ["menu.sync"] = "Sync now",
     ["menu.inventory"] = "Send inventory",
+    ["menu.import"] = "Send books missing from the server",
     ["menu.setup"] = "Set up Elzevir",
     ["menu.topbar"] = "Top bar while reading",
     ["menu.oldPatches"] = "Remove the old patches",
@@ -84,6 +89,30 @@ return {
     ["inventory.noFolder"] = "Sync folder missing or unreadable: nothing was sent.\n\nChoose it in the OPDS catalog menu.",
     ["inventory.tooMany"] = "More than 5,000 books: Elzevir does not accept an inventory that large. Nothing was sent.",
     ["inventory.unsupported"] = "This version of Elzevir is too old to receive the inventory.",
+
+    -- Sending books missing from the server
+    ["import.title"] = "Books missing from Elzevir",
+    ["import.send"] = "Send ({count})",
+    ["import.ignore"] = "Always ignore",
+    ["import.showIgnored"] = "Show ignored books again ({count})",
+    ["import.confirmReset"] = "Clear the list of ignored books? They will be offered again.",
+    ["import.nothing"] = "Nothing to send: every book on the e-reader is in Elzevir, or was deleted from it.",
+    ["import.nothingLeft"] = "No books left to send.",
+    ["import.allIgnored"] = "Nothing to send except the books you ignore: {count}.",
+    ["import.running"] = "Sending book {number} of {total}…\n\n{title}\n{size}",
+    ["import.done"] = "Sending finished.",
+    ["import.interrupted"] = "Sending stopped.",
+    ["import.stopped"] = "Sending stopped before the end.",
+    ["import.added"] = "Added to Elzevir: {count}",
+    ["import.present"] = "Already there: {count}",
+    ["import.removed"] = "Deleted from Elzevir, not added back: {count}",
+    ["import.failed"] = "Failed: {count}",
+    ["import.left"] = "Not sent: {count}",
+    ["import.tooLarge"] = "Too large: Elzevir accepts 100 MB at most.",
+    ["import.refusedSize"] = "Too large for the server or its proxy.",
+    ["import.unreadable"] = "File unreadable, or changed since the inventory.",
+    ["import.crashed"] = "Error on the e-reader (see crash.log).",
+    ["import.unsupported"] = "This version of Elzevir is too old to receive books from the e-reader.",
 
     -- Account and server responses
     ["account.notConfigured"] = "Elzevir is not set up on this e-reader.",
@@ -138,7 +167,6 @@ return {
     -- Setup questions and report
     ["setup.confirmKey"] = "The sync key will be replaced: other e-readers already set up will have to be set up again.",
     ["setup.confirmOthers"] = "Delete the other OPDS catalogs?\n\n{catalogs}",
-    ["setup.moreCatalogs"] = "… and {count} more",
     ["setup.catalogsBackupFailed"] = "FAILED: the OPDS catalogs could not be backed up. Nothing was changed.",
     ["setup.catalogFailed"] = "FAILED: catalog not saved (storage full?).",
     ["setup.keyUnchanged"] = "The sync key was not replaced.",

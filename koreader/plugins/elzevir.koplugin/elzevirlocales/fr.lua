@@ -9,6 +9,7 @@ return {
     ["button.configure"] = "Configurer",
     ["button.continue"] = "Continuer",
     ["button.delete"] = "Supprimer",
+    ["button.interrupt"] = "Interrompre",
     ["button.keep"] = "Garder",
     ["button.remove"] = "Retirer",
     ["button.restore"] = "Restaurer",
@@ -30,9 +31,13 @@ return {
     ["date.month11"] = "nov.",
     ["date.month12"] = "déc.",
 
+    -- Listes tronquées
+    ["list.more"] = "… et {count} de plus",
+
     -- Menu Elzevir
     ["menu.sync"] = "Synchroniser maintenant",
     ["menu.inventory"] = "Envoyer l'inventaire",
+    ["menu.import"] = "Envoyer les livres absents du serveur",
     ["menu.setup"] = "Configurer Elzevir",
     ["menu.topbar"] = "Barre du haut en lecture",
     ["menu.oldPatches"] = "Retirer les anciens patchs",
@@ -84,6 +89,30 @@ return {
     ["inventory.noFolder"] = "Dossier de synchronisation absent ou illisible : rien n'a été envoyé.\n\nLe choisir dans le menu du catalogue OPDS.",
     ["inventory.tooMany"] = "Plus de 5 000 livres : Elzevir n'accepte pas un inventaire aussi grand. Rien n'a été envoyé.",
     ["inventory.unsupported"] = "Cette version d'Elzevir est trop ancienne pour recevoir l'inventaire.",
+
+    -- Envoi des livres absents du serveur
+    ["import.title"] = "Livres absents d'Elzevir",
+    ["import.send"] = "Envoyer ({count})",
+    ["import.ignore"] = "Toujours ignorer",
+    ["import.showIgnored"] = "Réafficher les livres ignorés ({count})",
+    ["import.confirmReset"] = "Vider la liste des livres ignorés ? Ils seront de nouveau proposés.",
+    ["import.nothing"] = "Aucun livre à envoyer : ceux de la liseuse sont tous dans Elzevir, ou en ont été supprimés.",
+    ["import.nothingLeft"] = "Plus aucun livre à envoyer.",
+    ["import.allIgnored"] = "Aucun livre à envoyer, sauf ceux que vous ignorez : {count}.",
+    ["import.running"] = "Envoi du livre {number} sur {total}…\n\n{title}\n{size}",
+    ["import.done"] = "Envoi terminé.",
+    ["import.interrupted"] = "Envoi interrompu.",
+    ["import.stopped"] = "Envoi arrêté avant la fin.",
+    ["import.added"] = "Ajoutés à Elzevir : {count}",
+    ["import.present"] = "Déjà présents : {count}",
+    ["import.removed"] = "Supprimés d'Elzevir, non repris : {count}",
+    ["import.failed"] = "Échecs : {count}",
+    ["import.left"] = "Non envoyés : {count}",
+    ["import.tooLarge"] = "Trop gros : Elzevir accepte 100 Mo au plus.",
+    ["import.refusedSize"] = "Trop gros pour le serveur ou son proxy.",
+    ["import.unreadable"] = "Fichier illisible, ou modifié depuis l'inventaire.",
+    ["import.crashed"] = "Erreur sur la liseuse (voir crash.log).",
+    ["import.unsupported"] = "Cette version d'Elzevir est trop ancienne pour recevoir des livres de la liseuse.",
 
     -- Compte et réponses du serveur
     ["account.notConfigured"] = "Elzevir n'est pas configuré sur cette liseuse.",
@@ -138,7 +167,6 @@ return {
     -- Questions et bilan de la configuration
     ["setup.confirmKey"] = "La clé de synchronisation sera remplacée : les autres liseuses déjà configurées devront être reconfigurées.",
     ["setup.confirmOthers"] = "Supprimer les autres catalogues OPDS ?\n\n{catalogs}",
-    ["setup.moreCatalogs"] = "… et {count} de plus",
     ["setup.catalogsBackupFailed"] = "ÉCHEC : sauvegarde des catalogues OPDS impossible. Rien n'a été modifié.",
     ["setup.catalogFailed"] = "ÉCHEC : catalogue non enregistré (mémoire pleine ?).",
     ["setup.keyUnchanged"] = "La clé de synchronisation n'a pas été remplacée.",

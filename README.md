@@ -9,6 +9,7 @@ The KOReader plugin for [Elzevir](https://github.com/nox-321/elzevir), a self-ho
 - **Set up Elzevir**: enter the address, username and password once. The plugin adds the OPDS catalog, generates the sync key and turns on progress sync.
 - **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/nox-321/simpleui.koplugin).
 - **Inventory**: after each sync, or from the menu, tells Elzevir which EPUBs are in the sync folder. Only fingerprints are sent, never titles or file names.
+- **Send missing books**: lists the EPUBs in the sync folder that Elzevir does not have and uploads the ones you tick. Never automatic; nothing on the e-reader is changed or deleted.
 - **Top bar while reading**: book title and time, with no separator line. Off by default.
 - **Simple mode**: short menus, the same in the library and while reading. Reversible, and nothing is disabled.
 - **Settings backup**: saves the KOReader and SimpleUI settings to Elzevir and restores them. Passwords, keys, Wi-Fi networks, server addresses and folders are never sent.
@@ -82,13 +83,15 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 | `GET /users/auth`, `PUT /syncs/progress`, `GET /syncs/progress/:document` | `x-auth-user`, `x-auth-key` (MD5 of the sync key) | progress, through KOReader's "Progress sync" plugin |
 | `POST /device/backups`, `GET /device/backups`, `GET /device/backups/:id` | HTTP Basic | settings backup and restore |
 | `PUT /device/inventory` | HTTP Basic | inventory, after **Sync now** or from the menu |
+| `POST /device/books` | HTTP Basic | sending the books missing from the server |
 
-- **Version.** Elzevir has no numbered releases yet. Use a server recent enough to include the migration `006_device_backups.sql`. On an older one, setup and sync work, but backups do not. The inventory needs a server that has `PUT /device/inventory`; without it, syncing works as before.
-- **HTTPS.** Elzevir refuses the catalog, the backups and the inventory over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
-- **Temporary password.** An account created or reset by an administrator must first choose its own password in the web app. Until then, the server refuses the sync key, the catalog, the backups and the inventory.
+- **Version.** Elzevir has no numbered releases yet. Use a server recent enough to include the migration `006_device_backups.sql`. On an older one, setup and sync work, but backups do not. The inventory needs a server that has `PUT /device/inventory`; without it, syncing works as before. Sending books needs `POST /device/books`; on an older server, the plugin says so.
+- **HTTPS.** Elzevir refuses the catalog, the backups, the inventory and the books sent over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
+- **Temporary password.** An account created or reset by an administrator must first choose its own password in the web app. Until then, the server refuses the sync key, the catalog, the backups, the inventory and the books sent.
 - **Flagged books.** `/opds/recent` only lists flagged books. The server clears the flag after a complete download by a client whose `User-Agent` starts with `KOReader/`.
 - **Backup format.** A JSON document with `format: 1`, 1 MB at most: see [`docs/SPEC-KO-SIMPLE.md`](docs/SPEC-KO-SIMPLE.md) §2 (French). A change on either side has to be made in both repositories.
 - **Inventory format.** See [`docs/SPEC-INVENTAIRE.md`](docs/SPEC-INVENTAIRE.md) §2 (French), also kept in both repositories.
+- **Sent books.** See [`docs/SPEC-IMPORT-LISEUSE.md`](docs/SPEC-IMPORT-LISEUSE.md) §2 (French), also kept in both repositories. One EPUB per request, 100 MB at most. A reverse proxy in front of Elzevir must accept that size.
 
 ## Security
 
@@ -103,6 +106,7 @@ cd koreader
 luajit tests/i18n_test.lua
 luajit tests/inventory_test.lua
 luajit tests/settings_test.lua
+luajit tests/upload_test.lua
 ```
 
 `luajit` also ships with KOReader.
@@ -120,7 +124,7 @@ luajit tests/settings_test.lua
 - [`docs/README.fr.md`](docs/README.fr.md): full guide in French, with KOReader display settings, every feature in detail, known limitations and technical notes.
 - [`docs/TRANSLATING.md`](docs/TRANSLATING.md): how to translate the plugin.
 - [`docs/NOTES.md`](docs/NOTES.md): open issues and KOReader pitfalls (French).
-- Specs (French): [setup](docs/SPEC-CONFIG-LISEUSE.md), [Sync action](docs/SPEC-BOUTON-SYNC.md), [simple mode and backups](docs/SPEC-KO-SIMPLE.md), [inventory](docs/SPEC-INVENTAIRE.md).
+- Specs (French): [setup](docs/SPEC-CONFIG-LISEUSE.md), [Sync action](docs/SPEC-BOUTON-SYNC.md), [simple mode and backups](docs/SPEC-KO-SIMPLE.md), [inventory](docs/SPEC-INVENTAIRE.md), [sending books](docs/SPEC-IMPORT-LISEUSE.md).
 
 ## License
 

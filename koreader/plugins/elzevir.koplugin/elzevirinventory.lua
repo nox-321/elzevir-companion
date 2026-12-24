@@ -3,8 +3,7 @@ Inventaire : les empreintes des EPUB présents dans le dossier de synchronisatio
 Aucun nom de fichier ni titre ne part. Contrat : docs/SPEC-INVENTAIRE.md §2.
 
 COMMENT ÇA MARCHE
-  · Tout se passe dans un sous-processus : ni la lecture des livres ni l'attente du serveur ne figent
-    l'écran. `Trapper` ne convient pas ici : un appui n'importe où annulerait l'envoi.
+  · Tout se passe dans un sous-processus (`elzevirtask.lua`), sans figer l'écran.
   · L'empreinte est celle que KOReader donne au livre à sa première ouverture, et que la
     synchronisation de la progression envoie (`util.partialMD5`).
   · Les empreintes sont gardées par chemin, taille et date. Seul le sous-processus lit et écrit ce
@@ -15,26 +14,25 @@ COMMENT ÇA MARCHE
 
 local DataStorage = require("datastorage")
 local LuaSettings = require("luasettings")
-local UIManager = require("ui/uimanager")
-local buffer = require("string.buffer")
-local ffiUtil = require("ffi/util")
 local json = require("json")
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local util = require("util")
 
 local Net = require("elzevirnet")
+local Task = require("elzevirtask")
 
 local FORMAT = 1
 local PATH = "/device/inventory"
 local MAX_BOOKS = 5000 -- limite du serveur
-local CHECK_INTERVAL_S = 0.25
 
 local Inventory = {}
 
---- EPUB du dossier, sous-dossiers compris : liste de { path, size, date }, triée. Nil et le dossier
---- en cause si l'un d'eux est absent ou illisible.
+--- EPUB du dossier, sous-dossiers compris : liste de { path, name, size, date }, triée ; `name` est le
+--- chemin depuis ce dossier. Nil et le dossier en cause si l'un d'eux est absent ou illisible.
 function Inventory.scan(root)
+    if type(root) ~= "string" or root == "" then return nil, "?" end
+    root = root:gsub("(.)/+$", "%1")
     local files = {}
     local function walk(dir)
         local ok, iterator, state = pcall(lfs.dir, dir)
@@ -50,12 +48,12 @@ function Inventory.scan(root)
                     if unreadable then return unreadable end
                 end
             elseif attr and attr.mode == "file" and attr.size > 0 and name:lower():find("%.epub$") then
-                table.insert(files, { path = path, size = attr.size, date = attr.modification })
+                table.insert(files, { path = path, name = (path:sub(#root + 1):gsub("^/+", "")), size = attr.size,
+                    date = attr.modification })
             end
         end
     end
-    if type(root) ~= "string" or root == "" then return nil, "?" end
-    local unreadable = walk((root:gsub("(.)/+$", "%1")))
+    local unreadable = walk(root)
     if unreadable then return nil, unreadable end
     table.sort(files, function(a, b) return a.path < b.path end)
     return files
@@ -83,7 +81,22 @@ function Inventory.fingerprints(files, known)
     return books, entries, changed
 end
 
--- Dans le sous-processus. Renvoie `failure` (« folder », « tooMany ») ou la réponse du serveur.
+--- Fichiers dont l'empreinte est dans `hashes`, un seul par empreinte : liste de { path, name, size, md5 }.
+function Inventory.select(files, entries, hashes)
+    local wanted, selected = {}, {}
+    for _i, hash in ipairs(hashes) do wanted[hash] = true end
+    for _i, file in ipairs(files) do
+        local entry = entries[file.path]
+        if entry and wanted[entry.md5] then
+            wanted[entry.md5] = nil
+            table.insert(selected, { path = file.path, name = file.name, size = file.size, md5 = entry.md5 })
+        end
+    end
+    return selected
+end
+
+-- Dans le sous-processus. Renvoie `failure` (« folder », « tooMany ») ou la réponse du serveur, avec
+-- dans `unknown_files` les livres absents de sa bibliothèque (nil si le serveur ne les indique pas).
 local function send(dir, account, device)
     local files, unreadable = Inventory.scan(dir)
     if not files then
@@ -106,64 +119,25 @@ local function send(dir, account, device)
     local body = json.encode{ format = FORMAT, device = device, books = json.util.InitArray(books) }
     local code, data, headers = Net.request("PUT", account.address .. PATH, body,
         { Authorization = Net.basicAuth(account.username, account.password) })
-    return { code = code, data = data, headers = headers }
+    local unknown = code == 200 and data and data.unknown_books
+    return {
+        code = code,
+        data = data,
+        headers = headers,
+        unknown_files = type(unknown) == "table" and Inventory.select(files, entries, unknown) or nil,
+    }
 end
 
-local running -- envoi en cours
-
--- Un sous-processus terminé reste à ramasser.
-local function collect(pid)
-    if not ffiUtil.isSubProcessDone(pid) then UIManager:scheduleIn(1, function() collect(pid) end) end
-end
+local running -- annule l'envoi en cours
 
 --- Envoie l'inventaire sans attendre ; `callback` reçoit le résultat de `send`, ou {} en cas d'erreur.
 --- Un envoi encore en cours est abandonné : celui-ci est plus récent. Renvoie une fonction qui annule.
 function Inventory.start(dir, account, device, callback)
     if running then running() end
-
-    local pid, fd = ffiUtil.runInSubProcess(function(_pid, child_fd)
-        local ok, result = pcall(send, dir, account, device)
-        if not ok then
-            logger.warn("elzevir: inventaire interrompu", result)
-            result = {}
-        end
-        ffiUtil.writeToFD(child_fd, buffer.encode(result), true)
-    end, true)
-    if not pid then
-        logger.warn("elzevir: inventaire impossible", fd)
-        callback({})
-        return function() end
-    end
-
-    UIManager:preventStandby()
-    local check, cancel
-    local function finish()
-        running = nil
-        UIManager:unschedule(check)
-        UIManager:allowStandby()
-        collect(pid)
-    end
-    check = function()
-        -- Dans cet ordre : une réponse écrite entre les deux lectures serait perdue.
-        local done = ffiUtil.isSubProcessDone(pid)
-        local has_result = (ffiUtil.getNonBlockingReadSize(fd) or 0) > 0
-        if not done and not has_result then
-            UIManager:scheduleIn(CHECK_INTERVAL_S, check)
-            return
-        end
-        local ok, result = pcall(buffer.decode, ffiUtil.readAllFromFD(fd))
-        finish()
-        callback(ok and type(result) == "table" and result or {})
-    end
-    cancel = function()
-        if running ~= cancel then return end
-        ffiUtil.terminateSubProcess(pid)
-        ffiUtil.readAllFromFD(fd) -- le ferme
-        finish()
-    end
-    running = cancel
-    UIManager:scheduleIn(CHECK_INTERVAL_S, check)
-    return cancel
+    running = Task.run(function() return send(dir, account, device) end, function(result)
+        callback(result or {})
+    end)
+    return running
 end
 
 return Inventory

@@ -7,6 +7,8 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
     (`elzevirsync.lua`) ;
   · inventaire : les livres présents sur la liseuse, signalés à Elzevir après chaque
     synchronisation ou depuis le menu (`elzevirinventory.lua`) ;
+  · envoi à Elzevir des livres absents de sa bibliothèque, choisis dans une liste (`elzevirimport.lua`,
+    `elzevirupload.lua`) ;
   · barre du haut en lecture : titre et heure (`elzevirtopbar.lua`) ;
   · mode simple : des menus courts, les mêmes dans la bibliothèque et en lecture
     (`elzevirmenu.lua`) ;
@@ -82,10 +84,11 @@ local sha2 = need("ffi/sha2", "md5")
 local util = need("util", "trim", "writeToFile")
 
 local Lang = need("elzevirlang", "t")
-local Net = need("elzevirnet", "request")
+local Net = need("elzevirnet", "request", "explain", "retryMinutes")
 local SimpleMenu = need("elzevirmenu", "capture", "enable")
 local Backup = need("elzevirbackup", "create", "apply")
 local Inventory = need("elzevirinventory", "start")
+local Import = need("elzevirimport", "choose", "send")
 local Patches = need("elzevirpatches", "list", "isRunning", "retire")
 local Sync = need("elzevirsync", "execute", "registerBeforePlugins")
 local Topbar = need("elzevirtopbar", "attach", "start", "detach", "toggle")
@@ -120,11 +123,6 @@ local function formatDate(timestamp, with_year)
         year = date.year,
         time = string.format("%02d:%02d", date.hour, date.min),
     })
-end
-
--- Minutes d'attente demandées par une réponse 429.
-local function retryMinutes(headers)
-    return math.ceil((tonumber(headers["retry-after"]) or 900) / 60)
 end
 
 -- Affiche `text` pendant l'exécution (bloquante) de `func`.
@@ -171,7 +169,7 @@ local function login(address, username, password)
     if code == 401 and from_elzevir then
         return nil, t("login.refused")
     elseif code == 429 and from_elzevir then
-        return nil, t("login.tooMany", { minutes = retryMinutes(headers) })
+        return nil, t("login.tooMany", { minutes = Net.retryMinutes(headers) })
     elseif code >= 500 and from_elzevir or code >= 502 and code <= 504 then
         return nil, t("login.serverError", { status = code })
     end
@@ -365,6 +363,10 @@ function Elzevir:addToMainMenu(menu_items)
             text = t("menu.inventory"),
             callback = function() self:sendInventory() end,
         },
+        elzevir_import = {
+            text = t("menu.import"),
+            callback = function() self:importBooks() end,
+        },
         elzevir_setup = self.can_configure and self.ui.opds and {
             text = t("menu.setup"),
             callback = function() self:showWindow() end,
@@ -416,8 +418,8 @@ function Elzevir:addToMainMenu(menu_items)
     end
 
     local sub_items = {}
-    for _i, id in ipairs{ "elzevir_sync", "elzevir_inventory", "elzevir_setup", "elzevir_topbar", "elzevir_backup",
-            "elzevir_restore", "elzevir_last_backup", "elzevir_old_patches" } do
+    for _i, id in ipairs{ "elzevir_sync", "elzevir_inventory", "elzevir_import", "elzevir_setup",
+            "elzevir_topbar", "elzevir_backup", "elzevir_restore", "elzevir_last_backup", "elzevir_old_patches" } do
         if entries[id] then table.insert(sub_items, entries[id]) end
     end
     sub_items[#sub_items].separator = true
@@ -536,16 +538,6 @@ local function callBackups(account, method, path, body)
         { Authorization = Net.basicAuth(account.username, account.password) })
 end
 
--- Message d'échec commun ; `not_found` : clé du texte pour un 404.
-local function explainFailure(code, data, headers, not_found)
-    if not code then return t("server.unreachable") end
-    if code == 401 then return t("server.badCredentials") end
-    if code == 429 then return t("server.tooMany", { minutes = retryMinutes(headers) }) end
-    if code == 404 then return t(not_found or "server.backupNotFound") end
-    local detail = data and type(data.error) == "string" and "\n\n" .. data.error:sub(1, 200) or ""
-    return t("server.failed", { status = code }) .. detail
-end
-
 function Elzevir:backup()
     self:withAccount(function(account)
         UIManager:broadcastEvent(Event:new("FlushSettings"))
@@ -563,7 +555,7 @@ function Elzevir:backup()
             logger.warn("elzevir: sauvegarde interrompue", failure)
             failure = t("backup.failed")
         elseif not failure and (code ~= 201 or not data) then
-            failure = explainFailure(code, data, headers)
+            failure = Net.explain(code, data, headers)
         end
         if failure then return message(failure) end
         self.state:saveSetting("last_backup", tonumber(data.created_at) or os.time())
@@ -577,7 +569,7 @@ function Elzevir:chooseBackup()
         local code, data, headers = busy(t("restore.loadingList"), function()
             return callBackups(account, "GET", "")
         end)
-        if code ~= 200 or not data then return message(explainFailure(code, data, headers)) end
+        if code ~= 200 or not data then return message(Net.explain(code, data, headers)) end
         local items, menu = {}, nil
         for _i, backup in ipairs(data) do
             if type(backup) == "table" and type(backup.id) == "number" and type(backup.created_at) == "number" then
@@ -608,7 +600,7 @@ function Elzevir:confirmRestore(account, id, label, close_list)
     local code, document, headers = busy(t("restore.loadingOne"), function()
         return callBackups(account, "GET", string.format("/%d", id))
     end)
-    if code ~= 200 then return message(explainFailure(code, document, headers)) end
+    if code ~= 200 then return message(Net.explain(code, document, headers)) end
     local ok, plan = pcall(Backup.parse, document)
     if not ok or not plan then return message(t("restore.unreadable")) end
 
@@ -692,8 +684,8 @@ function Elzevir:sendInventoryQuietly()
     end)
 end
 
---- Depuis le menu : le résultat est affiché, et un appui annule.
-function Elzevir:sendInventory()
+-- Depuis le menu : un appui annule, un échec est affiché. `callback` reçoit le compte et la réponse.
+function Elzevir:withInventory(callback)
     self:withAccount(function(account)
         local cancel
         local info = InfoMessage:new{
@@ -711,10 +703,31 @@ function Elzevir:sendInventory()
             elseif result.failure == "tooMany" then
                 message(t("inventory.tooMany"))
             elseif code == 200 and data and data.received and data.matched and data.unknown then
-                message(t("inventory.done", { received = data.received, matched = data.matched, unknown = data.unknown }))
+                callback(account, result)
             else
-                message(explainFailure(code, data, result.headers, "inventory.unsupported"))
+                message(Net.explain(code, data, result.headers, "inventory.unsupported"))
             end
+        end)
+    end)
+end
+
+function Elzevir:sendInventory()
+    self:withInventory(function(_account, result)
+        local data = result.data
+        message(t("inventory.done", { received = data.received, matched = data.matched, unknown = data.unknown }))
+    end)
+end
+
+--- Envoi des livres choisis parmi ceux que l'inventaire signale inconnus, puis nouvel inventaire.
+function Elzevir:importBooks()
+    self:withInventory(function(account, result)
+        if not result.unknown_files then return message(t("import.unsupported")) end
+        Import.choose(result.unknown_files, self.state, function(files)
+            Import.send(files, account, function(report)
+                -- Serveur injoignable ou identifiants refusés : l'inventaire échouerait aussi.
+                local code = report.result and report.result.code
+                if not report.stopped or code and code ~= 401 then self:sendInventoryQuietly() end
+            end)
         end)
     end)
 end
@@ -738,7 +751,7 @@ function Elzevir:apply(account, session)
     local delete_others = false
     if #others > 0 then
         local list = table.concat(others, "\n", 1, math.min(#others, MAX_LISTED))
-        if #others > MAX_LISTED then list = list .. "\n" .. t("setup.moreCatalogs", { count = #others - MAX_LISTED }) end
+        if #others > MAX_LISTED then list = list .. "\n" .. t("list.more", { count = #others - MAX_LISTED }) end
         delete_others = Trapper:confirm(t("setup.confirmOthers", { catalogs = list }), t("button.keep"), t("button.delete"))
     end
 

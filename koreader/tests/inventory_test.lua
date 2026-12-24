@@ -65,6 +65,9 @@ tree = { livres = {
     ["dossier.epub"] = {},
     ["série"] = { ["tome 1"] = { ["d.epub"] = 10 } },
 } }
+local names = {}
+for _, file in ipairs(Inventory.scan("/livres/")) do table.insert(names, file.name) end
+check("noms depuis le dossier", table.concat(names, " ") == "A.EPUB b.epub c.kepub.epub série/tome 1/d.epub")
 local expected = "/livres/A.EPUB /livres/b.epub /livres/c.kepub.epub /livres/série/tome 1/d.epub"
 check("EPUB seuls, sous-dossiers compris", paths(Inventory.scan("/livres")) == expected)
 check("barre finale sans effet", paths(Inventory.scan("/livres/")) == expected)
@@ -97,6 +100,14 @@ check("relu si la date ou la taille change", table.concat(reads, " ") == "/a.epu
 
 local _, left, removed = Inventory.fingerprints({}, entries)
 check("livre supprimé oublié", removed == true and next(left) == nil)
+
+--- Livres absents du serveur
+
+local listed = { { path = "/a", name = "a", size = 1 }, { path = "/b", name = "b", size = 2 },
+    { path = "/copie/b", name = "copie/b", size = 2 }, { path = "/abîmé", name = "abîmé", size = 3 } }
+local selected = Inventory.select(listed, { ["/a"] = { md5 = "1" }, ["/b"] = { md5 = "2" }, ["/copie/b"] = { md5 = "2" } },
+    { "2", "inconnue" })
+check("un seul fichier par empreinte", #selected == 1 and selected[1].path == "/b" and selected[1].md5 == "2")
 
 print(failures == 0 and "inventaire : OK" or (failures .. " échec(s)"))
 os.exit(failures == 0 and 0 or 1)

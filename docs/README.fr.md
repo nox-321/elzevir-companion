@@ -44,6 +44,7 @@ C'est précisément ce que remplace la barre du haut du plugin Elzevir (§ 2).
   recopier la clé de synchronisation.
 - **Synchroniser** : télécharge les livres marqués « Envoyer à la liseuse », depuis le menu ou un onglet de SimpleUI.
 - **Inventaire** : signale à Elzevir les livres réellement présents sur la liseuse.
+- **Envoyer les livres absents du serveur** : ajoute à Elzevir les EPUB choisis dans une liste.
 - **Barre du haut en lecture** : titre et heure, sans trait.
 - **Mode simple** : des menus courts, les mêmes dans la bibliothèque et en lecture.
 - **Sauvegarde des réglages** de KOReader et de SimpleUI sur Elzevir, et restauration.
@@ -113,10 +114,28 @@ chose à la demande et affiche le résultat.
 - Chaque envoi remplace le précédent. Si le dossier ou un sous-dossier est illisible, rien n'est envoyé.
 - Dossiers et fichiers cachés, dossiers `.sdr` et fichiers vides sont ignorés.
 - Un livre rangé hors de ce dossier, ou modifié sur la liseuse, n'est pas reconnu.
-- Un EPUB copié par USB n'est pas reconnu non plus, même s'il a aussi été importé dans Elzevir : le serveur réécrit le
-  fichier à l'import. Prendre celui d'Elzevir.
+- Un EPUB copié par USB est reconnu s'il a été envoyé depuis la liseuse, ou ajouté sur le web avec une version d'Elzevir
+  qui accepte les livres de la liseuse. Sinon il reste « inconnu » jusqu'à son envoi (ci-dessous).
 - La synchronisation native du catalogue OPDS n'envoie pas d'inventaire.
 - 5 000 livres au plus ; au-delà, rien n'est envoyé.
+
+### Envoyer les livres absents du serveur
+
+Outils → Elzevir → **Envoyer les livres absents du serveur** (onglet Elzevir en mode simple). Le plugin envoie
+l'inventaire, puis liste les EPUB du dossier de synchronisation qu'Elzevir ne connaît pas.
+
+- Rien n'est coché d'avance : cocher les livres, puis **Envoyer (n)**. Seuls les livres cochés partent, avec leur nom de
+  fichier.
+- **Toujours ignorer** ne propose plus les livres cochés, même renommés. La liste reste sur la liseuse ; **Réafficher les
+  livres ignorés** la vide.
+- Les livres partent un par un. **Interrompre** arrête l'envoi ; un appui à côté ne fait rien. Un bilan s'affiche à la
+  fin, puis un nouvel inventaire part.
+- Un livre refusé n'arrête pas les suivants. Identifiants refusés, serveur injoignable ou trop d'envois : l'envoi
+  s'arrête, et les livres restants seront proposés la fois suivante.
+- Un livre supprimé d'Elzevir n'est pas proposé. Pour le reprendre : corbeille d'Elzevir, ou ajout sur le web.
+- EPUB de 100 Mo au plus ; les plus gros sont grisés. Un proxy devant Elzevir peut imposer une limite plus basse.
+- Un envoi de plus de 5 minutes peut être coupé par le serveur (100 Mo demandent environ 3 Mbit/s).
+- Aucun fichier de la liseuse n'est modifié ni supprimé, et le livre n'est pas marqué « Envoyer à la liseuse ».
 
 ### Configurer Elzevir
 
@@ -140,7 +159,7 @@ Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu sup
 | Onglet | Contenu |
 |---|---|
 | Livre (en lecture) | Table des matières, Aller à la page, Rechercher dans le livre, Signets, Retour à la bibliothèque |
-| Elzevir | Synchroniser maintenant, Envoyer l'inventaire, Configurer Elzevir, Barre du haut en lecture, Sauvegarder les réglages, Restaurer une sauvegarde, Dernière sauvegarde |
+| Elzevir | Synchroniser maintenant, Envoyer l'inventaire, Envoyer les livres absents du serveur, Configurer Elzevir, Barre du haut en lecture, Sauvegarder les réglages, Restaurer une sauvegarde, Dernière sauvegarde |
 | Appareil | Wi-Fi, Lumière, Mode nuit, Veille, Redémarrer KOReader, Éteindre |
 | Avancé | Réglages de SimpleUI, Dictionnaires, Modules, Mises à jour, **Afficher tous les menus** |
 
@@ -204,6 +223,8 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 | **⚠ `*_menu_order.lua`** | Lu sans protection à l'ouverture du menu ; KOReader plante si une entrée vise un menu absent, et boucle si un menu se contient. Nos fichiers demandent donc l'ordre au plugin (`elzevirmenu.lua`) et rendent l'ordre précédent s'il manque. |
 | Réglages reçus | JSON décodé, jamais exécuté ; noms de fichiers d'une liste fixe ; écrits à la fermeture, après le dernier enregistrement de KOReader. |
 | Inventaire | Parcours, empreintes et envoi dans un sous-processus, sans `Trapper` : un appui n'importe où l'annulerait. Empreintes gardées dans `settings/elzevir-inventaire.lua` (supprimable). Une liste vide passe par `json.util.InitArray`, sinon elle est écrite `{}`. |
+| Envoi des livres | Un sous-processus par livre (`elzevirtask.lua`), lu par morceaux de 16 Ko : la mémoire ne dépend pas de la taille. Le serveur peut refuser et couper avant la fin de l'envoi : lire quand même sa réponse (`step` de LuaSocket), sinon un « trop gros » passe pour une panne de réseau. Nom de fichier en `filename*` (RFC 5987), sinon les accents sont lus en latin-1. |
+| Rotation | `SetRotationMode` ne prévient que la fenêtre de KOReader : une liste plein écran doit se redessiner elle-même aux nouvelles dimensions. |
 | Session Elzevir | Cookie `elzevir_session` à renvoyer soi-même ; le serveur n'exige ni `Origin` ni autre en-tête que `Content-Type: application/json`. |
 
 ---

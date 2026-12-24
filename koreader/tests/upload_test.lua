@@ -1,0 +1,67 @@
+-- Tests de l'envoi des livres : sens des réponses, enchaînement, arrêt. Depuis koreader : luajit tests/upload_test.lua
+package.path = "plugins/elzevir.koplugin/?.lua;" .. package.path
+
+-- Fausses tâches : le test donne lui-même leur résultat.
+local pending, cancelled
+package.loaded["elzevirtask"] = {
+    run = function(_func, callback)
+        pending = callback
+        return function() pending, cancelled = nil, true end
+    end,
+}
+package.loaded["elzevirnet"] = {}
+local Upload = require("elzevirupload")
+
+local failures = 0
+local function check(label, condition)
+    if not condition then
+        failures = failures + 1
+        print("ÉCHEC : " .. label)
+    end
+end
+
+--- Sens des réponses
+
+local function outcome(code, status) return Upload.outcome({ code = code, data = status and { status = status } }) end
+check("ajouté", outcome(201, "added") == "added")
+check("présent", outcome(200, "present") == "present")
+check("supprimé", outcome(409, "removed") == "removed")
+check("409 sans statut", outcome(409) == "failed")
+for _, code in ipairs{ 400, 413, 415, 422, 500, 507 } do check(code .. " : ce livre seulement", outcome(code) == "failed") end
+for _, code in ipairs{ 401, 403, 404, 429, 502, 503, 504 } do check(code .. " : arrêt", outcome(code) == "stop") end
+check("sans réponse : arrêt", outcome(nil) == "stop" and Upload.outcome(nil) == "stop")
+check("page d'un portail Wi-Fi : arrêt", outcome(200) == "stop" and outcome(200, "added") == "stop")
+check("fichier illisible : ce livre seulement", Upload.outcome({ unreadable = true }) == "failed")
+
+--- Enchaînement
+
+local files = { { name = "a" }, { name = "b" }, { name = "c" }, { name = "d" } }
+local shown, report, count
+local function start()
+    shown, report, count, cancelled = {}, nil, 0, false
+    return Upload.start(files, {}, function(i, file) table.insert(shown, i .. file.name) end, function(result)
+        report, count = result, count + 1
+    end)
+end
+local function answer(code, status) pending({ code = code, data = status and { status = status } }) end
+
+local cancel = start()
+check("un seul à la fois", #shown == 1)
+answer(201, "added") answer(422) answer(200, "present") answer(409, "removed")
+check("tous essayés", table.concat(shown, " ") == "1a 2b 3c 4d")
+check("bilan", report and report.added == 1 and report.present == 1 and report.removed == 1 and #report.failed == 1
+    and report.failed[1].file.name == "b" and report.left == 0 and not report.stopped)
+cancel()
+check("interrompre après la fin : sans effet", count == 1 and not cancelled and not report.interrupted)
+
+start()
+answer(201, "added") answer(429)
+check("arrêt : le reste n'est pas envoyé", #shown == 2 and report.stopped and report.result.code == 429 and report.left == 3)
+
+cancel = start()
+answer(201, "added")
+cancel()
+check("interruption", cancelled and report.interrupted and report.added == 1 and report.left == 3 and count == 1)
+
+print(failures == 0 and "envoi des livres : OK" or (failures .. " échec(s)"))
+os.exit(failures == 0 and 0 or 1)
