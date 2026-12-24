@@ -1,6 +1,6 @@
 # Guide de la liseuse (Vivlio + KOReader)
 
-Ce qui se règle **sur la liseuse**, pas dans l'application [Elzevir](https://github.com/nox-321/elzevir). Présentation du projet, en anglais :
+Ce qui se règle **sur la liseuse**, pas dans l'application [Elzevir](https://github.com/nox-321/elzevir-server). Présentation du projet, en anglais :
 [`README.md`](../README.md).
 
 ## Ce que ça donne
@@ -49,11 +49,13 @@ C'est précisément ce que remplace la barre du haut du plugin Elzevir (§ 2).
 - **Barre du haut en lecture** : titre et heure, sans trait.
 - **Mode simple** : des menus courts, les mêmes dans la bibliothèque et en lecture.
 - **Sauvegarde des réglages** de KOReader et de SimpleUI sur Elzevir, et restauration.
+- **Mise à jour du module** depuis GitHub, à la demande, et retour à la version précédente.
 
 ### Installation
 
 1. Brancher la liseuse en USB.
-2. Copier le **dossier** `koreader/plugins/elzevir.koplugin` (avec son dossier `icons`) dans le dossier `plugins/` de KOReader :
+2. Copier le **dossier** `elzevir.koplugin` (avec ses sous-dossiers) de la
+   [dernière release](https://github.com/nox-321/elzevir-companion/releases/latest), ou `koreader/plugins/elzevir.koplugin` de ce dépôt, dans le dossier `plugins/` de KOReader :
 
    | Appareil | Chemin |
    |---|---|
@@ -147,7 +149,10 @@ l'inventaire, puis liste les EPUB du dossier de synchronisation qu'Elzevir ne co
   fin, puis un nouvel inventaire part.
 - Un livre refusé n'arrête pas les suivants. Identifiants refusés, serveur injoignable ou trop d'envois : l'envoi
   s'arrête, et les livres restants seront proposés la fois suivante.
-- Un livre supprimé d'Elzevir n'est pas proposé. Pour le reprendre : corbeille d'Elzevir, ou ajout sur le web.
+- Les livres supprimés d'Elzevir sont à part : **Livres supprimés (n)** ouvre leur liste, puis demande confirmation. Un
+  livre encore à la corbeille en sort avec son état ; un livre purgé est ajouté de nouveau. Dans une bibliothèque commune,
+  il revient pour tous : seuls celui qui l'avait ajouté et les administrateurs le voient dans cette liste. Le bouton
+  n'apparaît pas avec un serveur Elzevir plus ancien.
 - EPUB de 100 Mo au plus ; les plus gros sont grisés. Un proxy devant Elzevir peut imposer une limite plus basse.
 - Un envoi de plus de 5 minutes peut être coupé par le serveur (100 Mo demandent environ 3 Mbit/s).
 - Aucun fichier de la liseuse n'est modifié ni supprimé, et le livre n'est pas marqué « Envoyer à la liseuse ».
@@ -190,7 +195,7 @@ Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu sup
 | Livre (en lecture) | Table des matières, Aller à la page, Rechercher dans le livre, Signets, Retour à la bibliothèque |
 | Elzevir | Synchroniser maintenant, Envoyer l'inventaire, Envoyer les livres absents du serveur, Configurer Elzevir, Nom de la liseuse, Barre du haut en lecture, Sauvegarder les réglages, Restaurer une sauvegarde, Dernière sauvegarde |
 | Appareil | Wi-Fi, Lumière, Mode nuit, Veille, Redémarrer KOReader, Éteindre |
-| Avancé | Réglages de SimpleUI, Dictionnaires, Modules, Mises à jour, **Afficher tous les menus** |
+| Avancé | Réglages de SimpleUI, Dictionnaires, Modules, Mises à jour, Mettre à jour Elzevir, Revenir à la version précédente, **Afficher tous les menus** |
 
 - **Revenir en arrière** : Avancé → Afficher tous les menus, puis redémarrer. Les anciens fichiers d'ordre des menus
   sont remis tels quels.
@@ -222,6 +227,20 @@ Utilise l'identifiant et le mot de passe du catalogue OPDS Elzevir ; il faut un 
   restent sur la liseuse et **contiennent ses mots de passe éventuels** ; elles ne sont jamais effacées.
 - Restaurer de préférence avec les mêmes versions de KOReader et de SimpleUI.
 
+### Mettre à jour le module
+
+Outils → Elzevir → **Mettre à jour Elzevir** (onglet Avancé en mode simple). Jamais automatique.
+
+- Le module cherche la dernière version sur GitHub, montre ses nouveautés, puis la télécharge et la contrôle si vous
+  acceptez. Elle est active au redémarrage de KOReader.
+- **Revenir à la version X.Y.Z d'Elzevir** échange les deux versions, dans un sens ou dans l'autre. Une seule version
+  précédente est gardée.
+- Les réglages ne changent pas. En cas d'échec, le module reste comme il était.
+- « L'identité de GitHub n'a pas pu être vérifiée » : vérifier d'abord la date de la liseuse, puis que le Wi-Fi n'attend
+  pas une connexion sur une page web. Le module ne se met jamais à jour sans cette vérification.
+- KOReader et SimpleUI ne sont pas concernés. À travers un proxy HTTP, la mise à jour est refusée.
+- Le menu Elzevir a disparu après une mise à jour : voir [`MISE-A-JOUR.md`](MISE-A-JOUR.md), « Sur la liseuse ».
+
 ### Désactivation
 
 En mode simple : Avancé → Modules. Sinon : Outils → Plus d'outils → Gestion des modules d'extension → **second** « Plugins intégrés » (la traduction française
@@ -232,7 +251,7 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 
 - Le mot de passe est enregistré en clair dans `settings/opds.lua`, comme à la saisie manuelle.
 - **KOReader ne vérifie pas les certificats HTTPS** (tous plugins confondus) : la connexion est chiffrée, mais un
-  faux serveur ne serait pas détecté. Éviter les Wi-Fi publics.
+  faux serveur ne serait pas détecté. Éviter les Wi-Fi publics. Seule la mise à jour du module les vérifie.
 - « Configurer Elzevir » disparaît si le plugin OPDS ou « Synchronisation de la progression » est désactivé ; une ligne
   `elzevir:` de `crash.log` le signale.
 - Dépend d'API internes : une mise à jour majeure de KOReader peut le casser.
@@ -261,6 +280,7 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 | Rotation | `SetRotationMode` ne prévient que la fenêtre de KOReader : une liste plein écran doit se redessiner elle-même aux nouvelles dimensions. |
 | Fenêtre « Configurer Elzevir » | Quatre champs avec un intitulé chacun passent sous le clavier virtuel (1404×1872), boutons compris : l'identifiant et le mot de passe ont le leur dans le champ. |
 | Identifiant de la liseuse | Lu dans `/dev/urandom` : `random.uuid()` part de l'heure, et deux liseuses pourraient tirer le même. S'il ne peut pas être enregistré, l'envoi se fait sans identité. |
+| Mise à jour du module | Connecteur HTTPS propre au module, seul à vérifier les certificats : [`MISE-A-JOUR.md`](MISE-A-JOUR.md). Remplacement par renommage de dossiers voisins ; le code reçu est compilé, jamais exécuté avant le redémarrage. |
 | Session Elzevir | Cookie `elzevir_session` à renvoyer soi-même ; le serveur n'exige ni `Origin` ni autre en-tête que `Content-Type: application/json`. |
 
 ---

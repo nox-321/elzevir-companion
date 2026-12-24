@@ -15,7 +15,7 @@ SimpleUI `b931143` a été validé (cf. §5).
 | **KOReader** | `v2026.07.1` | release GitHub `koreader/koreader` (asset `koreader-pocketbook-v2026.07.1.zip`) | AGPL-3.0 |
 | ↳ empreinte de l'archive | `sha256:e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb` (38 Mo) | — | — |
 | **SimpleUI** | commit `b931143` (2026-12-22) — « fix(focus): let the D-pad enter the bar again after other code closes the bridge » | dépôt officiel `doctorhetfield-cmd/simpleui.koplugin`, non modifié | GPL-3.0 |
-| **Plugin Elzevir** | voir §3 | ce dépôt, `koreader/plugins/elzevir.koplugin/` | AGPL-3.0 (compatible) |
+| **Plugin Elzevir** | `1.0.0` (cf. §3) | ce dépôt, `koreader/plugins/elzevir.koplugin/` | AGPL-3.0 (compatible) |
 | Firmware liseuse | `V743g.6.11.2419` (PocketBook 611) | Vivlio | propriétaire |
 
 ## 2. Pourquoi KOReader n'est pas copié dans ce dépôt
@@ -54,6 +54,7 @@ Les anciens patchs `2-elzevir-topbar.lua` et `2-elzevir-sync.lua` y sont intégr
 | Mode simple | `elzevirmenu.lua` | `MenuSorter`, `settings/*_menu_order.lua` |
 | Sauvegarde des réglages | `elzevirbackup.lua`, `elzevirsettings.lua` | `G_reader_settings`, SimpleUI : `infra/sui_store` |
 | Retrait des anciens patchs | `elzevirpatches.lua` | `userpatch.execution_status` |
+| Mise à jour du module | `elzevirupdate.lua`, `elzevirhttps.lua` | `ssl` (LuaSec), `socket.http` : `create` ; `data/ca-bundle.crt` ; `ffi/archiver`, `ffi/sha2` ; `ffi/util` : `fsyncOpenedFile`, `fsyncDirectory` ; dossiers en `.koplugin` seuls chargés par `PluginLoader` |
 | Traductions | `elzevirlang.lua`, `elzevirlocales/` | réglage `language`, `gettext.current_lang` |
 
 Règle : le plugin doit **au moins** se charger sans erreur et laisser les entrées fonctionnelles (tap → menu). Une
@@ -67,6 +68,7 @@ barre qui bloque les entrées est un bug bloquant (déjà arrivé une fois, cf. 
    nouveau pointeur de sous-module.
 4. Rejouer `./install.sh` et **tester sur l'émulateur** (`koreader-linux-x86_64`) :
    rendu de la barre haute, **entrées fonctionnelles**, ouverture d'un catalogue OPDS, bibliothèque et accueil à jour après une synchro native.
+   Refaire aussi la preuve des certificats ([`docs/MISE-A-JOUR.md`](docs/MISE-A-JOUR.md)) si LuaSec, LibreSSL ou `ca-bundle.crt` ont changé.
 5. Seulement ensuite : copier sur la liseuse et cocher la case « validé » ci-dessous.
 
 ## 5. Journal de validation
@@ -81,3 +83,5 @@ barre qui bloque les entrées est un bug bloquant (déjà arrivé une fois, cf. 
 | 2026-12-24 | v2026.07.1 | cdb3a87 | ✅ émulateur seul : envoi des livres absents du serveur, contre un faux serveur (refus, coupures, interruption, 95 Mo) et contre le serveur Elzevir (ajout, déjà présent, supprimé, EPUB illisible, deux comptes). ⏳ à valider sur l'appareil : Wi-Fi, HTTPS, mémoire |
 | 2026-12-24 | v2026.07.1 | b931143 | ✅ émulateur seul, serveur Elzevir : passage du fork `cdb3a87` à la version officielle avec les mêmes réglages (onglet « Synchroniser » conservé, redémarrages compris ; barre du haut affichée) ; bibliothèque et accueil à jour après « Synchroniser », la synchro native, la liste de téléchargements, un téléchargement à l'unité, le geste et une synchro lancée en lecture. Fork laissé en place : rien en double. ⏳ à valider sur l'appareil |
 | 2026-12-24 | v2026.07.1 | — | ✅ émulateur seul, sans SimpleUI, contre un faux serveur et le serveur Elzevir avant et après la migration `013_devices.sql` : nom à la configuration et au menu (complet et simple), envoi refait sans identité sur un serveur ancien, reprise des données anciennes, deux liseuses du même modèle, renommage sans doublon, restauration depuis le même modèle et depuis un autre. ⏳ à valider sur l'appareil |
+| 2026-12-24 | v2026.07.1 | — | ✅ émulateur seul, sans SimpleUI, contre le serveur Elzevir : livres supprimés remis depuis la liseuse (corbeille, purge, seuls ou avec des livres absents, ignorés, annulation) ; pas de bouton avec un serveur plus ancien. ⏳ à valider sur l'appareil |
+| 2026-12-24 | v2026.07.1 | — | ✅ émulateur seul, sans SimpleUI, contre un faux GitHub : certificats et redirections refusés comme prévu, mise à jour, coupure, archive piégée, annulation, retour dans les deux sens, menus complet et simple ; détail dans [`docs/MISE-A-JOUR.md`](docs/MISE-A-JOUR.md). ⏳ à valider sur l'appareil : le vrai GitHub, un faux certificat, l'échange des dossiers |

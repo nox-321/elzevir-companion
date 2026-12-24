@@ -31,7 +31,7 @@ l'utilisateur qui la place. La barre n'est pas modifiée par le patch.
 ## Comportement à connaître
 
 - La synchro forcée écrase sans demander un fichier déjà présent ; le livre est alors décoché
-  ([`SPEC-ENVOI.md`](https://github.com/nox-321/elzevir/blob/main/docs/SPEC-ENVOI.md), côté serveur).
+  ([`SPEC-ENVOI.md`](https://github.com/nox-321/elzevir-server/blob/main/docs/SPEC-ENVOI.md), côté serveur).
 - 50 fichiers au plus par synchro (réglage KOReader).
 - La barre de SimpleUI accepte 6 onglets (4 avec la pagination dans la barre).
 

@@ -1,7 +1,7 @@
 # SPEC — KOReader simplifié et sauvegarde des réglages
 
 Trois lots : **A. serveur**, **B. module `elzevir.koplugin`**, **C. visualisation web**. Seul le lot B est développé dans ce
-dépôt ; A et C le sont dans [Elzevir](https://github.com/nox-321/elzevir). Le § 2 est le contrat entre les deux.
+dépôt ; A et C le sont dans [Elzevir](https://github.com/nox-321/elzevir-server). Le § 2 est le contrat entre les deux.
 
 ## 1. Objectif
 

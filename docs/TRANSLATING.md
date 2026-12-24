@@ -1,6 +1,6 @@
 # Translating the plugin
 
-The plugin ships in French and English. Adding a language takes one file; nothing else in the code changes. The Elzevir server and web app are translated in their own repository: see [its guide](https://github.com/nox-321/elzevir/blob/main/docs/TRANSLATING.md).
+The plugin ships in French and English. Adding a language takes one file; nothing else in the code changes. The Elzevir server and web app are translated in their own repository: see [its guide](https://github.com/nox-321/elzevir-server/blob/main/docs/TRANSLATING.md).
 
 ## Adding a language
 
