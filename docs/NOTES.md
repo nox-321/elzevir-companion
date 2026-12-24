@@ -43,5 +43,19 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
 ## 4. À valider sur la Vivlio
 
 - Barre du haut : le tiers haut de l'écran restait vide (marge mal mesurée) ; corrigé, vérifié sur émulateur seulement.
+- **Synchronisation automatique**, jamais essayée sur l'appareil. Dans l'ordre, un livre marqué à chaque fois et le résultat lu
+  dans « Configurer la synchronisation » et `crash.log` (lignes `elzevir:`) :
+  1. « À l'allumage », Wi-Fi éteint, réseau connu à portée, sans livre ouvert : le livre arrive, aucune fenêtre du système, le
+     Wi-Fi est éteint ensuite. C'est la preuve de `netagent connect_silent` et des appels système depuis un sous-processus.
+  2. Même essai, réseau hors de portée : rien ne s'affiche, l'écran répond, Wi-Fi éteint après 30 s, et une connexion à la main
+     marche encore ensuite.
+  3. Wi-Fi déjà allumé : il le reste. Puis « Synchroniser maintenant » pendant une synchronisation automatique.
+  4. Mode avion : le module ne doit pas en sortir la liseuse (effet de `net on` inconnu).
+  5. Lire et tourner des pages pendant la connexion et l'extinction du Wi-Fi.
+  6. Veille courte puis longue, couvercle, bouton, pendant un téléchargement ; mise en veille non retardée.
+  7. « À l'extinction », Wi-Fi allumé : l'inventaire a-t-il le temps de partir ?
+  8. Batterie : une nuit avec « Toutes les 1 h » (rien ne doit se passer en veille).
+- **Livre démarqué sans être arrivé** : le serveur efface la marque quand il a remis le fichier à son système, pas quand la
+  liseuse l'a reçu. Le module ne peut que le signaler ; seul un accusé de réception côté serveur l'éviterait.
 - Le reste est listé dans [`README.fr.md`](README.fr.md), « Limites connues », et dans le journal de
   [`VERSIONS.md`](../VERSIONS.md) § 5.

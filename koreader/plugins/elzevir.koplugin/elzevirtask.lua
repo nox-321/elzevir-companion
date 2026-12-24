@@ -12,6 +12,8 @@ local CHECK_INTERVAL_S = 0.25
 
 local Task = {}
 
+local active = 0
+
 -- Un sous-processus terminé reste à ramasser.
 local function collect(pid)
     if not ffiUtil.isSubProcessDone(pid) then UIManager:scheduleIn(1, function() collect(pid) end) end
@@ -35,10 +37,12 @@ function Task.run(func, callback)
     end
 
     UIManager:preventStandby()
+    active = active + 1
     local finished = false
     local check
     local function finish()
         finished = true
+        active = active - 1
         UIManager:unschedule(check)
         UIManager:allowStandby()
         collect(pid)
@@ -63,6 +67,11 @@ function Task.run(func, callback)
         ffiUtil.readAllFromFD(fd) -- le ferme
         finish()
     end
+end
+
+--- Un travail est-il en cours ?
+function Task.isActive()
+    return active > 0
 end
 
 return Task

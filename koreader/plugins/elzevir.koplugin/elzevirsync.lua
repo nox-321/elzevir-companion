@@ -31,6 +31,7 @@ local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local _ = require("gettext")
 
+local Auto = require("elzevirauto")
 local Library = require("elzevirlibrary")
 local t = require("elzevirlang").t
 
@@ -94,7 +95,10 @@ local function forceSync(ui, opds, OPDSBrowser)
 
     if #opds.pending_syncs > 0 then
         Trapper:wrap(function()
-            browser:downloadPendingSyncs()
+            Auto.hold()
+            local done, problem = pcall(browser.downloadPendingSyncs, browser)
+            Auto.unhold()
+            if not done then error(problem, 0) end
             Library.refresh()
             sendInventory(ui)
         end)
@@ -105,6 +109,7 @@ local function forceSync(ui, opds, OPDSBrowser)
 end
 
 function Sync.execute()
+    Auto.yield()
     local ui = currentUI()
     local opds = ui and ui.opds
     local ok, OPDSBrowser = pcall(require, "opdsbrowser")

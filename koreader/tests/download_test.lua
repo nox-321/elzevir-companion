@@ -1,0 +1,100 @@
+-- Tests du téléchargement silencieux. Depuis koreader : luajit tests/download_test.lua
+package.path = "plugins/elzevir.koplugin/?.lua;" .. package.path
+
+local dir = os.tmpname()
+os.remove(dir)
+assert(os.execute("mkdir -p '" .. dir .. "'") == 0)
+
+local function read(path)
+    local file = io.open(path, "rb")
+    if not file then return end
+    local content = file:read("*a")
+    file:close()
+    return content
+end
+
+local journal = {}
+package.loaded["datastorage"] = { getSettingsDir = function() return dir end }
+package.loaded["luasettings"] = { open = function() return {
+    readSetting = function(_, key) return journal[key] end,
+    saveSetting = function(_, key, value) journal[key] = value end,
+    delSetting = function(_, key) journal[key] = nil end,
+    hasNot = function(_, key) return journal[key] == nil end,
+    flush = function() end,
+} end }
+package.loaded["ffi/util"] = { fsyncOpenedFile = function() end }
+package.loaded["libs/libkoreader-lfs"] = { attributes = function(path) return read(path) and "file" or nil end }
+package.loaded["logger"] = { warn = function() end }
+package.loaded["socket"] = { skip = function(count, ...) return select(count + 1, ...) end }
+package.loaded["socketutil"] = { set_timeout = function() end, reset_timeout = function() end }
+package.loaded["ui/uimanager"] = {}
+package.loaded["elzevirinventory"] = { send = function() return { code = 200, data = { received = 1 } } end }
+
+local answer -- { code, contenu, longueur annoncée }
+local during -- ce que voit le disque pendant le téléchargement
+package.loaded["socket.http"] = { request = function(request)
+    request.sink(answer[2]:sub(1, 3))
+    during = { read(dir .. "/a.epub"), read(dir .. "/.elzevir.part") ~= nil }
+    request.sink(answer[2]:sub(4))
+    if not answer[1] then return nil, "closed" end
+    request.sink(nil)
+    return 1, answer[1], { ["content-length"] = answer[3] and tostring(answer[3]) }
+end }
+
+local flagged
+local Browser = {}
+Browser.__index = Browser
+function Browser:extend(options) return setmetatable(options, self) end
+function Browser.fetchFeed() return flagged and {} or nil end
+function Browser:fillPendingSyncs(server)
+    self:fetchFeed(server.url)
+    for _, name in ipairs(flagged or {}) do
+        table.insert(self.pending_syncs, { file = dir .. "/" .. name, url = "http://x/" .. name })
+    end
+end
+package.loaded["opdsbrowser"] = Browser
+
+local Download = require("elzevirdownload")
+local function run(options)
+    local job = { server = {}, settings = { sync_dir = dir }, account = {} }
+    for key, value in pairs(options or {}) do job[key] = value end
+    return Download.run(job)
+end
+
+flagged, answer = { "a.epub" }, { 200, "contenu", 7 }
+local result = run()
+assert(result.books == 1 and result.left == 0 and result.catalog and result.received and not result.cut)
+assert(read(dir .. "/a.epub") == "contenu" and not read(dir .. "/.elzevir.part"))
+assert(during[1] == nil and during[2], "le livre n'apparaît qu'une fois complet")
+
+-- Une coupure ne touche pas au livre déjà là.
+for _, cut in ipairs{ { nil, "neuf" }, { 200, "neuf", 7 }, { 500, "erreur", 6 } } do
+    answer = cut
+    result = run()
+    assert(result.books == 0 and result.left == 1 and result.cut)
+    assert(read(dir .. "/a.epub") == "contenu" and not read(dir .. "/.elzevir.part"))
+end
+
+-- Coupé puis encore proposé : rien n'est perdu. Démarqué sans être arrivé : signalé.
+flagged, answer = { "b.epub" }, { nil, "neuf" }
+run(); run()
+assert(#Download.lostBooks() == 0)
+flagged = {}
+run()
+assert(Download.lostBooks()[1] == "b")
+Download.forgetLost()
+assert(#Download.lostBooks() == 0)
+
+-- Livre ouvert, veille, catalogue illisible.
+flagged, answer = { "a.epub", "c.epub" }, { 200, "complet", 7 }
+result = run{ open_file = dir .. "/a.epub" }
+assert(result.books == 1 and result.left == 1 and not result.cut and read(dir .. "/a.epub") == "contenu")
+flagged = { "d.epub" }
+result = run{ inventory_only = true }
+assert(result.books == 0 and result.left == 1 and not read(dir .. "/d.epub"))
+flagged = nil
+assert(run().catalog == false)
+
+for _, name in ipairs{ "a.epub", "c.epub" } do os.remove(dir .. "/" .. name) end
+os.remove(dir)
+print("téléchargement silencieux : OK")

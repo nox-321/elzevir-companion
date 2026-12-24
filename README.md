@@ -10,6 +10,7 @@ The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/n
 
 - **One-step setup**: address, username and password; catalog and progress sync are configured for you.
 - **Sync**: downloads the books you flagged in Elzevir.
+- **Automatic sync**: at startup, at wake-up or every few hours, without a window. Off by default. On PocketBook it turns Wi-Fi on, then off again.
 - **Send missing books**: uploads the EPUBs you pick from the e-reader to Elzevir.
 - **Inventory**: shows in Elzevir which books are on the e-reader.
 - **Settings backup**: saves and restores your KOReader settings, never your passwords.

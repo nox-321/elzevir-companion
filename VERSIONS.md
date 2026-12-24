@@ -15,7 +15,7 @@ SimpleUI `b931143` a été validé (cf. §5).
 | **KOReader** | `v2026.07.1` | release GitHub `koreader/koreader` (asset `koreader-pocketbook-v2026.07.1.zip`) | AGPL-3.0 |
 | ↳ empreinte de l'archive | `sha256:e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb` (38 Mo) | — | — |
 | **SimpleUI** | commit `b931143` (2026-12-22) — « fix(focus): let the D-pad enter the bar again after other code closes the bridge » | dépôt officiel `doctorhetfield-cmd/simpleui.koplugin`, non modifié | GPL-3.0 |
-| **Plugin Elzevir** | `1.0.1` (cf. §3) | ce dépôt, `koreader/plugins/elzevir.koplugin/` | AGPL-3.0 (compatible) |
+| **Plugin Elzevir** | `1.1.0` (cf. §3) | ce dépôt, `koreader/plugins/elzevir.koplugin/` | AGPL-3.0 (compatible) |
 | Firmware liseuse | `V743g.6.11.2419` (PocketBook 611) | Vivlio | propriétaire |
 
 ## 2. Pourquoi KOReader n'est pas copié dans ce dépôt
@@ -45,6 +45,8 @@ Les anciens patchs `2-elzevir-topbar.lua` et `2-elzevir-sync.lua` y sont intégr
 |---|---|---|
 | « Configurer Elzevir » | `main.lua` | `PluginLoader.enabled_plugins`, `NetworkMgr:runWhenConnected`, `Trapper` ; OPDS : `loadSettings`, `servers`, `pending_syncs` ; kosync : `settings_obj`, `default_settings`, `registerEvents`, `getProgress`, `KOSyncQueue` |
 | « Synchroniser » (menu et onglet de SimpleUI) | `elzevirsync.lua` | `PluginLoader:createPluginInstance`, `NetworkMgr:runWhenConnected`, `Trapper` ; OPDS : `loadSettings`, `fetchFeed`, `fillPendingSyncs`, `downloadPendingSyncs`, `pending_syncs` ; SimpleUI : `QA.register` |
+| Synchronisation automatique | `elzevirauto.lua`, `elzevirdownload.lua` | événements `Suspend` et `Resume`, `Device.exit` ; OPDS : module `opdsbrowser` (`fillPendingSyncs`, `fetchFeed`, `pending_syncs`), `opds_settings` ; `socketutil`, `ffi/util` : `fsyncOpenedFile` |
+| Wi-Fi silencieux (PocketBook) | `elzevirwifi.lua` | `ffi/inkview` : `WiFiPower`, `NetDisconnect`, `NetMgrPing` ; système : `/ebrmain/bin/netagent` (`net on`, `connect_silent`, `wifi off`, non documentés), `/sys/class/net/eth0/flags` ; `NetworkMgr` : `runWhen…`, `willRerunWhen…`, `goOnlineToRun`, `beforeWifiAction`, `enableWifi`, `disableWifi`, `pending_connection` |
 | Rafraîchissement de la bibliothèque | `elzevirlibrary.lua` | OPDS : `downloadFile`, `downloadPendingSyncs`, `downloadDownloadList` ; `FileManager:onRefresh`, `Dispatcher:registerAction` ; SimpleUI : `sui_library_scan` (`invalidate`, `invalidateTextMeta`), `sui_screen_engine` (`knownScreenIds`, `refreshScreen`) |
 | Identité de la liseuse | `elzevirdevice.lua` | `Device.model`, `ffi/sha2`, `random` ; `/dev/urandom` |
 | Travail en arrière-plan | `elzevirtask.lua` | `ffi/util` : `runInSubProcess`, `isSubProcessDone`, `terminateSubProcess`, `getNonBlockingReadSize`, `readAllFromFD`, `writeToFD` ; `UIManager:preventStandby` |
@@ -85,3 +87,4 @@ barre qui bloque les entrées est un bug bloquant (déjà arrivé une fois, cf. 
 | 2026-12-24 | v2026.07.1 | — | ✅ émulateur seul, sans SimpleUI, contre un faux serveur et le serveur Elzevir avant et après la migration `013_devices.sql` : nom à la configuration et au menu (complet et simple), envoi refait sans identité sur un serveur ancien, reprise des données anciennes, deux liseuses du même modèle, renommage sans doublon, restauration depuis le même modèle et depuis un autre. ⏳ à valider sur l'appareil |
 | 2026-12-24 | v2026.07.1 | — | ✅ émulateur seul, sans SimpleUI, contre le serveur Elzevir : livres supprimés remis depuis la liseuse (corbeille, purge, seuls ou avec des livres absents, ignorés, annulation) ; pas de bouton avec un serveur plus ancien. ⏳ à valider sur l'appareil |
 | 2026-12-24 | v2026.07.1 | — | ✅ émulateur seul, sans SimpleUI, contre un faux GitHub : certificats et redirections refusés comme prévu, mise à jour, coupure, archive piégée, annulation, retour dans les deux sens, menus complet et simple ; détail dans [`docs/MISE-A-JOUR.md`](docs/MISE-A-JOUR.md). ⏳ à valider sur l'appareil : le vrai GitHub, un faux certificat, l'échange des dossiers |
+| 2026-12-24 | v2026.07.1 | b931143 | ✅ émulateur seul, faux serveur et **Wi-Fi simulé** : synchronisation automatique (chaque déclencheur, combinés, options désactivées ; aucun réseau connu, Wi-Fi déjà allumé, action manuelle pendant la connexion et le téléchargement, veille, fermeture, coupures, radio qui ne s'éteint pas), sous-menus complets et simples, avec SimpleUI et WifiIndicator. ⏳ à valider sur l'appareil : tout le Wi-Fi, la veille ; liste dans [`docs/NOTES.md`](docs/NOTES.md) § 4 |

@@ -95,7 +95,7 @@ ouvert. Décochée par défaut, sauf si l'ancien patch était là.
 
 ### Synchroniser
 
-« Synchroniser maintenant » force la synchronisation des catalogues OPDS : les livres marqués « Envoyer à la liseuse »
+Outils → Elzevir → **Synchroniser** → **Synchroniser maintenant** force la synchronisation des catalogues OPDS : les livres marqués « Envoyer à la liseuse »
 dans Elzevir sont téléchargés, puis démarqués. « Configurer Elzevir » prépare le catalogue et le dossier.
 
 Pour l'avoir dans la barre de SimpleUI : réglages de sa barre de navigation → **Onglets** → ajouter **Synchroniser**.
@@ -105,6 +105,38 @@ La barre accepte 6 onglets (4 avec la pagination dans la barre).
 - 50 fichiers au plus par catalogue et par synchro (réglable dans le menu du catalogue OPDS).
 - À 6 onglets, le libellé est tronqué (« Synchron… »).
 - Plugin désactivé ou supprimé : SimpleUI efface l'onglet au démarrage suivant ; il faudra le rajouter.
+
+### Synchronisation automatique
+
+Outils → Elzevir → Synchroniser → **Configurer la synchronisation**. Tout est désactivé par défaut.
+
+| Réglage | Quand |
+|---|---|
+| À l'allumage | au démarrage de KOReader et au réveil |
+| À l'extinction | à la mise en veille et à la fermeture de KOReader |
+| Toutes les 1, 3, 6, 12 ou 24 h | liseuse allumée ; une échéance dépassée est rattrapée au réveil |
+
+Elle télécharge les livres marqués et envoie l'inventaire, sans gêner la lecture ni rien afficher. La fenêtre montre la
+date et le résultat de la dernière ; les échecs sont aussi dans `crash.log`.
+
+- **Wi-Fi (Vivlio et PocketBook)** : s'il est éteint, le module l'allume, essaie les réseaux enregistrés pendant 30 secondes
+  au plus, puis l'éteint. Un Wi-Fi déjà allumé le reste, de même si vous vous en servez entre-temps.
+- **Autres liseuses** : le module n'allume pas le Wi-Fi. Il ne synchronise que si elle est déjà connectée.
+- **À l'extinction**, il n'allume pas le Wi-Fi et ne télécharge aucun livre : le système peut figer KOReader à tout
+  moment. Si le Wi-Fi est déjà connecté, l'inventaire part, en 4 secondes au plus. Le reste est fait au réveil ou au
+  démarrage suivant.
+- Au moins 10 minutes séparent deux synchronisations automatiques. Une action manuelle l'interrompt et passe devant.
+- **Téléchargement coupé** : aucun fichier partiel, et le livre reste marqué. Exception : si la connexion tombe à la toute
+  fin d'un petit livre, le serveur peut l'avoir déjà démarqué. La fenêtre propose alors **Livres à marquer de nouveau**.
+- Le livre ouvert n'est pas remplacé : il reste marqué jusqu'à une synchronisation où il est fermé.
+- Seul le catalogue Elzevir est lu, pas les autres catalogues OPDS.
+- La progression reste gérée par KOReader, qui se connecte de lui-même quand un livre est ouvert et peut afficher ses
+  propres fenêtres.
+
+⚠ L'allumage silencieux passe par une commande PocketBook non documentée. D'autres l'ont
+[essayée avec succès](https://github.com/szymonnogiec/koreader-pocketbook-wifi) sur InkPad 4 et Vivlio Verse, sans succès
+sur InkPad Color 3. **Pas encore vérifié avec ce module sur la Vivlio** : si elle échoue, rien ne s'affiche et la fenêtre
+indique « aucun réseau Wi-Fi enregistré disponible ».
 
 ### Rafraîchissement de la bibliothèque
 
@@ -126,7 +158,7 @@ ne rafraîchit pas la bibliothèque.
 ### Inventaire de la liseuse
 
 À la fin de chaque « Synchroniser », le plugin envoie à Elzevir les empreintes des EPUB du **dossier de synchronisation**,
-sous-dossiers compris. Aucun titre ni nom de fichier ne part. Outils → Elzevir → **Envoyer l'inventaire** fait la même
+sous-dossiers compris. Aucun titre ni nom de fichier ne part. Outils → Elzevir → Synchroniser → **Envoyer l'inventaire local** fait la même
 chose à la demande et affiche le résultat.
 
 - Après une synchronisation, rien n'est affiché : un échec, ou un serveur trop ancien, ne gêne pas (une ligne
@@ -141,7 +173,7 @@ chose à la demande et affiche le résultat.
 
 ### Envoyer les livres absents du serveur
 
-Outils → Elzevir → **Envoyer les livres absents du serveur** (onglet Elzevir en mode simple). Le plugin envoie
+Outils → Elzevir → Synchroniser → **Envoyer les livres absents du serveur** (onglet Elzevir en mode simple). Le plugin envoie
 l'inventaire, puis liste les EPUB du dossier de synchronisation qu'Elzevir ne connaît pas.
 
 - Rien n'est coché d'avance : cocher les livres, puis **Envoyer (n)**. Seuls les livres cochés partent, avec leur nom de
@@ -196,7 +228,7 @@ Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu sup
 | Onglet | Contenu |
 |---|---|
 | Livre (en lecture) | Table des matières, Aller à la page, Rechercher dans le livre, Signets, Retour à la bibliothèque |
-| Elzevir | Synchroniser maintenant, Envoyer l'inventaire, Envoyer les livres absents du serveur, Configurer Elzevir, Nom de la liseuse, Barre du haut en lecture, Sauvegarder les réglages, Restaurer une sauvegarde, Dernière sauvegarde |
+| Elzevir | Synchroniser ›, Configurer Elzevir, Nom de la liseuse, Barre du haut en lecture, Sauvegarde des réglages › |
 | Appareil | Wi-Fi, Lumière, Mode nuit, Veille, Redémarrer KOReader, Éteindre |
 | Avancé | Réglages de SimpleUI, Dictionnaires, Modules, Mises à jour, Mettre à jour Elzevir, Revenir à la version précédente, **Afficher tous les menus** |
 
@@ -211,13 +243,13 @@ Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu sup
 
 ### Sauvegarder et restaurer les réglages
 
-Utilise l'identifiant et le mot de passe du catalogue OPDS Elzevir ; il faut un serveur Elzevir à jour.
+Outils → Elzevir → **Sauvegarde des réglages**. Utilise l'identifiant et le mot de passe du catalogue OPDS Elzevir ; il faut un serveur Elzevir à jour.
 
 - **Sauvegardé** : affichage, polices, barre d'état, menu du bas par défaut, gestes, raccourcis clavier, réglages de
   SimpleUI, ordre des menus, mode simple, barre du haut.
 - **Jamais envoyé** : mots de passe, clés, jetons, Wi-Fi, adresses de serveurs, dossiers et chemins. Seuls les réglages
   d'une liste connue partent (`elzevirsettings.lua`).
-- **Pas sauvegardé non plus** : livres, progression, statistiques, profils, dictionnaires, feuilles de style, images de
+- **Pas sauvegardé non plus** : synchronisation automatique, livres, progression, statistiques, profils, dictionnaires, feuilles de style, images de
   veille ou de fond, icônes et citations ajoutées, boutons de SimpleUI qui lancent une fonction d'un plugin.
 - **Restaurer** remplace ces réglages et redémarre KOReader. Un réglage absent de la sauvegarde reprend sa valeur par
   défaut. Un plugin désactivé sur la liseuse le reste.
@@ -225,7 +257,7 @@ Utilise l'identifiant et le mot de passe du catalogue OPDS Elzevir ; il faut un 
   liseuse, ou d'une liseuse non identifiée (envoyée par un ancien module), la confirmation la nomme.
 - **Modèle différent ou inconnu** : la densité de l'écran (DPI) et l'éclairage de cette liseuse sont gardés. Même modèle :
   tout est appliqué.
-- Sur une liseuse neuve : Configurer Elzevir d'abord, puis Restaurer une sauvegarde.
+- Sur une liseuse neuve : Configurer Elzevir d'abord, puis Restaurer les réglages.
 - Avant de restaurer, les fichiers actuels sont copiés dans `settings/elzevir-avant-restauration/<date>/`. Ces copies
   restent sur la liseuse et **contiennent ses mots de passe éventuels** ; elles ne sont jamais effacées.
 - Restaurer de préférence avec les mêmes versions de KOReader et de SimpleUI.
@@ -259,7 +291,7 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
   `elzevir:` de `crash.log` le signale.
 - Dépend d'API internes : une mise à jour majeure de KOReader peut le casser.
 - Testé sur **v2026.07.1** (émulateur Linux x86_64, 1404×1872), avec et sans SimpleUI. À valider sur la Vivlio :
-  clavier, activation du Wi-Fi, HTTPS, redémarrage, Veille et Éteindre en mode simple.
+  synchronisation automatique ([`NOTES.md`](NOTES.md) § 4), clavier, activation du Wi-Fi, HTTPS, redémarrage, Veille et Éteindre en mode simple.
 
 ### Détails techniques (pour plus tard)
 
@@ -279,6 +311,9 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 | **⚠ `*_menu_order.lua`** | Lu sans protection à l'ouverture du menu ; KOReader plante si une entrée vise un menu absent, et boucle si un menu se contient. Nos fichiers demandent donc l'ordre au plugin (`elzevirmenu.lua`) et rendent l'ordre précédent s'il manque. |
 | Réglages reçus | JSON décodé, jamais exécuté ; noms de fichiers d'une liste fixe ; écrits à la fermeture, après le dernier enregistrement de KOReader. |
 | Inventaire | Parcours, empreintes et envoi dans un sous-processus, sans `Trapper` : un appui n'importe où l'annulerait. Empreintes gardées dans `settings/elzevir-inventaire.lua` (supprimable). Une liste vide passe par `json.util.InitArray`, sinon elle est écrite `{}`. |
+| **⚠ Wi-Fi sur PocketBook** | `NetworkMgr:turnOnWifi` appelle `NetConnect` : il fige KOReader et ouvre la liste des réseaux du système si aucun n'est connu. `turnOffWifi` peut laisser la radio allumée. `isWifiOn` veut dire « connecté ». D'où `elzevirwifi.lua`, où tout appel au système se fait dans un sous-processus (`WiFiPower(0)` peut durer 20 s). Ne jamais appeler `netagent net off` : il désactive le réseau de toute la liseuse. |
+| Synchronisation automatique | « Suspend » veut dire veille, couvercle fermé ou autre application au premier plan, et le système peut figer KOReader aussitôt. L'heure fait foi, pas les minuteurs. `NetworkConnected` n'est pas annoncé : kosync pourrait ouvrir une fenêtre. Options désactivées, `NetworkMgr` n'est pas modifié. |
+| **⚠ Téléchargement OPDS de KOReader** | Il écrit directement dans le fichier final : une coupure y laisse un livre tronqué. La synchronisation automatique passe par `.elzevir.part`, puis renomme. |
 | Envoi des livres | Un sous-processus par livre (`elzevirtask.lua`), lu par morceaux de 16 Ko : la mémoire ne dépend pas de la taille. Le serveur peut refuser et couper avant la fin de l'envoi : lire quand même sa réponse (`step` de LuaSocket), sinon un « trop gros » passe pour une panne de réseau. Nom de fichier en `filename*` (RFC 5987), sinon les accents sont lus en latin-1. |
 | Rotation | `SetRotationMode` ne prévient que la fenêtre de KOReader : une liste plein écran doit se redessiner elle-même aux nouvelles dimensions. |
 | Fenêtre « Configurer Elzevir » | Quatre champs avec un intitulé chacun passent sous le clavier virtuel (1404×1872), boutons compris : l'identifiant et le mot de passe ont le leur dans le champ. |

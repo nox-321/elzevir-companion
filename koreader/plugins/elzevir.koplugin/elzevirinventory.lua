@@ -96,10 +96,10 @@ function Inventory.select(files, entries, hashes)
     return selected
 end
 
--- Dans le sous-processus. Renvoie `failure` (« folder », « tooMany ») ou la réponse du serveur, avec
+--- Dans un sous-processus. Renvoie `failure` (« folder », « tooMany ») ou la réponse du serveur, avec
 -- dans `unknown_files` les livres absents de sa bibliothèque, et dans `removed_files` ceux qui en ont été
 -- supprimés et peuvent y revenir (nil si le serveur ne les indique pas).
-local function send(dir, account, identity)
+function Inventory.send(dir, account, identity)
     local files, unreadable = Inventory.scan(dir)
     if not files then
         logger.warn("elzevir: inventaire non envoyé, dossier illisible :", unreadable)
@@ -139,11 +139,11 @@ end
 
 local running -- annule l'envoi en cours
 
---- Envoie l'inventaire sans attendre, avec l'identité `identity` (`elzevirdevice.lua`) ; `callback` reçoit le résultat de `send`, ou {} en cas d'erreur.
+--- Envoie l'inventaire sans attendre, avec l'identité `identity` (`elzevirdevice.lua`) ; `callback` reçoit le résultat de `Inventory.send`, ou {} en cas d'erreur.
 --- Un envoi encore en cours est abandonné : celui-ci est plus récent. Renvoie une fonction qui annule.
 function Inventory.start(dir, account, identity, callback)
     if running then running() end
-    running = Task.run(function() return send(dir, account, identity) end, function(result)
+    running = Task.run(function() return Inventory.send(dir, account, identity) end, function(result)
         callback(result or {})
     end)
     return running

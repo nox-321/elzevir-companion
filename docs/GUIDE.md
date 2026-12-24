@@ -6,6 +6,7 @@ Everything the [README](../README.md) leaves out. Using the plugin day to day is
 
 - **Set up Elzevir**: enter the address, username and password once. The plugin adds the OPDS catalog, generates the sync key and turns on progress sync.
 - **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin). The SimpleUI library then shows the new books, also after a download from KOReader's own OPDS catalog.
+- **Automatic sync**: Sync → **Configure sync**. See [below](#automatic-sync).
 - **Inventory**: after each sync, or from the menu, tells Elzevir which EPUBs are in the sync folder. Only fingerprints are sent, never titles or file names.
 - **Send missing books**: lists the EPUBs in the sync folder that Elzevir does not have and uploads the ones you tick. Books deleted from Elzevir are listed separately, and only put back if you ask. Never automatic; nothing on the e-reader is changed or deleted.
 - **Top bar while reading**: book title and time, with no separator line. Off by default.
@@ -23,6 +24,26 @@ The plugin follows KOReader's language: French, or English for every other langu
 - SimpleUI is optional.
 
 Developed for a Vivlio InkPad 4 (PocketBook) and tested on the Linux x86_64 emulator. The current version **has not yet been validated on the e-reader itself**; see the log in [`VERSIONS.md`](../VERSIONS.md) (French).
+
+## Automatic sync
+
+Off by default. Three triggers, alone or combined, at least 10 minutes apart:
+
+| Setting | When |
+|---|---|
+| When turning on | KOReader starts, or the e-reader wakes up |
+| When turning off | the e-reader goes to sleep, or KOReader closes |
+| Every 1, 3, 6, 12 or 24 h | while awake; a missed deadline is caught up at wake-up |
+
+It downloads the flagged books and sends the inventory, in the background. It never shows a window: the date and result of the last one are in **Configure sync**, and failures in `crash.log`.
+
+- **Wi-Fi.** On PocketBook, if Wi-Fi is off, the plugin turns it on, tries the saved networks for 30 seconds at most, and turns it off afterwards. Wi-Fi that was already on stays on, and so does Wi-Fi you start using in the meantime. On other devices, the plugin never turns Wi-Fi on: it only syncs if already connected.
+- **When turning off.** Wi-Fi is not turned on and no book is downloaded, because the system may freeze KOReader at any moment. If Wi-Fi is already connected, the inventory is sent, in 4 seconds at most. The rest is done at the next wake-up or start.
+- **Interrupted downloads.** No partial file is left, and the book stays flagged. One exception: if the connection drops at the very end of a small book, the server may already have cleared the flag. **Configure sync** then lists the book, so that you can flag it again.
+- The book being read is not replaced: it stays flagged until a sync finds it closed.
+- KOReader's own "Progress sync" still connects by itself when a book is open, and may show its own windows.
+
+⚠ Turning Wi-Fi on silently uses an undocumented PocketBook command (`netagent connect_silent`), [reported to work](https://github.com/szymonnogiec/koreader-pocketbook-wifi) on InkPad 4 and Verse, but not on InkPad Color 3. It has not been tested on the Vivlio InkPad 4 with this plugin. If it fails, the sync gives up without a message.
 
 ## Installation
 
@@ -96,10 +117,10 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 | `POST /api/auth/login` | username and password (JSON) | setup; returns the `elzevir_session` cookie |
 | `POST /api/auth/sync-key` | session cookie, and the password again | setup; returns `sync_key` and invalidates the previous key |
 | `POST /api/auth/logout` | session cookie | end of setup |
-| `GET /opds/recent`, and the downloads it links to | HTTP Basic | **Sync now**, through KOReader's OPDS plugin |
+| `GET /opds/recent`, and the downloads it links to | HTTP Basic | **Sync now**, through KOReader's OPDS plugin, and automatic sync |
 | `GET /users/auth`, `PUT /syncs/progress`, `GET /syncs/progress/:document` | `x-auth-user`, `x-auth-key` (MD5 of the sync key) | progress, through KOReader's "Progress sync" plugin |
 | `POST /device/backups`, `GET /device/backups`, `GET /device/backups/:id` | HTTP Basic | settings backup and restore |
-| `PUT /device/inventory` | HTTP Basic | inventory, after **Sync now** or from the menu |
+| `PUT /device/inventory` | HTTP Basic | inventory, after a sync or from the menu |
 | `POST /device/books` | HTTP Basic | sending the books missing from the server |
 
 - **Version.** Elzevir has no numbered releases yet. Use the current [elzevir-server](https://github.com/nox-321/elzevir-server). On an older server without `/device/backups`, setup and sync work, but backups do not. The inventory needs a server that has `PUT /device/inventory`; without it, syncing works as before. Sending books needs `POST /device/books`; on an older server, the plugin says so. Putting back deleted books needs a server that lists them (`removed_books`); otherwise the button is not shown.
@@ -122,7 +143,9 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 
 ```sh
 cd koreader
+luajit tests/auto_test.lua
 luajit tests/device_test.lua
+luajit tests/download_test.lua
 luajit tests/i18n_test.lua
 luajit tests/import_test.lua
 luajit tests/inventory_test.lua
@@ -130,6 +153,7 @@ luajit tests/library_test.lua
 luajit tests/settings_test.lua
 luajit tests/update_test.lua
 luajit tests/upload_test.lua
+luajit tests/wifi_test.lua
 ```
 
 `luajit` also ships with KOReader.
@@ -150,4 +174,4 @@ luajit tests/upload_test.lua
 - [`TRANSLATING.md`](TRANSLATING.md): how to translate the plugin.
 - [`MISE-A-JOUR.md`](MISE-A-JOUR.md): publishing a release, and how updates are secured (French).
 - [`NOTES.md`](NOTES.md): open issues and KOReader pitfalls (French).
-- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md).
+- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md).

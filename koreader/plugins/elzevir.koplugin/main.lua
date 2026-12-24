@@ -5,6 +5,8 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
     fenêtre ;
   · « Synchroniser » : téléchargement des livres marqués, depuis le menu ou la barre de SimpleUI
     (`elzevirsync.lua`) ;
+  · synchronisation automatique et silencieuse : à l'allumage, à l'extinction, toutes les x heures
+    (`elzevirauto.lua`, `elzevirdownload.lua`, `elzevirwifi.lua`) ;
   · rafraîchissement de la bibliothèque de SimpleUI après un téléchargement (`elzevirlibrary.lua`) ;
   · inventaire : les livres présents sur la liseuse, signalés à Elzevir après chaque
     synchronisation ou depuis le menu (`elzevirinventory.lua`) ;
@@ -66,6 +68,7 @@ local function need(name, ...)
     return module
 end
 
+local ButtonDialog = need("ui/widget/buttondialog", "new")
 local ConfirmBox = need("ui/widget/confirmbox", "new")
 local DataStorage = need("datastorage", "getSettingsDir")
 local Device = need("device", "hasSeamlessWifiToggle", "canRestart")
@@ -99,6 +102,8 @@ local Patches = need("elzevirpatches", "list", "isRunning", "retire")
 local Library = need("elzevirlibrary", "install", "refresh")
 local Sync = need("elzevirsync", "execute", "registerBeforePlugins")
 local Task = need("elzevirtask", "run")
+local Auto = need("elzevirauto", "attach", "change", "yield")
+local Download = need("elzevirdownload", "lostBooks", "forgetLost")
 local Topbar = need("elzevirtopbar", "attach", "start", "detach", "toggle")
 local Update = need("elzevirupdate", "check", "prepare", "install", "previousVersion", "restore", "cleanUp")
 
@@ -354,6 +359,7 @@ function Elzevir:init()
     -- Tant que l'ancien patch agit, il affiche déjà la barre.
     if self.state:isTrue("topbar") and not Patches.isRunning("topbar") then Topbar.attach(self.ui) end
 
+    Auto.attach(self)
     self.ui.menu:registerToMainMenu(self)
     if not offered_retirement and self.state:hasNot("keep_patches") and #Patches.list() > 0 then
         offered_retirement = true
@@ -366,6 +372,14 @@ function Elzevir:onReaderReady()
     Topbar.start(self.ui)
 end
 
+function Elzevir:onSuspend()
+    Auto.onSuspend()
+end
+
+function Elzevir:onResume()
+    Auto.onResume()
+end
+
 function Elzevir:onCloseDocument()
     Topbar.detach(self.ui)
 end
@@ -373,17 +387,14 @@ end
 function Elzevir:addToMainMenu(menu_items)
     local previous = Update.previousVersion(self.path)
     local entries = {
-        elzevir_sync = {
-            text = t("menu.sync"),
-            callback = function() self:synchronize() end,
-        },
-        elzevir_inventory = {
-            text = t("menu.inventory"),
-            callback = function() self:sendInventory() end,
-        },
-        elzevir_import = {
-            text = t("menu.import"),
-            callback = function() self:importBooks() end,
+        elzevir_sync_menu = {
+            text = t("menu.syncMenu"),
+            sub_item_table = {
+                { text = t("menu.sync"), callback = function() self:synchronize() end },
+                { text = t("menu.inventory"), callback = function() self:sendInventory() end },
+                { text = t("menu.import"), callback = function() self:importBooks() end, separator = true },
+                { text = t("menu.autoSync"), callback = function() self:configureSync() end },
+            },
         },
         elzevir_setup = self.can_configure and self.ui.opds and {
             text = t("menu.setup"),
@@ -404,21 +415,20 @@ function Elzevir:addToMainMenu(menu_items)
             enabled_func = function() return #Patches.list() > 0 end,
             callback = function() self:offerRetirement() end,
         } or nil,
-        elzevir_backup = {
-            text = t("menu.backup"),
-            callback = function() self:backup() end,
-        },
-        elzevir_restore = {
-            text = t("menu.restore"),
-            callback = function() self:chooseBackup() end,
-        },
-        elzevir_last_backup = {
-            text_func = function()
-                local date = self.state:readSetting("last_backup")
-                return date and t("menu.lastBackup", { date = formatDate(date) }) or t("menu.lastBackupNever")
-            end,
-            keep_menu_open = true,
-            callback = function() end,
+        elzevir_backup_menu = {
+            text = t("menu.backupMenu"),
+            sub_item_table = {
+                { text = t("menu.backup"), callback = function() self:backup() end },
+                { text = t("menu.restore"), callback = function() self:chooseBackup() end, separator = true },
+                {
+                    text_func = function()
+                        local date = self.state:readSetting("last_backup")
+                        return date and t("menu.lastBackup", { date = formatDate(date) }) or t("menu.lastBackupNever")
+                    end,
+                    keep_menu_open = true,
+                    callback = function() end,
+                },
+            },
         },
         elzevir_update = {
             text = t("menu.update", { version = self.version }),
@@ -448,8 +458,7 @@ function Elzevir:addToMainMenu(menu_items)
     end
 
     local sub_items = {}
-    for _i, id in ipairs{ "elzevir_sync", "elzevir_inventory", "elzevir_import", "elzevir_setup",
-            "elzevir_name", "elzevir_topbar", "elzevir_backup", "elzevir_restore", "elzevir_last_backup", "elzevir_old_patches",
+    for _i, id in ipairs{ "elzevir_sync_menu", "elzevir_setup", "elzevir_name", "elzevir_topbar", "elzevir_backup_menu", "elzevir_old_patches",
             "elzevir_update", "elzevir_rollback" } do
         if entries[id] then table.insert(sub_items, entries[id]) end
     end
@@ -464,6 +473,102 @@ end
 
 function Elzevir:synchronize()
     Sync.execute()
+end
+
+--- Fenêtre « Configurer la synchronisation »
+
+local AUTO_RESULTS = {
+    done = "auto.done", noNetwork = "auto.noNetwork", wifiOff = "auto.wifiOff", unreachable = "auto.unreachable",
+    refused = "auto.refused", incomplete = "auto.incomplete", interrupted = "auto.interrupted", timeout = "auto.timeout",
+    notConfigured = "auto.notConfigured", noFolder = "auto.noFolder", crashed = "auto.crashed",
+}
+
+local function autoSummary()
+    local last, lines = Auto.last(), {}
+    if not last then
+        lines[1] = t("auto.never")
+    else
+        local result = last.result and t(AUTO_RESULTS[last.result] or "auto.crashed") or t("auto.running")
+        lines[1] = t("auto.last", { date = formatDate(last.time), result = result })
+        if (last.books or 0) > 0 then table.insert(lines, t("auto.books", { count = last.books })) end
+        if (last.left or 0) > 0 then table.insert(lines, t("auto.left", { count = last.left })) end
+        if last.wifi_on then table.insert(lines, t("auto.wifiLeftOn")) end
+    end
+    return table.concat(lines, "\n")
+end
+
+-- Livres dont la coupure a fait perdre la marque. La liste ouvre sa propre fenêtre : dans celle des réglages,
+-- elle pousserait les boutons hors de l'écran.
+local function showLostBooks(lost)
+    local list = "• " .. table.concat(lost, "\n• ", 1, math.min(#lost, MAX_LISTED))
+    if #lost > MAX_LISTED then list = list .. "\n" .. t("list.more", { count = #lost - MAX_LISTED }) end
+    UIManager:show(InfoMessage:new{ text = t("auto.lost", { books = list }) })
+    Download.forgetLost()
+end
+
+local function hoursLabel(hours)
+    return hours == 0 and t("auto.everyNever") or t("auto.everyHours", { hours = hours })
+end
+
+function Elzevir:configureSync()
+    local settings = Auto.settings()
+    local lost = Download.lostBooks()
+    local dialog
+    -- Une nouvelle fenêtre à chaque changement : elle est ainsi rafraîchie en entier.
+    local function change(name, value)
+        Auto.change(name, value)
+        UIManager:close(dialog)
+        self:configureSync()
+    end
+    local function toggle(name, label)
+        return { {
+            text = (settings[name] and "☑  " or "☐  ") .. t(label),
+            align = "left",
+            callback = function() change(name, not settings[name]) end,
+        } }
+    end
+    local buttons = {
+        toggle("start", "auto.start"),
+        toggle("stop", "auto.stop"),
+        { {
+            text = t("auto.every", { interval = hoursLabel(settings.hours or 0) }),
+            align = "left",
+            callback = function() self:chooseInterval(settings.hours or 0, function(hours) change("hours", hours) end) end,
+        } },
+    }
+    if #lost > 0 then
+        table.insert(buttons, { {
+            text = t("auto.lostButton", { count = #lost }),
+            align = "left",
+            callback = function()
+                UIManager:close(dialog)
+                showLostBooks(lost)
+            end,
+        } })
+    end
+    table.insert(buttons, { { text = t("button.close"), callback = function() UIManager:close(dialog) end } })
+    dialog = ButtonDialog:new{
+        title = t("menu.autoSync") .. "\n\n" .. t("auto.help") .. "\n\n" .. autoSummary(),
+        buttons = buttons,
+    }
+    UIManager:show(dialog)
+end
+
+function Elzevir:chooseInterval(current, callback)
+    local dialog
+    local buttons = {}
+    for _i, hours in ipairs(Auto.HOURS) do
+        table.insert(buttons, { {
+            text = (hours == current and "◉  " or "○  ") .. hoursLabel(hours),
+            align = "left",
+            callback = function()
+                UIManager:close(dialog)
+                callback(hours)
+            end,
+        } })
+    end
+    dialog = ButtonDialog:new{ title = t("auto.chooseInterval"), buttons = buttons }
+    UIManager:show(dialog)
 end
 
 -- Geste « Rafraîchir la bibliothèque ».
@@ -578,7 +683,7 @@ function Elzevir:account()
         local address = type(server.url) == "string" and server.url:match("^(https?://.+)" .. CATALOG_PATH .. "/*$")
         if address and (server.username or "") ~= "" and (server.password or "") ~= ""
                 and (not found or server.title == CATALOG_TITLE) then
-            found = { address = address, username = server.username, password = server.password }
+            found = { address = address, username = server.username, password = server.password, server = server }
         end
     end
     return found
@@ -586,6 +691,7 @@ end
 
 -- Appelle `callback` avec le compte, une fois connecté ; sinon propose de configurer.
 function Elzevir:withAccount(callback)
+    Auto.yield()
     local account = self:account()
     if account then
         NetworkMgr:runWhenConnected(function() callback(account) end)
@@ -818,6 +924,7 @@ function Elzevir:importBooks()
     self:withInventory(function(account, result)
         if not result.unknown_files then return message(t("import.unsupported")) end
         Import.choose(result.unknown_files, result.removed_files or {}, self.state, function(files, force)
+            Auto.yield()
             Import.send(files, account, function(report)
                 -- Serveur injoignable ou identifiants refusés : l'inventaire échouerait aussi.
                 local code = report.result and report.result.code
@@ -868,6 +975,7 @@ end
 function Elzevir:update()
     if replaced then return UIManager:askForRestart(t("update.restartFirst")) end
     local path, current = self.path, self.version
+    Auto.yield()
     NetworkMgr:runWhenConnected(function()
         runUpdateStep(t("update.checking"), function() return Update.check(current) end, function(release)
             if not Update.isNewer(release.version, current) then
