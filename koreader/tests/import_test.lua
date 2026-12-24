@@ -1,0 +1,70 @@
+-- Tests du choix des livres à envoyer : quand proposer les livres supprimés. Depuis koreader : luajit tests/import_test.lua
+package.path = "plugins/elzevir.koplugin/?.lua;" .. package.path
+
+local shown
+local function widget(kind)
+    return { new = function(_class, options)
+        options.kind = kind
+        return options
+    end }
+end
+for name, kind in pairs{ ["ui/widget/confirmbox"] = "question", ["ui/widget/infomessage"] = "message" } do
+    package.loaded[name] = widget(kind)
+end
+package.loaded["ui/widget/container/widgetcontainer"] = { extend = function(_class, class)
+    class.new = widget("liste").new
+    return class
+end }
+package.loaded["ui/uimanager"] = { show = function(_self, window) shown = window end }
+package.loaded["device"] = { screen = {} }
+package.loaded["elzevirlang"] = { t = function(key, params) return key .. (params and ":" .. tostring(params.count) or "") end }
+for _, name in ipairs{ "ffi/blitbuffer", "ui/widget/buttondialog", "ui/widget/buttontable", "ui/widget/container/framecontainer",
+        "ui/widget/menu", "ui/widget/verticalgroup", "util", "elzevirnet", "elzevirupload" } do
+    package.loaded[name] = {}
+end
+local Import = require("elzevirimport")
+
+local failures = 0
+local function check(label, condition)
+    if not condition then
+        failures = failures + 1
+        print("ÉCHEC : " .. label)
+    end
+end
+
+local function state(...)
+    local ignored = {}
+    for _, md5 in ipairs{ ... } do ignored[md5] = true end
+    return {
+        readSetting = function() return ignored end,
+        delSetting = function() ignored = {} end,
+        flush = function() end,
+    }
+end
+local a, b, c = { md5 = "a" }, { md5 = "b" }, { md5 = "c" }
+local function choose(files, removed, settings) Import.choose(files, removed, settings or state(), print) end
+
+choose({}, {})
+check("rien : simple message", shown.kind == "message" and shown.text == "import.nothing")
+
+choose({}, { a, b })
+check("seulement des livres supprimés : bouton", shown.kind == "question" and shown.text == "import.nothing"
+    and shown.ok_text == "import.showRemoved:2")
+shown.ok_callback()
+check("leur liste", shown.kind == "liste" and shown.force == true and #shown.files == 2)
+
+choose({ a }, { b })
+check("livres absents d'abord", shown.kind == "liste" and not shown.force and shown.files[1] == a and shown.removed[1] == b)
+
+choose({}, { a }, state("a"))
+check("supprimé et ignoré : masqué", shown.kind == "question" and shown.text:find("import.allIgnored:1", 1, true)
+    and not shown.other_buttons)
+shown.ok_callback()
+check("réaffiché : proposé", shown.ok_text == "import.showRemoved:1")
+
+choose({ a }, { b, c }, state("a", "c"))
+check("ignorés et supprimés : les deux choix", shown.text:find("import.allIgnored:2", 1, true)
+    and shown.other_buttons[1][1].text == "import.showRemoved:1")
+
+print(failures == 0 and "choix des livres : OK" or (failures .. " échec(s)"))
+os.exit(failures == 0 and 0 or 1)

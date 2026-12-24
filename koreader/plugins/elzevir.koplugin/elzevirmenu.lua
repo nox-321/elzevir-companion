@@ -50,6 +50,7 @@ local TABS = {
     } },
     { id = "elzevir_tab_advanced", icon = "avance", items = {
         "simpleui", "dictionary_settings", "plugin_management", "ota_update", SEPARATOR,
+        "elzevir_update", "elzevir_rollback", SEPARATOR,
         "elzevir_full_menus",
     } },
 }

@@ -1,5 +1,5 @@
 --[[
-Envoi des livres choisis à Elzevir, un à la fois. Contrat : docs/SPEC-IMPORT-LISEUSE.md §2.
+Envoi des livres choisis à Elzevir, un à la fois. Contrat : docs/SPEC-IMPORT-LISEUSE.md §2 et §6.
 
 COMMENT ÇA MARCHE
   · Chaque livre part dans son propre sous-processus (`elzevirtask.lua`), lu au fur et à mesure :
@@ -13,20 +13,20 @@ local Task = require("elzevirtask")
 
 local PATH = "/device/books"
 
-local STATUSES = { added = 201, present = 200, removed = 409 }
+local STATUSES = { added = 201, present = 200, restored = 200, removed = 409 }
 
 local Upload = {
     MAX_SIZE = 100 * 1024 * 1024, -- limite du serveur
 }
 
 -- Dans le sous-processus.
-local function send(file, account)
+local function send(file, account, force)
     local code, data, headers, unreadable = Net.upload(account.address .. PATH, file,
-        { Authorization = Net.basicAuth(account.username, account.password) })
+        { Authorization = Net.basicAuth(account.username, account.password) }, force and { force = "1" })
     return { code = code, data = data, headers = headers, unreadable = unreadable }
 end
 
---- Sens d'un résultat : « added », « present », « removed », « failed » (ce livre seulement) ou
+--- Sens d'un résultat : « added », « present », « restored », « removed », « failed » (ce livre seulement) ou
 --- « stop » (inutile de continuer).
 function Upload.outcome(result)
     if not result then return "stop" end
@@ -43,11 +43,11 @@ function Upload.outcome(result)
 end
 
 --- Envoie `files` ({ path, size, name }). `on_file(i, file)` est appelée avant chaque envoi, `on_done`
---- une fois avec le bilan : { added, present, removed = nombres, failed = { { file, result } },
+--- une fois avec le bilan : { added, present, restored, removed = nombres, failed = { { file, result } },
 --- left = livres non envoyés, interrupted = vrai si annulé, stopped = vrai si arrêté, result }.
---- Renvoie une fonction qui interrompt.
-function Upload.start(files, account, on_file, on_done)
-    local report = { added = 0, present = 0, removed = 0, failed = {}, left = 0 }
+--- `force` : remettre aussi les livres supprimés d'Elzevir. Renvoie une fonction qui interrompt.
+function Upload.start(files, account, on_file, on_done, force)
+    local report = { added = 0, present = 0, restored = 0, removed = 0, failed = {}, left = 0 }
     local current, cancel_task
 
     local function finish(left)
@@ -61,7 +61,7 @@ function Upload.start(files, account, on_file, on_done)
         if not file then return finish(0) end
         current = i
         on_file(i, file)
-        cancel_task = Task.run(function() return send(file, account) end, function(result)
+        cancel_task = Task.run(function() return send(file, account, force) end, function(result)
             local outcome = Upload.outcome(result)
             if outcome == "stop" then
                 report.stopped, report.result = true, result

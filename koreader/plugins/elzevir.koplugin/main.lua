@@ -16,6 +16,8 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
   · sauvegarde et restauration des réglages sur Elzevir (`elzevirbackup.lua`, et la liste de ce
     qui peut voyager dans `elzevirsettings.lua`) ;
   · identifiant et nom de la liseuse, joints aux sauvegardes et à l'inventaire (`elzevirdevice.lua`) ;
+  · mise à jour du module depuis GitHub, à la demande, et retour à la version précédente
+    (`elzevirupdate.lua`, `elzevirhttps.lua`) ;
   · textes dans la langue de KOReader (`elzevirlang.lua`, un fichier par langue dans `elzevirlocales`).
 
 La synchronisation et la barre du haut étaient des patchs utilisateur ; `elzevirpatches.lua` repère
@@ -41,7 +43,7 @@ LIMITES CONNUES
     manuelle, donc aussi dans la sauvegarde `opds.lua.avant-elzevir` si le catalogue y
     figurait déjà.
   · KOReader ne vérifie pas les certificats HTTPS (réglage par défaut de LuaSec) ; ce plugin
-    n'y change rien. Sauvegarder et restaurer de préférence sur un réseau de confiance.
+    n'y change rien, sauf pour sa propre mise à jour (`elzevirhttps.lua`). Sauvegarder et restaurer de préférence sur un réseau de confiance.
   · Dépend d'API internes des plugins OPDS et kosync, et de MenuSorter.
 
 Testé sur KOReader v2026.07.1 (émulateur Linux x86_64, 1404x1872).
@@ -96,7 +98,9 @@ local Import = need("elzevirimport", "choose", "send")
 local Patches = need("elzevirpatches", "list", "isRunning", "retire")
 local Library = need("elzevirlibrary", "install", "refresh")
 local Sync = need("elzevirsync", "execute", "registerBeforePlugins")
+local Task = need("elzevirtask", "run")
 local Topbar = need("elzevirtopbar", "attach", "start", "detach", "toggle")
+local Update = need("elzevirupdate", "check", "prepare", "install", "previousVersion", "restore", "cleanUp")
 
 if missing then
     logger.warn("elzevir: API de KOReader absente, configuration non proposée :", missing)
@@ -299,6 +303,8 @@ local Elzevir = WidgetContainer:extend{
 
 local warned = false
 local offered_retirement = false
+local cleaned_up = false
+local replaced = false -- module remplacé sur le disque : l'ancien tourne jusqu'au redémarrage
 
 -- Plugins OPDS et kosync utilisables ? Mémorise la classe kosync, sans instance hors lecture.
 function Elzevir:checkPlugins()
@@ -336,6 +342,10 @@ function Elzevir:init()
     if not Elzevir.state then
         Elzevir.state = LuaSettings:open(DataStorage:getSettingsDir() .. "/elzevir.lua")
     end
+    if not cleaned_up then
+        cleaned_up = true
+        Update.cleanUp(self.path)
+    end
     -- Première fois : la barre du haut reste affichée si l'ancien patch la fournissait.
     if self.state:hasNot("topbar") then
         self.state:saveSetting("topbar", #Patches.list("topbar") > 0)
@@ -361,6 +371,7 @@ function Elzevir:onCloseDocument()
 end
 
 function Elzevir:addToMainMenu(menu_items)
+    local previous = Update.previousVersion(self.path)
     local entries = {
         elzevir_sync = {
             text = t("menu.sync"),
@@ -409,6 +420,14 @@ function Elzevir:addToMainMenu(menu_items)
             keep_menu_open = true,
             callback = function() end,
         },
+        elzevir_update = {
+            text = t("menu.update", { version = self.version }),
+            callback = function() self:update() end,
+        },
+        elzevir_rollback = previous and {
+            text = t("menu.rollback", { version = previous }),
+            callback = function() self:rollBack(previous) end,
+        } or nil,
         elzevir_full_menus = {
             text = t("menu.fullMenus"),
             keep_menu_open = true,
@@ -430,7 +449,8 @@ function Elzevir:addToMainMenu(menu_items)
 
     local sub_items = {}
     for _i, id in ipairs{ "elzevir_sync", "elzevir_inventory", "elzevir_import", "elzevir_setup",
-            "elzevir_name", "elzevir_topbar", "elzevir_backup", "elzevir_restore", "elzevir_last_backup", "elzevir_old_patches" } do
+            "elzevir_name", "elzevir_topbar", "elzevir_backup", "elzevir_restore", "elzevir_last_backup", "elzevir_old_patches",
+            "elzevir_update", "elzevir_rollback" } do
         if entries[id] then table.insert(sub_items, entries[id]) end
     end
     sub_items[#sub_items].separator = true
@@ -793,18 +813,99 @@ function Elzevir:sendInventory()
     end)
 end
 
---- Envoi des livres choisis parmi ceux que l'inventaire signale inconnus, puis nouvel inventaire.
+--- Envoi des livres choisis parmi ceux que l'inventaire signale inconnus ou supprimés, puis nouvel inventaire.
 function Elzevir:importBooks()
     self:withInventory(function(account, result)
         if not result.unknown_files then return message(t("import.unsupported")) end
-        Import.choose(result.unknown_files, self.state, function(files)
+        Import.choose(result.unknown_files, result.removed_files or {}, self.state, function(files, force)
             Import.send(files, account, function(report)
                 -- Serveur injoignable ou identifiants refusés : l'inventaire échouerait aussi.
                 local code = report.result and report.result.code
                 if not report.stopped or code and code ~= 401 then self:sendInventoryQuietly() end
-            end)
+            end, force)
         end)
     end)
+end
+
+--- Mise à jour du module
+
+local UPDATE_PROBLEMS = {
+    untrusted = "update.untrusted", host = "update.unexpectedAddress", proxy = "update.proxy",
+    network = "update.unreachable", checksum = "update.damaged", package = "update.badPackage", write = "update.notWritten",
+}
+
+local function updateFailed(problem)
+    problem = problem or {}
+    logger.warn("elzevir: mise à jour refusée :", problem.kind, problem.status, problem.detail)
+    local text
+    if problem.status == 403 or problem.status == 429 then
+        text = t("update.tooMany")
+    elseif problem.status then
+        text = t("update.refused", { status = problem.status })
+    else
+        text = t(UPDATE_PROBLEMS[problem.kind] or "update.failed")
+    end
+    message(text .. "\n\n" .. t("update.unchanged"))
+end
+
+-- Exécute `func` en arrière-plan ; un appui annule. `callback` reçoit son résultat, sauf s'il porte un échec.
+local function runUpdateStep(text, func, callback)
+    local cancel
+    local info = InfoMessage:new{
+        text = text,
+        dismiss_callback = function() if cancel then cancel() end end,
+    }
+    UIManager:show(info)
+    UIManager:forceRePaint()
+    cancel = Task.run(func, function(result)
+        cancel = nil
+        UIManager:close(info)
+        if not result or result.problem then return updateFailed(result and result.problem) end
+        callback(result)
+    end)
+end
+
+function Elzevir:update()
+    if replaced then return UIManager:askForRestart(t("update.restartFirst")) end
+    local path, current = self.path, self.version
+    NetworkMgr:runWhenConnected(function()
+        runUpdateStep(t("update.checking"), function() return Update.check(current) end, function(release)
+            if not Update.isNewer(release.version, current) then
+                return message(t("update.upToDate", { version = current }))
+            end
+            local text = t("update.available", { version = release.version, current = current })
+            if release.notes ~= "" then text = text .. "\n\n" .. release.notes end
+            UIManager:show(ConfirmBox:new{
+                text = text,
+                cancel_text = t("button.cancel"),
+                ok_text = t("button.update"),
+                ok_callback = function() self:installUpdate(path, release.version, current) end,
+            })
+        end)
+    end)
+end
+
+function Elzevir:installUpdate(path, version, current)
+    runUpdateStep(t("update.downloading"), function() return Update.prepare(path, version, current) end, function()
+        if not Update.install(path) then return updateFailed({ kind = "write" }) end
+        replaced = true
+        UIManager:askForRestart(t("update.done", { version = version, previous = current }))
+    end)
+end
+
+function Elzevir:rollBack(version)
+    if replaced then return UIManager:askForRestart(t("update.restartFirst")) end
+    UIManager:show(ConfirmBox:new{
+        text = t("rollback.confirm", { version = version, current = self.version }),
+        cancel_text = t("button.cancel"),
+        ok_text = t("button.replace"),
+        ok_callback = function()
+            local done, reason = Update.restore(self.path)
+            if not done then return updateFailed({ kind = reason and "package" or "write", detail = reason }) end
+            replaced = true
+            UIManager:askForRestart(t("rollback.done", { version = version }))
+        end,
+    })
 end
 
 --- Configuration

@@ -3,6 +3,8 @@
 L'envoi lui-même est dans `elzevirupload.lua`.
 
   · Aucun livre n'est coché d'avance : le dossier peut contenir des documents personnels.
+  · Les livres supprimés d'Elzevir ont leur propre liste, ouverte par un bouton : les remettre se
+    demande et se confirme.
   · Les livres ignorés sont retenus par empreinte dans `settings/elzevir.lua` (`ignored_books`), et
     donc encore reconnus après un renommage. Cette liste ne quitte pas la liseuse.
 ]]
@@ -59,11 +61,13 @@ local function split(files, state)
     return offered, #files - #offered
 end
 
-local function confirmReset(state, prefix, callback)
+-- `buttons` : lignes de boutons en plus.
+local function confirmReset(state, prefix, callback, buttons)
     UIManager:show(ConfirmBox:new{
         text = prefix .. t("import.confirmReset"),
         cancel_text = t("button.cancel"),
         ok_text = t("button.show"),
+        other_buttons = buttons,
         ok_callback = function()
             state:delSetting(IGNORED)
             state:flush()
@@ -74,8 +78,34 @@ end
 
 --- Liste à cocher
 
--- `files`, `state` et `on_send(liste)` sont fournis à la création.
+-- Fournis à la création : `files`, `state`, `on_send(liste, force)` ; pour la liste des livres absents,
+-- `removed`, les livres supprimés ; pour celle des livres supprimés, `force` et, si elle est ouverte
+-- par-dessus l'autre, `parent`.
 local Chooser = WidgetContainer:extend{ covers_fullscreen = true }
+
+-- `parent` : liste restée ouverte dessous, avec ses coches.
+local function showRemoved(removed, state, on_send, parent)
+    UIManager:show(Chooser:new{ files = removed, state = state, on_send = on_send, force = true, parent = parent })
+end
+
+-- Bouton « Livres supprimés (n) » d'une question ; rien s'il n'y en a pas.
+local function removedButton(removed, state, on_send)
+    local count = #split(removed, state)
+    if count == 0 then return end
+    return { text = t("import.showRemoved", { count = count }), callback = function() showRemoved(removed, state, on_send) end }
+end
+
+local function nothingToSend(text, removed, state, on_send)
+    local button = removedButton(removed, state, on_send)
+    if not button then return message(text) end
+    UIManager:show(ConfirmBox:new{
+        text = text,
+        icon = "notice-info",
+        cancel_text = t("button.close"),
+        ok_text = button.text,
+        ok_callback = button.callback,
+    })
+end
 
 function Chooser:init()
     self.checked = {} -- empreinte → vrai
@@ -96,8 +126,10 @@ function Chooser:itemText(file)
 end
 
 function Chooser:build()
-    local ignored_count
+    local ignored_count, removed, ignored_removed
     self.offered, ignored_count = split(self.files, self.state)
+    removed, ignored_removed = split(self.removed or {}, self.state)
+    ignored_count = ignored_count + ignored_removed
     local width = Screen:getWidth()
 
     local rows = { {
@@ -105,16 +137,18 @@ function Chooser:build()
             callback = function() self:ignoreSelection() end },
         { id = "send", text = t("import.send", { count = #self:selection() }),
             enabled_func = function() return #self:selection() > 0 end,
-            callback = function()
-                local list = self:selection()
-                UIManager:close(self)
-                self.on_send(list)
-            end },
+            callback = function() self:send() end },
     } }
+    if #removed > 0 then
+        table.insert(rows, { {
+            text = t("import.showRemoved", { count = #removed }),
+            callback = function() showRemoved(self.removed, self.state, self.on_send, self) end,
+        } })
+    end
     if ignored_count > 0 then
         table.insert(rows, { {
             text = t("import.showIgnored", { count = ignored_count }),
-            callback = function() confirmReset(self.state, "", function() self:rebuild() end) end,
+            callback = function() confirmReset(self.state, "", function() self:ignoredChanged() end) end,
         } })
     end
     self.buttons = ButtonTable:new{ width = width, buttons = rows, zero_sep = true, show_parent = self }
@@ -130,7 +164,7 @@ function Chooser:build()
     end
     local chooser = self
     self.menu = Menu:new{
-        title = t("import.title"),
+        title = t(self.force and "import.removedTitle" or "import.title"),
         item_table = items,
         width = width,
         height = Screen:getHeight() - self.buttons:getSize().h,
@@ -167,6 +201,28 @@ function Chooser:rebuild()
     UIManager:setDirty(self, "ui")
 end
 
+-- La liste du dessous compte aussi les livres ignorés et supprimés.
+function Chooser:ignoredChanged()
+    if self.parent then self.parent:build() end
+    self:rebuild()
+end
+
+function Chooser:send()
+    local list = self:selection()
+    local function go()
+        UIManager:close(self)
+        if self.parent then UIManager:close(self.parent) end
+        self.on_send(list, self.force)
+    end
+    if not self.force then return go() end
+    UIManager:show(ConfirmBox:new{
+        text = t("import.confirmForce"),
+        cancel_text = t("button.cancel"),
+        ok_text = t("import.putBack"),
+        ok_callback = go,
+    })
+end
+
 -- Rotation : l'écran change après nous, et KOReader ne prévient que sa propre fenêtre. Redessiner
 -- ensuite, aux nouvelles dimensions.
 function Chooser:onSetRotationMode()
@@ -195,11 +251,12 @@ end
 function Chooser:ignoreSelection()
     ignore(self.state, self:selection())
     self.checked = {}
-    if #split(self.files, self.state) == 0 then
-        UIManager:close(self)
-        message(t("import.nothingLeft"))
+    if #split(self.files, self.state) > 0 then return self:ignoredChanged() end
+    UIManager:close(self)
+    if self.parent then
+        self.parent:rebuild()
     else
-        self:rebuild()
+        nothingToSend(t("import.nothingLeft"), self.removed or {}, self.state, self.on_send)
     end
 end
 
@@ -207,18 +264,20 @@ function Chooser:onCloseWidget()
     UIManager:setDirty(nil, "ui")
 end
 
---- Propose les livres de `files` ({ path, size, name, md5 }) ; `on_send` reçoit ceux à envoyer.
-function Import.choose(files, state, on_send)
-    local function show()
-        UIManager:show(Chooser:new{ files = files, state = state, on_send = on_send })
-    end
+--- Propose les livres de `files` ({ path, size, name, md5 }) et, à la demande, ceux de `removed`, supprimés
+--- d'Elzevir. `on_send` reçoit ceux à envoyer, et vrai s'il faut remettre des livres supprimés.
+function Import.choose(files, removed, state, on_send)
     local offered, ignored_count = split(files, state)
+    local _removed, ignored_removed = split(removed, state)
+    ignored_count = ignored_count + ignored_removed
     if #offered > 0 then
-        show()
+        UIManager:show(Chooser:new{ files = files, removed = removed, state = state, on_send = on_send })
     elseif ignored_count > 0 then
-        confirmReset(state, t("import.allIgnored", { count = ignored_count }) .. "\n\n", show)
+        local button = removedButton(removed, state, on_send)
+        confirmReset(state, t("import.allIgnored", { count = ignored_count }) .. "\n\n",
+            function() Import.choose(files, removed, state, on_send) end, button and { { button } })
     else
-        message(t("import.nothing"))
+        nothingToSend(t("import.nothing"), removed, state, on_send)
     end
 end
 
@@ -245,7 +304,7 @@ local function summary(report)
 
     local lines = {}
     for _i, line in ipairs{ { "import.added", report.added }, { "import.present", report.present },
-            { "import.removed", report.removed }, { "import.failed", #report.failed }, { "import.left", report.left } } do
+            { "import.restored", report.restored }, { "import.removed", report.removed }, { "import.failed", #report.failed }, { "import.left", report.left } } do
         if line[2] > 0 then table.insert(lines, t(line[1], { count = line[2] })) end
     end
     if #lines > 0 then table.insert(paragraphs, table.concat(lines, "\n")) end
@@ -262,8 +321,8 @@ local function summary(report)
     return table.concat(paragraphs, "\n\n")
 end
 
---- Envoie ces livres, puis affiche le bilan ; `on_done` le reçoit aussi.
-function Import.send(files, account, on_done)
+--- Envoie ces livres, puis affiche le bilan ; `on_done` le reçoit aussi. `force` : voir `Upload.start`.
+function Import.send(files, account, on_done, force)
     local cancel, dialog
     local function close()
         if dialog then UIManager:close(dialog) end
@@ -282,7 +341,7 @@ function Import.send(files, account, on_done)
         close()
         message(summary(report))
         on_done(report)
-    end)
+    end, force)
 end
 
 return Import

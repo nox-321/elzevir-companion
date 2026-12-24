@@ -97,7 +97,8 @@ function Inventory.select(files, entries, hashes)
 end
 
 -- Dans le sous-processus. Renvoie `failure` (« folder », « tooMany ») ou la réponse du serveur, avec
--- dans `unknown_files` les livres absents de sa bibliothèque (nil si le serveur ne les indique pas).
+-- dans `unknown_files` les livres absents de sa bibliothèque, et dans `removed_files` ceux qui en ont été
+-- supprimés et peuvent y revenir (nil si le serveur ne les indique pas).
 local function send(dir, account, identity)
     local files, unreadable = Inventory.scan(dir)
     if not files then
@@ -123,12 +124,16 @@ local function send(dir, account, identity)
         return Net.request("PUT", account.address .. PATH, json.encode(document),
             { Authorization = Net.basicAuth(account.username, account.password) })
     end)
-    local unknown = code == 200 and data and data.unknown_books
+    local function listed(key)
+        local hashes = code == 200 and data and data[key]
+        return type(hashes) == "table" and Inventory.select(files, entries, hashes) or nil
+    end
     return {
         code = code,
         data = data,
         headers = headers,
-        unknown_files = type(unknown) == "table" and Inventory.select(files, entries, unknown) or nil,
+        unknown_files = listed("unknown_books"),
+        removed_files = listed("removed_books"),
     }
 end
 

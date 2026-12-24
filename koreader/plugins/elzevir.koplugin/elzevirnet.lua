@@ -63,8 +63,9 @@ function Net.request(method, url, body, headers)
 end
 
 --- Envoie un livre ({ path, size, name }) dans le champ `file` d'un formulaire, lu au fur et à mesure.
+--- `fields` : autres champs, nom → texte.
 --- Résultat : voir `exchange` ; en quatrième, vrai si le fichier est illisible ou a changé de taille.
-function Net.upload(url, file, headers)
+function Net.upload(url, file, headers, fields)
     local handle = io.open(file.path, "rb")
     if not handle or handle:seek("end") ~= file.size then
         if handle then handle:close() end
@@ -75,7 +76,11 @@ function Net.upload(url, file, headers)
     local boundary = "elzevir-" .. random.uuid()
     -- `filename*` : un nom accentué écrit tel quel serait lu en latin-1 (RFC 5987).
     local name = file.name:match("[^/]+$"):gsub("[^%w%-._~]", function(c) return ("%%%02X"):format(c:byte()) end)
-    local head = "--" .. boundary .. "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"livre.epub\"; "
+    local head = ""
+    for key, value in pairs(fields or {}) do
+        head = head .. "--" .. boundary .. "\r\nContent-Disposition: form-data; name=\"" .. key .. "\"\r\n\r\n" .. value .. "\r\n"
+    end
+    head = head .. "--" .. boundary .. "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"livre.epub\"; "
         .. "filename*=UTF-8''" .. name .. "\r\nContent-Type: application/epub+zip\r\n\r\n"
     local tail = "\r\n--" .. boundary .. "--\r\n"
 

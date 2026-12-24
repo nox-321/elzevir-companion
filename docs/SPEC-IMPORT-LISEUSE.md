@@ -42,3 +42,13 @@ Même import que le web (réécriture, doublons entre comptes sans rien révéle
 - Un EPUB copié par USB puis envoyé est « Sur la liseuse » au rapport suivant, et n'est plus proposé.
 - Un livre supprimé sur le serveur n'est pas proposé.
 - Deux comptes envoyant le même fichier : un seul stocké.
+
+## 6. Renvoyer un livre supprimé (option explicite)
+
+Les livres supprimés restent écartés par défaut ; l'utilisateur peut les renvoyer en le demandant.
+
+- **Inventaire** : la réponse ajoute `removed_books`, les empreintes reçues qui correspondent à un livre supprimé par ce compte, non visible, et qu'il a le droit de faire revenir.
+- **Envoi** : `POST /device/books` accepte le champ `force=1`. Livre en corbeille : restauré avec son état (`200 { "status": "restored" }`). Livre purgé : réimporté (`201`). La mémoire de suppression est levée. Sans `force`, le `409` actuel.
+- **Mode `shared`** : seul un compte qui a le droit de supprimer le livre (ajouteur, administrateur) peut forcer un retour après une suppression pour tous ; sinon `409`. Après une purge antérieure à cette version, l'ajouteur n'est plus connu : administrateur seulement.
+- **Module** : s'il y a des livres supprimés, un bouton « Livres supprimés (n) » ouvre leur liste, **aucun coché**, avec confirmation avant envoi (« Ces livres ont été supprimés d'Elzevir. Les remettre ? »). Il apparaît aussi quand il n'y a rien d'autre à envoyer. Serveur ancien (pas de `removed_books`) : pas de bouton.
+- Les livres « toujours ignorés » restent masqués.

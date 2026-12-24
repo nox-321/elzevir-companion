@@ -1,0 +1,63 @@
+# Publishes a release of the plugin when a tag vX.Y.Z is pushed. Procedure: docs/MISE-A-JOUR.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag is the plugin version
+        run: |
+          [[ "$TAG" =~ ^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]] || { echo "::error::Expected a tag like v1.2.3"; exit 1; }
+          version="$(sed -n 's/^ *version = "\([0-9.]*\)",$/\1/p' koreader/plugins/elzevir.koplugin/_meta.lua)"
+          [ "$TAG" = "v$version" ] || { echo "::error::Tag $TAG, but the plugin is at version $version"; exit 1; }
+          grep -qxF "## $version" CHANGELOG.md || { echo "::error::No section for $version in CHANGELOG.md"; exit 1; }
+
+      - name: Run the tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends luajit
+          cd koreader
+          for file in tests/*_test.lua; do luajit "$file"; done
+
+  release:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Build the archive
+        run: |
+          version="${TAG#v}"
+          archive="elzevir-koplugin-$version.zip"
+          mkdir dist
+          # Contains the elzevir.koplugin folder only, exactly as committed.
+          git archive --format=zip --output="dist/$archive" "$GITHUB_SHA:koreader/plugins" elzevir.koplugin
+          cd dist
+          sha256sum "$archive" > "$archive.sha256"
+          awk -v heading="## $version" '$0 == heading { found = 1; next } /^## / { found = 0 } found' ../CHANGELOG.md > ../notes.md
+          printf '\nSHA-256: `%s`\n' "$(cut -d' ' -f1 "$archive.sha256")" >> ../notes.md
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$TAG" dist/* --verify-tag --title "Elzevir ${TAG#v}" --notes-file notes.md

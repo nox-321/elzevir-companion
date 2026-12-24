@@ -2,14 +2,18 @@
 package.path = "plugins/elzevir.koplugin/?.lua;" .. package.path
 
 -- Fausses tâches : le test donne lui-même leur résultat.
-local pending, cancelled
+local pending, task, cancelled
 package.loaded["elzevirtask"] = {
-    run = function(_func, callback)
-        pending = callback
+    run = function(func, callback)
+        pending, task = callback, func
         return function() pending, cancelled = nil, true end
     end,
 }
-package.loaded["elzevirnet"] = {}
+local sent
+package.loaded["elzevirnet"] = {
+    basicAuth = function() end,
+    upload = function(_url, _file, _headers, fields) sent = fields or {} end,
+}
 local Upload = require("elzevirupload")
 
 local failures = 0
@@ -26,6 +30,7 @@ local function outcome(code, status) return Upload.outcome({ code = code, data =
 check("ajouté", outcome(201, "added") == "added")
 check("présent", outcome(200, "present") == "present")
 check("supprimé", outcome(409, "removed") == "removed")
+check("sorti de la corbeille", outcome(200, "restored") == "restored" and outcome(201, "restored") == "stop")
 check("409 sans statut", outcome(409) == "failed")
 for _, code in ipairs{ 400, 413, 415, 422, 500, 507 } do check(code .. " : ce livre seulement", outcome(code) == "failed") end
 for _, code in ipairs{ 401, 403, 404, 429, 502, 503, 504 } do check(code .. " : arrêt", outcome(code) == "stop") end
@@ -39,7 +44,7 @@ local files = { { name = "a" }, { name = "b" }, { name = "c" }, { name = "d" } }
 local shown, report, count
 local function start()
     shown, report, count, cancelled = {}, nil, 0, false
-    return Upload.start(files, {}, function(i, file) table.insert(shown, i .. file.name) end, function(result)
+    return Upload.start(files, { address = "" }, function(i, file) table.insert(shown, i .. file.name) end, function(result)
         report, count = result, count + 1
     end)
 end
@@ -62,6 +67,17 @@ cancel = start()
 answer(201, "added")
 cancel()
 check("interruption", cancelled and report.interrupted and report.added == 1 and report.left == 3 and count == 1)
+
+--- Livres supprimés
+
+start()
+task()
+check("sans demande : pas de « force »", sent.force == nil)
+Upload.start({ files[1], files[2] }, { address = "" }, function() end, function(result) report = result end, true)
+task()
+check("« force » envoyé", sent.force == "1")
+answer(200, "restored") answer(201, "added")
+check("bilan des livres remis", report.restored == 1 and report.added == 1 and report.removed == 0)
 
 print(failures == 0 and "envoi des livres : OK" or (failures .. " échec(s)"))
 os.exit(failures == 0 and 0 or 1)
