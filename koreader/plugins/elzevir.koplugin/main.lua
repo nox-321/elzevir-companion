@@ -9,6 +9,7 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
     (`elzevirauto.lua`, `elzevirdownload.lua`, `elzevirwifi.lua`) ;
   · accusés de réception : un livre n'est démarqué dans Elzevir qu'une fois arrivé (`elzevirreceipt.lua`) ;
   · rafraîchissement de la bibliothèque de SimpleUI après un téléchargement (`elzevirlibrary.lua`) ;
+  · fiche des bandes dessinées, lue dans leur `ComicInfo.xml` (`elzevircards.lua`, `elzevircomicinfo.lua`) ;
   · inventaire : les livres présents sur la liseuse, signalés à Elzevir après chaque
     synchronisation ou depuis le menu (`elzevirinventory.lua`) ;
   · envoi à Elzevir des livres absents de sa bibliothèque, choisis dans une liste (`elzevirimport.lua`,
@@ -100,11 +101,14 @@ local Identity = need("elzevirdevice", "fields", "send")
 local Inventory = need("elzevirinventory", "start")
 local Import = need("elzevirimport", "choose", "send")
 local Patches = need("elzevirpatches", "list", "isRunning", "retire")
-local Library = need("elzevirlibrary", "install", "refresh")
+local Library = need("elzevirlibrary", "install", "refresh", "updateCards")
 local Sync = need("elzevirsync", "execute", "registerBeforePlugins")
 local Task = need("elzevirtask", "run")
 local Auto = need("elzevirauto", "attach", "change", "yield")
 need("elzevirdownload", "run", "fetch")
+need("elzevirformats", "of")
+need("elzevircomicinfo", "read", "parse")
+need("elzevircards", "update", "forget")
 need("elzevirreceipt", "add", "send")
 local Topbar = need("elzevirtopbar", "attach", "start", "detach", "toggle")
 local Update = need("elzevirupdate", "check", "prepare", "install", "previousVersion", "restore", "cleanUp")
@@ -344,7 +348,7 @@ end
 
 function Elzevir:init()
     self.can_configure = self:checkPlugins()
-    local installed, err = pcall(Library.install)
+    local installed, err = pcall(Library.install, function() return self:syncFolder() end)
     if not installed then logger.warn("elzevir: rafraîchissement de la bibliothèque non proposé", err) end
     if not Elzevir.state then
         Elzevir.state = LuaSettings:open(DataStorage:getSettingsDir() .. "/elzevir.lua")

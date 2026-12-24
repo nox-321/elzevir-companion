@@ -18,6 +18,13 @@ package.loaded["logger"] = { warn = function() end }
 package.loaded["socket"] = { skip = function(count, ...) return select(count + 1, ...) end }
 package.loaded["socketutil"] = { set_timeout = function() end, reset_timeout = function() end }
 package.loaded["ui/uimanager"] = {}
+package.loaded["libs/libkoreader-lfs"] = { attributes = function(path)
+    local file = io.open(path, "rb")
+    if file then file:close() end
+    return file and "file"
+end }
+local forgotten = 0
+package.loaded["elzevircards"] = { forget = function() forgotten = forgotten + 1 end }
 package.loaded["elzevirinventory"] = { send = function() return { code = 200, data = { received = 1 } } end }
 
 -- Accusés : `events` retient l'ordre des étapes, `arrived` les livres dont l'accusé n'est pas encore parti.
@@ -70,6 +77,10 @@ assert(result.books == 1 and result.left == 0 and result.catalog and result.rece
 assert(read(dir .. "/a.epub") == "contenu" and not read(dir .. "/.elzevir.part"))
 assert(during[1] == nil and during[2], "le livre n'apparaît qu'une fois complet")
 assert(table.concat(events, ", ") == "accusés, liste, reçu a.epub, accusés", "accusés avant la liste, puis à la fin")
+assert(forgotten == 1, "nouveau livre : sa fiche est à remplir comme telle")
+answer = { 200, "contenu", 7 }
+run()
+assert(forgotten == 1, "livre remplacé : les modifications de sa fiche sont retenues")
 
 -- Une coupure ne touche pas au livre déjà là.
 for _, cut in ipairs{ { nil, "neuf" }, { 200, "neuf", 7 }, { 500, "erreur", 6 } } do
@@ -90,6 +101,9 @@ arrived = {}
 flagged, answer = { "a.epub", "c.epub" }, { 200, "complet", 7 }
 result = run{ open_file = dir .. "/a.epub" }
 assert(result.books == 1 and result.left == 1 and not result.cut and read(dir .. "/a.epub") == "contenu")
+flagged = { "d.epub", "e.cbz" }
+result = run{ deadline = os.time() - 1 }
+assert(result.books == 0 and result.left == 2 and result.late and not result.cut and result.received, "trop tard pour un livre de plus")
 flagged = { "d.epub" }
 result = run{ inventory_only = true }
 assert(result.books == 0 and result.left == 1 and not read(dir .. "/d.epub"))

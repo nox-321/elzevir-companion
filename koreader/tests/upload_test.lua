@@ -12,7 +12,7 @@ package.loaded["elzevirtask"] = {
 local sent
 package.loaded["elzevirnet"] = {
     basicAuth = function() end,
-    upload = function(_url, _file, _headers, fields) sent = fields or {} end,
+    upload = function(_url, _file, _headers, fields) sent = fields or {} return 201, { status = "added" }, {} end,
 }
 local Upload = require("elzevirupload")
 
@@ -40,11 +40,11 @@ check("fichier illisible : ce livre seulement", Upload.outcome({ unreadable = tr
 
 --- Enchaînement
 
-local files = { { name = "a" }, { name = "b" }, { name = "c" }, { name = "d" } }
+local files = { { name = "a.epub", path = "/absent" }, { name = "b.epub", path = "/absent" }, { name = "c.epub" }, { name = "d.epub" } }
 local shown, report, count
 local function start()
     shown, report, count, cancelled = {}, nil, 0, false
-    return Upload.start(files, { address = "" }, function(i, file) table.insert(shown, i .. file.name) end, function(result)
+    return Upload.start(files, { address = "" }, function(i, file) table.insert(shown, i .. file.name:match("^[^.]+")) end, function(result)
         report, count = result, count + 1
     end)
 end
@@ -55,7 +55,7 @@ check("un seul à la fois", #shown == 1)
 answer(201, "added") answer(422) answer(200, "present") answer(409, "removed")
 check("tous essayés", table.concat(shown, " ") == "1a 2b 3c 4d")
 check("bilan", report and report.added == 1 and report.present == 1 and report.removed == 1 and #report.failed == 1
-    and report.failed[1].file.name == "b" and report.left == 0 and not report.stopped)
+    and report.failed[1].file.name == "b.epub" and report.left == 0 and not report.stopped)
 cancel()
 check("interrompre après la fin : sans effet", count == 1 and not cancelled and not report.interrupted)
 
@@ -78,6 +78,34 @@ task()
 check("« force » envoyé", sent.force == "1")
 answer(200, "restored") answer(201, "added")
 check("bilan des livres remis", report.restored == 1 and report.added == 1 and report.removed == 0)
+
+--- CBZ
+
+files = { { name = "1.CBZ" }, { name = "2.cbz" }, { name = "a.epub" }, { name = "3.cbz" } }
+start()
+answer(415) answer(201, "added")
+check("serveur antérieur aux CBZ : un seul essai, les EPUB partent", table.concat(shown, " ") == "11 3a")
+check("les CBZ sont en échec, avec leur cause", report and report.added == 1 and #report.failed == 3 and not report.stopped
+    and report.left == 0 and report.failed[3].file.name == "3.cbz" and report.failed[3].result.no_cbz)
+
+start()
+pending({ rar = true }) answer(422) answer(201, "added") answer(201, "added")
+check("CBR ou CBZ refusé pour son contenu : ce livre seulement", #shown == 4 and report.added == 2 and #report.failed == 2
+    and report.failed[1].result.rar and not report.failed[2].result.no_cbz)
+
+local path = os.tmpname()
+local function write(content)
+    local file = assert(io.open(path, "wb"))
+    file:write(content)
+    file:close()
+end
+write("Rar!\26\7\0")
+sent = nil
+Upload.start({ { name = "x.cbz", path = path } }, { address = "" }, function() end, function() end)
+check("RAR nommé .cbz : rien n'est envoyé", task().rar and sent == nil)
+write("PK\3\4")
+check("ZIP : envoyé", task().code == 201 and sent)
+os.remove(path)
 
 print(failures == 0 and "envoi des livres : OK" or (failures .. " échec(s)"))
 os.exit(failures == 0 and 0 or 1)

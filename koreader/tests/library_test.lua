@@ -11,6 +11,7 @@ local function check(label, condition)
 end
 
 local calls, actions, warnings, ticks
+local work, results -- fiches : travail en cours, puis ce qu'il renvoie
 local function count(name) return function() calls[name] = (calls[name] or 0) + 1 end end
 local function tick()
     local due = ticks
@@ -20,7 +21,7 @@ end
 
 -- Installe le module dans un KOReader factice ; renvoie le navigateur OPDS et le module.
 local function setup(simpleui, engine)
-    calls, actions, warnings, ticks = {}, {}, 0, {}
+    calls, actions, warnings, ticks, work, results = {}, {}, 0, {}, nil, {}
     local browser = {
         downloadFile = function(_self, path, _url, _user, _password, callback)
             if callback then callback(path) end
@@ -30,6 +31,18 @@ local function setup(simpleui, engine)
         downloadDownloadList = function() end,
     }
     package.loaded["elzevirlibrary"] = nil
+    package.loaded["elzevircards"] = { hasRun = function() return true end, update = function(dir)
+        assert(dir == "/livres")
+        return results
+    end }
+    package.loaded["elzevirtask"] = { run = function(func, callback)
+        assert(not work, "un seul remplissage à la fois")
+        work = function()
+            work = nil
+            callback(func())
+        end
+    end }
+    package.loaded["ui/event"] = { new = function(_self, name) return name end }
     package.loaded["elzevirlang"] = { t = function(key) return key end }
     package.loaded["logger"] = { warn = function() warnings = warnings + 1 end }
     package.loaded["pluginloader"] = { enabled_plugins = { simpleui } }
@@ -37,6 +50,8 @@ local function setup(simpleui, engine)
     package.loaded["opdsbrowser"] = browser
     package.loaded["ui/uimanager"] = {
         nextTick = function(_self, func) table.insert(ticks, func) end,
+        scheduleIn = function(_self, _delay, func) table.insert(ticks, func) end,
+        broadcastEvent = function(_self, name) count(name)() end,
         unschedule = function(_self, func)
             for i = #ticks, 1, -1 do if ticks[i] == func then table.remove(ticks, i) end end
         end,
@@ -76,6 +91,38 @@ check("synchronisation : une seule fois", calls.list == 2)
 browser:downloadDownloadList()
 tick()
 check("liste de téléchargements", calls.list == 3)
+
+--- Fiches des bandes dessinées
+
+browser, Library = setup({ name = "simpleui" }, engine)
+engine.markAllStale = count("stale")
+local rows = {}
+package.loaded["bookinfomanager"] = { setBookInfoProperties = function(_self, path, card) rows[path] = card end }
+Library.install(function() return "/livres" end)
+Library.updateCards()
+tick()
+work()
+check("aucune fiche changée : écran laissé tel quel", not next(calls))
+Library.refresh()
+tick()
+check("les fiches d'abord", work and not next(calls))
+results = { ["/livres/a.cbz"] = { title = "A", series = false } }
+Library.updateCards() -- pendant le remplissage
+tick()
+work()
+check("fiche changée : annoncée", calls.BookMetadataChanged == 1 and rows["/livres/a.cbz"].has_meta == "Y")
+check("fiche changée : l'explorateur suit l'annonce", not calls.list)
+check("fiche changée : accueils ouverts relus", calls.stale == 1 and calls.screen == 2)
+results = {}
+check("demande arrivée entre-temps : reprise", work ~= nil)
+work()
+check("rien de plus", calls.BookMetadataChanged == 1 and calls.screen == 2 and not work)
+Library.updateCards()
+results = nil
+tick()
+work()
+check("remplissage en échec : rien ne casse", warnings == 0 and calls.screen == 2)
+engine.markAllStale, package.loaded["bookinfomanager"] = nil, nil
 
 --- Fork encore installé
 

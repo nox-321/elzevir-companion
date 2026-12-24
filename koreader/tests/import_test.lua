@@ -37,7 +37,7 @@ for _, name in ipairs{ "ui/widget/buttontable", "ui/widget/container/framecontai
     end }
 end
 package.loaded["util"] = { getFriendlySize = tostring }
-package.loaded["elzevirupload"] = { MAX_SIZE = 10 }
+package.loaded["elzevirupload"] = {}
 local Import = require("elzevirimport")
 
 local failures = 0
@@ -89,6 +89,17 @@ check("ouverture : tout l'écran rafraîchi, boutons compris", refreshed)
 refreshed = false
 shown:toggle(shown.menu.item_table[1])
 check("livre coché : boutons rafraîchis", refreshed and #shown:selection() == 1)
+
+-- Limite de chaque format.
+local MB = 1024 * 1024
+choose({ { md5 = "e", name = "e.epub", size = 101 * MB }, { md5 = "f", name = "f.cbz", size = 300 * MB },
+    { md5 = "g", name = "g.cbz", size = 300 * MB + 1 } }, {})
+local list = shown
+list:init()
+local items = list.menu.item_table
+check("trop gros grisés", items[1].dim and not items[2].dim and items[3].dim)
+for _, item in ipairs(items) do list:toggle(item) end
+check("trop gros non cochés", #list:selection() == 1 and list:selection()[1].md5 == "f" and shown.text:find("import.tooLarge", 1, true))
 
 print(failures == 0 and "choix des livres : OK" or (failures .. " échec(s)"))
 os.exit(failures == 0 and 0 or 1)

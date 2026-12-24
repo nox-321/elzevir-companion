@@ -135,6 +135,7 @@ local function forceSync(ui, opds, OPDSBrowser)
         end)
     else
         if not failed then message(_("Up to date!")) end
+        Library.updateCards() -- livres copiés par USB
         sendInventory(ui)
     end
 end

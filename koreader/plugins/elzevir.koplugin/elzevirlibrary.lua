@@ -1,12 +1,16 @@
 --[[
 Rafraîchissement de la bibliothèque de SimpleUI : elle ne relit pas le disque d'elle-même quand des
-livres arrivent.
+livres arrivent. Les fiches des bandes dessinées sont remplies juste avant (`elzevircards.lua`).
 
 COMMENT ÇA MARCHE
   · Après un téléchargement du plugin OPDS : à l'unité, par la synchronisation (native ou
     « Synchroniser ») ou par la liste de téléchargements ; et à la demande, par un geste.
   · La synchronisation et la liste téléchargent dans un sous-processus, d'où rien ne peut changer
     l'écran : on attend, dans le processus principal, la fin de la fonction qui l'a lancé.
+  · Une fiche remplie doit aussi remplacer celle que KOReader et SimpleUI gardent : la ligne de « Explorateur avec
+    couvertures » est corrigée sur place, puis `BookMetadataChanged` est annoncé. L'effacer (`InvalidateMetadataCache`)
+    ferait disparaître série et résumé d'un accueil ouvert.
+  · Un accueil de SimpleUI déjà ouvert ne remet à jour que la progression : `markAllStale` l'oblige à relire les titres.
   · L'ancien fork de SimpleUI savait déjà le faire (`refreshLibrary`). S'il est encore installé,
     rien n'est accroché ici : on se contente de l'appeler après « Synchroniser ».
 
@@ -15,15 +19,25 @@ LIMITES CONNUES
   · Dépend d'API internes de SimpleUI et du plugin OPDS ; s'il en manque une, cette étape est sautée.
 ]]
 
+local Event = require("ui/event")
 local PluginLoader = require("pluginloader")
 local UIManager = require("ui/uimanager")
 local logger = require("logger")
 
+local Cards = require("elzevircards")
+local Task = require("elzevirtask")
 local t = require("elzevirlang").t
 
 local ACTION_ID = "simpleui_library_refresh" -- identifiant du fork : les gestes déjà réglés restent valables
+local FIRST_RUN_DELAY_S = 5 -- laisser s'ouvrir l'accueil
 
 local Library = {}
+
+local getFolder        -- dossier de synchronisation
+local wanted = false   -- écran à rafraîchir, même sans fiche changée
+local updating = false -- fiches en cours de remplissage
+local again = false    -- nouvelle demande entre-temps
+local first_run = false
 
 local function call(func, ...)
     if type(func) ~= "function" then return end
@@ -38,7 +52,19 @@ local function loaded(name)
     return type(module) == "table" and module or {}
 end
 
-local function refreshNow()
+-- Nouvelles fiches : chemin → champs affichés, `false` pour un champ vide.
+local function announceCards(cards)
+    local covers = loaded("bookinfomanager")
+    for path, card in pairs(cards) do
+        card.has_meta = "Y"
+        call(covers.setBookInfoProperties, covers, path, card)
+    end
+    UIManager:broadcastEvent(Event:new("BookMetadataChanged")) -- rafraîchit aussi l'explorateur
+end
+
+local function refreshNow(cards)
+    local has_cards = cards and next(cards) ~= nil
+    if has_cards then announceCards(cards) end
     local fm = loaded("apps/filemanager/filemanager").instance
     if fm and fm.simpleui and fm.simpleui.refreshLibrary then
         call(fm.simpleui.refreshLibrary, fm.simpleui)
@@ -47,18 +73,49 @@ local function refreshNow()
     local scan = loaded("engines/sui_library_scan")
     call(scan.invalidate)
     call(scan.invalidateTextMeta)
-    if fm then call(fm.onRefresh, fm) end
+    if fm and not has_cards then call(fm.onRefresh, fm) end
     -- Les écrans d'accueil gardent leur propre liste ; un écran fermé est laissé tel quel.
     local engine = loaded("engines/sui_screen_engine")
+    if has_cards then call(engine.markAllStale) end
     for _i, id in ipairs(call(engine.knownScreenIds) or {}) do
         call(engine.refreshScreen, id, false)
     end
 end
 
---- Au prochain tour de boucle : plusieurs demandes à la suite n'en font qu'une.
+-- Remplit les fiches, puis rafraîchit l'écran. Un remplissage n'est jamais interrompu : il écrit des fiches.
+local function update()
+    if updating then
+        again = true
+        return
+    end
+    local dir = getFolder and call(getFolder)
+    local function finish(cards)
+        updating = false
+        if wanted or cards and next(cards) then
+            wanted = false
+            refreshNow(cards)
+        end
+        if again then
+            again = false
+            update()
+        end
+    end
+    if not dir then return finish() end
+    updating = true
+    Task.run(function() return Cards.update(dir) end, finish)
+end
+
+--- Remplit les fiches des bandes dessinées ; l'écran n'est rafraîchi que si l'une d'elles a changé. Au prochain tour de
+--- boucle : plusieurs demandes à la suite n'en font qu'une.
+function Library.updateCards()
+    UIManager:unschedule(update)
+    UIManager:nextTick(update)
+end
+
+--- Des livres sont arrivés : remplit leurs fiches, puis rafraîchit l'écran.
 function Library.refresh()
-    UIManager:unschedule(refreshNow)
-    UIManager:nextTick(refreshNow)
+    wanted = true
+    Library.updateCards()
 end
 
 local function hookDownloads()
@@ -89,8 +146,15 @@ local function hookDownloads()
     end
 end
 
---- À appeler une fois les plugins chargés. Sans effet sans SimpleUI, ou avec le fork.
-function Library.install()
+--- À appeler une fois les plugins chargés. `folder` : fonction qui renvoie le dossier de synchronisation. Sans SimpleUI, ou
+--- avec le fork, seules les fiches sont prises en charge.
+function Library.install(folder)
+    getFolder = folder
+    if not first_run then
+        first_run = true
+        -- Une fois, pour les livres déjà là ; ensuite, à chaque synchronisation.
+        if not Cards.hasRun() then UIManager:scheduleIn(FIRST_RUN_DELAY_S, Library.updateCards) end
+    end
     local simpleui
     for _i, plugin in ipairs(PluginLoader.enabled_plugins or {}) do
         if plugin.name == "simpleui" then simpleui = plugin end

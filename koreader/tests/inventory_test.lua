@@ -57,6 +57,7 @@ end
 
 tree = { livres = {
     ["b.epub"] = 10, ["A.EPUB"] = 10, ["c.kepub.epub"] = 10,
+    ["t1.cbz"] = 10, ["T2.CBZ"] = 10, ["t3.cbr"] = 10, ["cbz"] = 10,
     ["notes.pdf"] = 10, ["epub"] = 10, ["x.epub.part"] = 10,
     ["vide.epub"] = 0, ["._b.epub"] = 10,
     ["b.sdr"] = { ["copie.epub"] = 10 },
@@ -67,9 +68,9 @@ tree = { livres = {
 } }
 local names = {}
 for _, file in ipairs(Inventory.scan("/livres/")) do table.insert(names, file.name) end
-check("noms depuis le dossier", table.concat(names, " ") == "A.EPUB b.epub c.kepub.epub série/tome 1/d.epub")
-local expected = "/livres/A.EPUB /livres/b.epub /livres/c.kepub.epub /livres/série/tome 1/d.epub"
-check("EPUB seuls, sous-dossiers compris", paths(Inventory.scan("/livres")) == expected)
+check("noms depuis le dossier", table.concat(names, " ") == "A.EPUB T2.CBZ b.epub c.kepub.epub série/tome 1/d.epub t1.cbz")
+local expected = "/livres/A.EPUB /livres/T2.CBZ /livres/b.epub /livres/c.kepub.epub /livres/série/tome 1/d.epub /livres/t1.cbz"
+check("EPUB et CBZ seuls, sous-dossiers compris", paths(Inventory.scan("/livres")) == expected)
 check("barre finale sans effet", paths(Inventory.scan("/livres/")) == expected)
 
 tree = { vide = {}, livres = { ["a.epub"] = 10, ["bloqué"] = "illisible" } }

@@ -11,7 +11,7 @@ package.loaded["device"] = device
 package.loaded["libs/libkoreader-lfs"] = { attributes = function() return "directory" end }
 package.loaded["logger"] = { info = function() end, warn = function() end }
 package.loaded["elzevirdevice"] = { fields = function() return {} end }
-package.loaded["elzevirlibrary"] = { refresh = function() end }
+package.loaded["elzevirlibrary"] = { refresh = function() end, updateCards = function() end }
 package.loaded["elzevirdownload"] = { run = function(job) return job end, cleanUp = function() end }
 package.loaded["elzevirtask"] = {
     isActive = function() return busy end,
@@ -147,6 +147,7 @@ for name, case in pairs{
     unreachable = { catalog = false },
     incomplete = { catalog = true, received = true, cut = true, code = 200, books = 0, left = 1 },
     noFolder = { catalog = true, failure = "folder" },
+    timeout = { catalog = true, received = true, late = true, code = 200, books = 1, left = 1 },
 } do
     start({ start = true })
     outcome = case
@@ -154,6 +155,15 @@ for name, case in pairs{
     check(name, 1, name)
     assert(released == 1, name .. " : Wi-Fi rendu")
 end
+start({ start = true })
+duration = 40 * 60
+Clock.run(HOUR)
+check("gros livre : plus de quinze minutes", 1, "done")
+assert(jobs[1].deadline and jobs[1].deadline < Clock.now - 40 * 60, "pas de nouveau livre après quinze minutes")
+start({ start = true })
+duration = 2 * HOUR
+Clock.run(HOUR + 60)
+check("une heure au plus", 1, "timeout")
 start({ start = true })
 outcome = "sans réseau"
 Clock.run(HOUR)

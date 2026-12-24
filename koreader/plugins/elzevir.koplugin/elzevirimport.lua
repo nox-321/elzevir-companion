@@ -22,6 +22,7 @@ local VerticalGroup = require("ui/widget/verticalgroup")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local util = require("util")
 
+local Formats = require("elzevirformats")
 local Net = require("elzevirnet")
 local Upload = require("elzevirupload")
 local t = require("elzevirlang").t
@@ -37,6 +38,10 @@ end
 
 local function displayName(file)
     return (file.name:gsub("%.[^.]*$", ""))
+end
+
+local function isTooLarge(file)
+    return file.size > Formats.of(file.name).max_size
 end
 
 --- Livres ignorés
@@ -121,7 +126,7 @@ function Chooser:selection()
 end
 
 function Chooser:itemText(file)
-    local mark = file.size > Upload.MAX_SIZE and "✕" or self.checked[file.md5] and "☑" or "☐"
+    local mark = isTooLarge(file) and "✕" or self.checked[file.md5] and "☑" or "☐"
     return mark .. "  " .. displayName(file)
 end
 
@@ -159,7 +164,7 @@ function Chooser:build()
             file = file,
             text = self:itemText(file),
             mandatory = util.getFriendlySize(file.size),
-            dim = file.size > Upload.MAX_SIZE or nil,
+            dim = isTooLarge(file) or nil,
         })
     end
     local chooser = self
@@ -238,8 +243,8 @@ end
 
 function Chooser:toggle(item)
     local file = item.file
-    if file.size > Upload.MAX_SIZE then
-        message(t("import.tooLarge"))
+    if isTooLarge(file) then
+        message(t("import.tooLarge", { max = Formats.of(file.name).max_mb }))
         return true
     end
     self.checked[file.md5] = not self.checked[file.md5] or nil
@@ -288,6 +293,8 @@ end
 
 local function failureReason(result)
     if result.unreadable then return t("import.unreadable") end
+    if result.rar then return t("import.rar") end
+    if result.no_cbz then return t("import.noCbz") end
     local detail = result.data and result.data.error
     if type(detail) == "string" then return detail:sub(1, 200) end
     if result.code == 413 then return t("import.refusedSize") end -- limite d'un proxy, plus basse

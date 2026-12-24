@@ -15,7 +15,7 @@ package.loaded["logger"] = { warn = function(...) error(table.concat({ ... }, " 
 package.loaded["gettext"] = function(text) return text end
 package.loaded["elzevirlang"] = { t = function(key) return key end }
 package.loaded["elzevirauto"] = { yield = nothing, hold = nothing, unhold = nothing }
-package.loaded["elzevirlibrary"] = { refresh = nothing }
+package.loaded["elzevirlibrary"] = { refresh = nothing, updateCards = nothing }
 package.loaded["elzevirinventory"] = { cancel = function() log("inventaire annulé") end }
 
 local arrived = {}

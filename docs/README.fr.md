@@ -44,7 +44,7 @@ C'est précisément ce que remplace la barre du haut du plugin Elzevir (§ 2).
   recopier la clé de synchronisation.
 - **Synchroniser** : télécharge les livres marqués « Envoyer à la liseuse », depuis le menu ou un onglet de SimpleUI.
 - **Inventaire** : signale à Elzevir les livres réellement présents sur la liseuse.
-- **Envoyer les livres absents du serveur** : ajoute à Elzevir les EPUB choisis dans une liste.
+- **Envoyer les livres absents du serveur** : ajoute à Elzevir les EPUB et les CBZ choisis dans une liste.
 - **Nom de la liseuse** : distingue plusieurs liseuses dans Elzevir, même du même modèle.
 - **Barre du haut en lecture** : titre et heure, sans trait.
 - **Mode simple** : des menus courts, les mêmes dans la bibliothèque et en lecture.
@@ -89,7 +89,7 @@ pour ne pas recouvrir le texte, et l'écran n'est rafraîchi que quand la minute
 Outils → Elzevir → **Barre du haut en lecture** (onglet Elzevir en mode simple). La case agit aussitôt, même livre
 ouvert. Décochée par défaut, sauf si l'ancien patch était là.
 
-- Livres EPUB et autres formats à texte ajustable seulement, pas les PDF.
+- Livres EPUB et autres formats à texte ajustable seulement, pas les PDF ni les CBZ.
 - En défilement continu, la marge haute n'existe pas : la barre recouvre le haut du texte.
 - Laisser la « Barre d'état alternative » désactivée (§ 1), sinon deux barres se superposent.
 
@@ -157,7 +157,7 @@ ne rafraîchit pas la bibliothèque.
 
 ### Inventaire de la liseuse
 
-À la fin de chaque « Synchroniser », le plugin envoie à Elzevir les empreintes des EPUB du **dossier de synchronisation**,
+À la fin de chaque « Synchroniser », le plugin envoie à Elzevir les empreintes des livres (EPUB et CBZ) du **dossier de synchronisation**,
 sous-dossiers compris. Aucun titre ni nom de fichier ne part. Outils → Elzevir → Synchroniser → **Envoyer l'inventaire local** fait la même
 chose à la demande et affiche le résultat.
 
@@ -166,7 +166,7 @@ chose à la demande et affiche le résultat.
 - Chaque envoi remplace le précédent. Si le dossier ou un sous-dossier est illisible, rien n'est envoyé.
 - Dossiers et fichiers cachés, dossiers `.sdr` et fichiers vides sont ignorés.
 - Un livre rangé hors de ce dossier, ou modifié sur la liseuse, n'est pas reconnu.
-- Un EPUB copié par USB est reconnu s'il a été envoyé depuis la liseuse, ou ajouté sur le web avec une version d'Elzevir
+- Un livre copié par USB est reconnu s'il a été envoyé depuis la liseuse, ou ajouté sur le web avec une version d'Elzevir
   qui accepte les livres de la liseuse. Sinon il reste « inconnu » jusqu'à son envoi (ci-dessous).
 - La synchronisation native du catalogue OPDS n'envoie pas d'inventaire.
 - 5 000 livres au plus ; au-delà, rien n'est envoyé.
@@ -174,7 +174,7 @@ chose à la demande et affiche le résultat.
 ### Envoyer les livres absents du serveur
 
 Outils → Elzevir → Synchroniser → **Envoyer les livres absents du serveur** (onglet Elzevir en mode simple). Le plugin envoie
-l'inventaire, puis liste les EPUB du dossier de synchronisation qu'Elzevir ne connaît pas.
+l'inventaire, puis liste les EPUB et les CBZ du dossier de synchronisation qu'Elzevir ne connaît pas.
 
 - Rien n'est coché d'avance : cocher les livres, puis **Envoyer (n)**. Seuls les livres cochés partent, avec leur nom de
   fichier.
@@ -188,9 +188,31 @@ l'inventaire, puis liste les EPUB du dossier de synchronisation qu'Elzevir ne co
   livre encore à la corbeille en sort avec son état ; un livre purgé est ajouté de nouveau. Dans une bibliothèque commune,
   il revient pour tous : seuls celui qui l'avait ajouté et les administrateurs le voient dans cette liste. Le bouton
   n'apparaît pas avec un serveur Elzevir plus ancien.
-- EPUB de 100 Mo au plus ; les plus gros sont grisés. Un proxy devant Elzevir peut imposer une limite plus basse.
-- Un envoi de plus de 5 minutes peut être coupé par le serveur (100 Mo demandent environ 3 Mbit/s).
+- EPUB de 100 Mo au plus, CBZ de 300 Mo au plus ; les plus gros sont grisés. Un proxy devant Elzevir peut imposer une limite plus basse.
+- Un envoi peut durer une heure (300 Mo à 0,7 Mbit/s) ; 5 minutes avec un serveur antérieur aux CBZ. Un proxy peut couper bien
+  avant : 60 secondes pour Traefik 3 sans réglage. Le bilan indique alors « serveur injoignable ».
 - Aucun fichier de la liseuse n'est modifié ni supprimé, et le livre n'est pas marqué « Envoyer à la liseuse ».
+
+### Bandes dessinées (CBZ)
+
+Elles suivent le même chemin que les EPUB : synchronisation, inventaire, envoi, progression (un numéro de page). Il faut un
+serveur Elzevir qui les accepte ; un plus ancien les refuse et le bilan le dit, les EPUB partent quand même.
+
+- **CBR** (archive RAR) refusé, même renommé en `.cbz` : à convertir.
+- **Durée** : ni « Synchroniser maintenant » ni l'envoi n'ont de limite au total. Ils n'abandonnent que si plus rien ne passe,
+  pendant 15 secondes en téléchargement ou 2 minutes en envoi. Un transfert coupé reprend du début.
+- **Synchronisation automatique** : au bout de 15 minutes, elle termine le livre en cours sans en commencer d'autre, et s'arrête
+  au bout d'une heure. Les livres restants viennent à la suivante. Une mise en veille interrompt le livre en cours.
+- Pour un gros fichier, **préférer « Synchroniser » au catalogue OPDS** de KOReader : le téléchargement d'un livre à l'unité y fige
+  l'écran jusqu'à la fin, et une coupure peut y laisser un fichier tronqué.
+- **Titre, auteurs, série, tome, langue et résumé** : KOReader ignore le `ComicInfo.xml` des CBZ. Le plugin le lit après chaque
+  synchronisation (et une fois après la mise à jour, pour ceux déjà présents dans le dossier de synchronisation), puis remplit
+  « Informations sur le livre ». Le CBZ n'est pas modifié. Un champ modifié ou réinitialisé à la main n'est plus jamais touché.
+  Sans `ComicInfo.xml` lisible, rien ne change.
+- **Corrections faites dans Elzevir** : elles arrivent avec le fichier, une fois le livre recoché. Le nom du fichier vient de
+  l'auteur, de la série, du tome et du titre : si l'un d'eux change, un second fichier arrive, et l'ancien reste à supprimer.
+- Si les types de fichiers sont limités dans les réglages de synchronisation du catalogue OPDS, y ajouter `cbz` : sinon, les
+  bandes dessinées marquées sont sautées sans message.
 
 ### Configurer Elzevir
 
@@ -313,9 +335,11 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 | Inventaire | Parcours, empreintes et envoi dans un sous-processus, sans `Trapper` : un appui n'importe où l'annulerait. Empreintes gardées dans `settings/elzevir-inventaire.lua` (supprimable). Une liste vide passe par `json.util.InitArray`, sinon elle est écrite `{}`. |
 | **⚠ Wi-Fi sur PocketBook** | `NetworkMgr:turnOnWifi` appelle `NetConnect` : il fige KOReader et ouvre la liste des réseaux du système si aucun n'est connu. `turnOffWifi` peut laisser la radio allumée. `isWifiOn` veut dire « connecté ». D'où `elzevirwifi.lua`, où tout appel au système se fait dans un sous-processus (`WiFiPower(0)` peut durer 20 s). Ne jamais appeler `netagent net off` : il désactive le réseau de toute la liseuse. |
 | Synchronisation automatique | « Suspend » veut dire veille, couvercle fermé ou autre application au premier plan, et le système peut figer KOReader aussitôt. L'heure fait foi, pas les minuteurs. `NetworkConnected` n'est pas annoncé : kosync pourrait ouvrir une fenêtre. Options désactivées, `NetworkMgr` n'est pas modifié. |
-| **⚠ Téléchargement OPDS de KOReader** | Il écrit directement dans le fichier final : une coupure y laisse un livre tronqué. Pour le catalogue Elzevir, le module passe par `.elzevir.part`, puis renomme. « Synchroniser maintenant » garde la liste et la fenêtre du plugin OPDS : seule la fonction `downloadFile` de son navigateur est remplacée. |
+| **⚠ Téléchargement OPDS de KOReader** | Il écrit directement dans le fichier final : une coupure y laisse un livre tronqué. Son délai « total » de 60 s ne coupe pas un téléchargement qui avance : LuaSocket le remet à zéro à chaque lecture (300 Mo en 85 s, vérifié). Pour le catalogue Elzevir, le module passe par `.elzevir.part`, puis renomme. « Synchroniser maintenant » garde la liste et la fenêtre du plugin OPDS : seule la fonction `downloadFile` de son navigateur est remplacée. |
 | Accusés de réception | Le serveur démarque un livre quand la liseuse confirme son empreinte (`elzevirreceipt.lua`, [`SPEC-ACCUSE-RECEPTION.md`](SPEC-ACCUSE-RECEPTION.md)). Livres arrivés mais pas encore confirmés : `settings/elzevir-recus.lua` ; le supprimer ne coûte qu'un nouveau téléchargement. Un serveur sans `/device/received` (404), ou le catalogue OPDS ouvert depuis KOReader, démarque dès l'envoi : une coupure à la toute fin y perd encore un petit livre, à marquer de nouveau. |
-| Envoi des livres | Un sous-processus par livre (`elzevirtask.lua`), lu par morceaux de 16 Ko : la mémoire ne dépend pas de la taille. Le serveur peut refuser et couper avant la fin de l'envoi : lire quand même sa réponse (`step` de LuaSocket), sinon un « trop gros » passe pour une panne de réseau. Nom de fichier en `filename*` (RFC 5987), sinon les accents sont lus en latin-1. |
+| Fiches des CBZ | `elzevircards.lua` écrit `custom_metadata.lua` et y garde, sous `elzevir`, ce qu'il a mis : un champ différent a été modifié à la main. Journal : `settings/elzevir-fiches.lua` (supprimable, mais une fiche entièrement réinitialisée serait alors remplie de nouveau). |
+| **⚠ Fiche modifiée par code** | Rien ne se met à jour sans `BookMetadataChanged`. `InvalidateMetadataCache` efface la ligne d'« Explorateur avec couvertures » : série et résumé disparaissent d'un accueil SimpleUI ouvert. D'où une correction sur place (`setBookInfoProperties`). SimpleUI 3.2.0 garde l'ancien titre sur un accueil ouvert, même après l'événement : appeler `markAllStale` puis `refreshScreen`. |
+| Envoi des livres | Un sous-processus par livre (`elzevirtask.lua`), lu par morceaux de 16 Ko : la mémoire monte d'une centaine de Mo au plus sur l'émulateur (ramasse-miettes de Lua), puis ne suit plus la taille. Formats et limites : `elzevirformats.lua`. Le serveur peut refuser et couper avant la fin de l'envoi : lire quand même sa réponse (`step` de LuaSocket), sinon un « trop gros » passe pour une panne de réseau. Nom de fichier en `filename*` (RFC 5987), sinon les accents sont lus en latin-1. |
 | Rotation | `SetRotationMode` ne prévient que la fenêtre de KOReader : une liste plein écran doit se redessiner elle-même aux nouvelles dimensions. |
 | Fenêtre « Configurer Elzevir » | Quatre champs avec un intitulé chacun passent sous le clavier virtuel (1404×1872), boutons compris : l'identifiant et le mot de passe ont le leur dans le champ. |
 | Identifiant de la liseuse | Lu dans `/dev/urandom` : `random.uuid()` part de l'heure, et deux liseuses pourraient tirer le même. S'il ne peut pas être enregistré, l'envoi se fait sans identité. |

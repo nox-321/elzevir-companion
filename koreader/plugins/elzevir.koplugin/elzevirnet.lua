@@ -8,13 +8,15 @@ local random = require("random")
 local socket = require("socket")
 local socketutil = require("socketutil")
 
+local Formats = require("elzevirformats")
 local Lang = require("elzevirlang")
 local t = Lang.t
 
 -- Le serveur limite un document à 1 Mo ; au-delà, la réponse n'est pas la sienne.
 local MAX_RESPONSE = 2 * 1024 * 1024
 local CHUNK_SIZE = 16 * 1024
--- Le serveur ne répond à un livre qu'après l'avoir réécrit : jusqu'à 100 Mo.
+-- Sans pouvoir envoyer ni rien recevoir ; pas de limite au total. Le serveur ne répond à un livre qu'après l'avoir
+-- vérifié et rangé : jusqu'à 300 Mo.
 local UPLOAD_TIMEOUT_S = 120
 
 local Net = {}
@@ -76,12 +78,12 @@ function Net.upload(url, file, headers, fields)
     local boundary = "elzevir-" .. random.uuid()
     -- `filename*` : un nom accentué écrit tel quel serait lu en latin-1 (RFC 5987).
     local name = file.name:match("[^/]+$"):gsub("[^%w%-._~]", function(c) return ("%%%02X"):format(c:byte()) end)
-    local head = ""
+    local format, head = Formats.of(file.name), ""
     for key, value in pairs(fields or {}) do
         head = head .. "--" .. boundary .. "\r\nContent-Disposition: form-data; name=\"" .. key .. "\"\r\n\r\n" .. value .. "\r\n"
     end
-    head = head .. "--" .. boundary .. "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"livre.epub\"; "
-        .. "filename*=UTF-8''" .. name .. "\r\nContent-Type: application/epub+zip\r\n\r\n"
+    head = head .. "--" .. boundary .. "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"livre." .. format.id .. "\"; "
+        .. "filename*=UTF-8''" .. name .. "\r\nContent-Type: " .. format.mime .. "\r\n\r\n"
     local tail = "\r\n--" .. boundary .. "--\r\n"
 
     local left, unreadable = file.size, false

@@ -1,6 +1,6 @@
 # Elzevir companion
 
-The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/nox-321/elzevir-server), a self-hosted EPUB library. Set it up once, and your e-reader gets its books and keeps its reading progress in sync.
+The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/nox-321/elzevir-server), a self-hosted library of EPUB books and CBZ comics. Set it up once, and your e-reader gets its books and keeps its reading progress in sync.
 
 | Home, with the Sync tab | Elzevir menu | Missing books | Top bar while reading |
 |---|---|---|---|
@@ -11,7 +11,7 @@ The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/n
 - **One-step setup**: address, username and password; catalog and progress sync are configured for you.
 - **Sync**: downloads the books you flagged in Elzevir.
 - **Automatic sync**: at startup, at wake-up or every few hours, without a window. Off by default. On PocketBook it turns Wi-Fi on, then off again.
-- **Send missing books**: uploads the EPUBs you pick from the e-reader to Elzevir.
+- **Send missing books**: uploads the EPUBs and CBZ comics you pick from the e-reader to Elzevir.
 - **Inventory**: shows in Elzevir which books are on the e-reader.
 - **Settings backup**: saves and restores your KOReader settings, never your passwords.
 - **Top bar and simple mode**: title and time while reading, and shorter menus. Both optional.

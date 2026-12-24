@@ -2,11 +2,19 @@
 
 The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text.
 
-## 1.1.1
+## 1.2.0
 
-Books are no longer lost when the connection drops at the very end of a download: the e-reader now tells Elzevir which books arrived, and only those are unflagged. This applies to "Sync now" and to automatic sync. If that message is lost, it is sent again before the next sync, without downloading the book twice.
+CBZ comics, 300 MB at most: "Send missing books" and the inventory now include them, next to EPUBs. Sync downloads them, however long it takes, and progress sync uses their page numbers. A CBR (RAR archive) has to be converted to CBZ first.
 
-It needs an up-to-date Elzevir server; with an older one, books are unflagged as before. The "Books to flag again" list is gone, as it is no longer needed.
+Comics show their title, authors, series and volume in the KOReader and SimpleUI libraries instead of the file name. The plugin reads them from the comic itself and fills in KOReader's "Book information"; the file is not changed, and neither is anything you edited there yourself. Comics already in the sync folder are done once, shortly after the update.
+
+This needs an Elzevir server with CBZ support. An older one refuses them, and the plugin says so; EPUBs are sent as before.
+
+Automatic sync no longer cuts a large book after 15 minutes: it finishes the current one, within an hour, and leaves the others for the next sync.
+
+Books are no longer lost when the connection drops at the very end of a download: the e-reader now tells Elzevir which books arrived, and only those are unflagged. This applies to "Sync now" and to automatic sync. If that message is lost, it is sent again before the next sync, without downloading the book twice. With an older server, books are unflagged as before. The "Books to flag again" list is gone, as it is no longer needed.
+
+(Version 1.1.1 was never released: its changes are included here.)
 
 ## 1.1.0
 

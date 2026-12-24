@@ -1,11 +1,11 @@
 --[[
-Inventaire : les empreintes des EPUB présents dans le dossier de synchronisation, envoyées à Elzevir.
+Inventaire : les empreintes des livres (EPUB et CBZ) présents dans le dossier de synchronisation, envoyées à Elzevir.
 Aucun nom de fichier ni titre ne part. Contrat : docs/SPEC-INVENTAIRE.md §2.
 
 COMMENT ÇA MARCHE
   · Tout se passe dans un sous-processus (`elzevirtask.lua`), sans figer l'écran.
   · L'empreinte est celle que KOReader donne au livre à sa première ouverture, et que la
-    synchronisation de la progression envoie (`util.partialMD5`).
+    synchronisation de la progression envoie (`util.partialMD5`) : quelques extraits, jamais tout le fichier.
   · Les empreintes sont gardées par chemin, taille et date. Seul le sous-processus lit et écrit ce
     fichier ; le perdre ne coûte qu'un nouveau calcul.
   · Dans le doute (dossier absent, sous-dossier illisible, livres impossibles à lire), rien n'est
@@ -20,6 +20,7 @@ local logger = require("logger")
 local util = require("util")
 
 local Identity = require("elzevirdevice")
+local Formats = require("elzevirformats")
 local Net = require("elzevirnet")
 local Receipt = require("elzevirreceipt")
 local Task = require("elzevirtask")
@@ -30,7 +31,7 @@ local MAX_BOOKS = 5000 -- limite du serveur
 
 local Inventory = {}
 
---- EPUB du dossier, sous-dossiers compris : liste de { path, name, size, date }, triée ; `name` est le
+--- Livres du dossier, sous-dossiers compris : liste de { path, name, size, date }, triée ; `name` est le
 --- chemin depuis ce dossier. Nil et le dossier en cause si l'un d'eux est absent ou illisible.
 function Inventory.scan(root)
     if type(root) ~= "string" or root == "" then return nil, "?" end
@@ -49,7 +50,7 @@ function Inventory.scan(root)
                     local unreadable = walk(path)
                     if unreadable then return unreadable end
                 end
-            elseif attr and attr.mode == "file" and attr.size > 0 and name:lower():find("%.epub$") then
+            elseif attr and attr.mode == "file" and attr.size > 0 and Formats.of(name) then
                 table.insert(files, { path = path, name = (path:sub(#root + 1):gsub("^/+", "")), size = attr.size,
                     date = attr.modification })
             end

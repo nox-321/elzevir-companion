@@ -6,8 +6,11 @@ COMMENT ÇA MARCHE
     jamais en entier en mémoire. Rien n'est écrit sur la liseuse.
   · Un livre refusé n'arrête pas les suivants. Une réponse qui vaudrait pour tous (identifiants,
     réseau, limite d'envois, serveur trop ancien) les arrête.
+  · Un serveur antérieur aux CBZ les refuse (415) : les CBZ suivants ne sont pas envoyés pour rien, les EPUB si.
+  · Une archive RAR nommée `.cbz` est écartée ici, sans attendre le refus du serveur, qui serait le même 415.
 ]]
 
+local Formats = require("elzevirformats")
 local Net = require("elzevirnet")
 local Task = require("elzevirtask")
 
@@ -15,12 +18,18 @@ local PATH = "/device/books"
 
 local STATUSES = { added = 201, present = 200, restored = 200, removed = 409 }
 
-local Upload = {
-    MAX_SIZE = 100 * 1024 * 1024, -- limite du serveur
-}
+local Upload = {}
+
+local function isRar(path)
+    local file = io.open(path, "rb")
+    local header = file and file:read(4)
+    if file then file:close() end
+    return header == "Rar!"
+end
 
 -- Dans le sous-processus.
 local function send(file, account, force)
+    if isRar(file.path) then return { rar = true } end
     local code, data, headers, unreadable = Net.upload(account.address .. PATH, file,
         { Authorization = Net.basicAuth(account.username, account.password) }, force and { force = "1" })
     return { code = code, data = data, headers = headers, unreadable = unreadable }
@@ -30,7 +39,7 @@ end
 --- « stop » (inutile de continuer).
 function Upload.outcome(result)
     if not result then return "stop" end
-    if result.unreadable then return "failed" end
+    if result.unreadable or result.rar then return "failed" end
     local code = result.code
     local status = result.data and result.data.status
     if STATUSES[status] == code and code then return status end
@@ -43,12 +52,13 @@ function Upload.outcome(result)
 end
 
 --- Envoie `files` ({ path, size, name }). `on_file(i, file)` est appelée avant chaque envoi, `on_done`
---- une fois avec le bilan : { added, present, restored, removed = nombres, failed = { { file, result } },
+--- une fois avec le bilan : { added, present, restored, removed = nombres, failed = { { file, result } } (`result` :
+--- réponse du serveur, `unreadable`, `rar`, ou `no_cbz` si le serveur est antérieur aux CBZ),
 --- left = livres non envoyés, interrupted = vrai si annulé, stopped = vrai si arrêté, result }.
 --- `force` : remettre aussi les livres supprimés d'Elzevir. Renvoie une fonction qui interrompt.
 function Upload.start(files, account, on_file, on_done, force)
     local report = { added = 0, present = 0, restored = 0, removed = 0, failed = {}, left = 0 }
-    local current, cancel_task
+    local current, cancel_task, no_cbz
 
     local function finish(left)
         report.left = left
@@ -59,6 +69,11 @@ function Upload.start(files, account, on_file, on_done, force)
     local function sendNext(i)
         local file = files[i]
         if not file then return finish(0) end
+        local is_cbz = Formats.of(file.name).id == "cbz"
+        if is_cbz and no_cbz then
+            table.insert(report.failed, { file = file, result = no_cbz })
+            return sendNext(i + 1)
+        end
         current = i
         on_file(i, file)
         cancel_task = Task.run(function() return send(file, account, force) end, function(result)
@@ -67,6 +82,10 @@ function Upload.start(files, account, on_file, on_done, force)
                 report.stopped, report.result = true, result
                 return finish(#files - i + 1)
             elseif outcome == "failed" then
+                if is_cbz and result.code == 415 then
+                    result.no_cbz = true
+                    no_cbz = result
+                end
                 table.insert(report.failed, { file = file, result = result })
             else
                 report[outcome] = report[outcome] + 1

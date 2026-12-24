@@ -55,7 +55,15 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
   6. Veille courte puis longue, couvercle, bouton, pendant un téléchargement ; mise en veille non retardée.
   7. « À l'extinction », Wi-Fi allumé : l'inventaire a-t-il le temps de partir ?
   8. Batterie : une nuit avec « Toutes les 1 h » (rien ne doit se passer en veille).
-- **Accusés de réception** (1.1.1) : « Synchroniser maintenant », Wi-Fi coupé pendant un téléchargement, puis rétabli. Le livre
+- **Accusés de réception** (1.2.0) : « Synchroniser maintenant », Wi-Fi coupé pendant un téléchargement, puis rétabli. Le livre
   reste marqué, arrive à la synchro suivante, puis est démarqué.
+- **CBZ** (1.2.0), avec un fichier d'environ 300 Mo :
+  1. « Synchroniser maintenant » : durée, écran qui se met en veille ou non pendant l'attente, Wi-Fi qui tient.
+  2. Synchronisation automatique du même fichier, en lisant un autre livre : les pages se tournent normalement.
+  3. Ouverture et temps de tourne ; couverture dans la bibliothèque ; mémoire (`crash.log`).
+  4. Progression : quitter à une page, la retrouver dans Elzevir, puis l'inverse depuis une autre liseuse.
+  5. « Envoyer les livres absents du serveur », en HTTPS à travers le proxy : au-delà de 60 secondes.
+  6. Fiches : titre, auteur, série et tome d'un CBZ dans la bibliothèque et l'accueil de SimpleUI, sans redémarrer ; CBZ déjà
+     présents, quelques secondes après la mise à jour ; un titre modifié à la main reste après un nouvel envoi.
 - Le reste est listé dans [`README.fr.md`](README.fr.md), « Limites connues », et dans le journal de
   [`VERSIONS.md`](../VERSIONS.md) § 5.

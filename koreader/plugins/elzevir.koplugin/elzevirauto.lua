@@ -28,7 +28,8 @@ local MIN_GAP_S = 10 * 60      -- entre deux synchronisations automatiques
 local START_DELAY_S = 10       -- laisser s'ouvrir l'accueil ou le livre
 local WAKE_DELAY_S = 5         -- kosync se connecte une seconde après le réveil : utiliser son Wi-Fi
 local RETRY_S = 20             -- autre travail en cours
-local MAX_DURATION_S = 15 * 60
+local LAST_BOOK_S = 15 * 60    -- au-delà, plus de nouveau livre ; celui en cours se termine
+local MAX_DURATION_S = 60 * 60 -- 300 Mo à 0,7 Mbit/s, comme l'accepte le serveur pour un envoi
 local SLEEP_DURATION_S = 4     -- mise en veille retardée d'autant au plus
 
 local Auto = { HOURS = { 0, 1, 3, 6, 12, 24 } }
@@ -125,7 +126,7 @@ local function finish(result, details)
     logger.info("elzevir: synchronisation automatique :", result, details.books or 0, "livre(s)")
     save("auto_last", last)
     if complete then setDue(false) elseif finished.inventory_only or suspended then setDue(true) end
-    if (details.books or 0) > 0 then Library.refresh() end
+    if (details.books or 0) > 0 then Library.refresh() elseif complete then Library.updateCards() end
     Wifi.release(noteWifi)
     schedule()
 end
@@ -140,10 +141,11 @@ end
 
 local function resultOf(outcome)
     if not outcome then return "crashed" end
-    if outcome.catalog and outcome.received and not outcome.cut then return "done" end
+    if outcome.catalog and outcome.received and not outcome.cut and not outcome.late then return "done" end
     if outcome.failure == "folder" then return "noFolder" end
     if outcome.code == 401 then return "refused" end
     if not outcome.code and not outcome.failure and not outcome.catalog then return "unreachable" end
+    if outcome.late and outcome.received and not outcome.cut then return "timeout" end
     return "incomplete"
 end
 
@@ -152,6 +154,7 @@ local function work(job)
     if run.inventory_only then
         UIManager:scheduleIn(SLEEP_DURATION_S, Auto.stop, "interrupted")
     else
+        job.deadline = os.time() + LAST_BOOK_S
         UIManager:scheduleIn(MAX_DURATION_S, Auto.stop)
     end
     run.cancel = Task.run(function() return Download.run(job) end, function(outcome)

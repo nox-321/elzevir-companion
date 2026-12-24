@@ -6,7 +6,7 @@ COMMENT ÇA MARCHE
   · Le navigateur OPDS de KOReader fournit la liste et les noms de fichiers, comme « Synchroniser maintenant » ;
     il n'affiche rien ici. Le téléchargement, lui, est fait par le module : celui de KOReader écrit directement
     dans le fichier final, et une coupure y laisserait un livre tronqué.
-  · Un livre est écrit dans `.elzevir.part`, puis renommé une fois complet.
+  · Un livre est écrit au fil de l'eau dans `.elzevir.part`, puis renommé une fois complet. Coupé, il est repris du début.
   · Seul le catalogue Elzevir est lu : les autres renverraient chaque fois leurs derniers livres.
   · L'en-tête `X-Elzevir-Ack` demande au serveur d'attendre l'accusé de réception (`elzevirreceipt.lua`) pour
     démarquer le livre : une coupure, même à la toute fin, le laisse marqué.
@@ -15,10 +15,12 @@ COMMENT ÇA MARCHE
 
 local ffiUtil = require("ffi/util")
 local http = require("socket.http")
+local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local socket = require("socket")
 local socketutil = require("socketutil")
 
+local Cards = require("elzevircards")
 local Inventory = require("elzevirinventory")
 local Receipt = require("elzevirreceipt")
 
@@ -62,6 +64,7 @@ function Download.fetch(item, dir, account)
     if written then ffiUtil.fsyncOpenedFile(file) end
     written = file:close() and written
 
+    if lfs.attributes(item.file, "mode") ~= "file" then Cards.forget(item.file) end
     local expected = ok and type(headers) == "table" and tonumber(headers["content-length"])
     if ok and code == 200 and written and size > 0 and (not expected or expected == size)
             and os.rename(part, item.file) then
@@ -103,8 +106,9 @@ local function silence()
     UIManager.forceRePaint = function() end
 end
 
---- `job` : { server, settings (du plugin OPDS), account, identity, open_file, inventory_only }.
---- Renvoie { books = arrivés, left = restant à télécharger, cut = au moins un échec, catalog = lu ou non,
+--- `job` : { server, settings (du plugin OPDS), account, identity, open_file, inventory_only, deadline = heure après
+--- laquelle aucun livre n'est plus commencé (nil : sans limite) }.
+--- Renvoie { books = arrivés, left = restant à télécharger, cut = au moins un échec, late = arrêté par `deadline`, catalog = lu ou non,
 --- received = inventaire reçu, code et failure = voir `Inventory.send` }.
 function Download.run(job)
     silence()
@@ -120,6 +124,9 @@ function Download.run(job)
             -- Remplacer le livre ouvert gênerait la lecture : il reste marqué, et viendra plus tard.
             if job.inventory_only or item.file == job.open_file then
                 result.left = result.left + 1
+            elseif job.deadline and os.time() >= job.deadline then
+                result.left = result.left + 1
+                result.late = true
             elseif Download.fetch(item, dir, job.account) then
                 result.books = result.books + 1
             else
