@@ -13,6 +13,7 @@ return {
     ["button.keep"] = "Keep",
     ["button.remove"] = "Remove",
     ["button.restore"] = "Restore",
+    ["button.save"] = "Save",
     ["button.show"] = "Show",
 
     -- Dates
@@ -39,6 +40,7 @@ return {
     ["menu.inventory"] = "Send inventory",
     ["menu.import"] = "Send books missing from the server",
     ["menu.setup"] = "Set up Elzevir",
+    ["menu.name"] = "E-reader name: {name}",
     ["menu.topbar"] = "Top bar while reading",
     ["menu.oldPatches"] = "Remove the old patches",
     ["menu.backup"] = "Back up settings",
@@ -126,6 +128,13 @@ return {
     ["server.backupNotFound"] = "Backup not found, or this version of Elzevir is too old.",
     ["server.failed"] = "Failed: the server responded with {status}.",
 
+    -- E-reader name
+    ["name.title"] = "E-reader name",
+    ["name.description"] = "Tells your e-readers' backups and inventories apart in Elzevir. {max} characters at most; empty: the model.",
+    ["name.tooLong"] = "E-reader name too long: {max} characters at most.",
+    ["name.done"] = "E-reader name: {name}\n\nElzevir will show it after the next sync or backup.",
+    ["name.failed"] = "E-reader name not saved: storage full or read-only?",
+
     -- Backup
     ["backup.running"] = "Backing up settings…",
     ["backup.done"] = "Settings backed up to Elzevir.",
@@ -140,6 +149,12 @@ return {
     ["restore.none"] = "No backups on Elzevir.",
     ["restore.unreadable"] = "Unreadable backup: nothing was changed.",
     ["restore.confirm"] = "Restore this backup?\n\n{backup}\n\nThe current KOReader and SimpleUI settings will be replaced; a copy is kept on the e-reader. Books, progress, passwords and Wi-Fi do not change.",
+    ["restore.own"] = "This e-reader",
+    ["restore.others"] = "Other e-readers",
+    ["restore.unidentified"] = "unidentified",
+    ["restore.otherDevice"] = "WARNING: this backup comes from another e-reader, “{name}”.",
+    ["restore.unknownDevice"] = "WARNING: this backup comes from an unidentified e-reader, “{name}”. It may not be this one.",
+    ["restore.displayKept"] = "Different or unknown model: this e-reader's screen density (DPI) and front light will not change.",
     ["restore.otherVersion"] = "WARNING: this backup was made with another version of KOReader.",
     ["restore.willRestart"] = "KOReader will restart.",
     ["restore.copyFailed"] = "The current settings could not be copied (storage full?). Nothing was changed.",
@@ -154,7 +169,8 @@ return {
     ["setup.address"] = "Address",
     ["setup.username"] = "Username",
     ["setup.password"] = "Password",
-    ["setup.missingField"] = "Fill in all three fields: address, username and password.",
+    ["setup.deviceName"] = "E-reader name",
+    ["setup.missingField"] = "Fill in the address, username and password.",
     ["setup.invalidAddress"] = "Invalid address.\n\nExample: {example}",
     ["setup.insecureAddress"] = "http:// address: the password will travel unencrypted over the network.\n\nUnless configured otherwise, Elzevir also refuses the catalog and progress sync without HTTPS.",
 
@@ -176,6 +192,7 @@ return {
     ["setup.catalogUpdated"] = "OPDS catalog “{title}”: updated.",
     ["setup.catalogAdded"] = "OPDS catalog “{title}”: added.",
     ["setup.othersDeleted"] = "Other catalogs deleted: {count}.",
+    ["setup.name"] = "E-reader name: {name}",
     ["setup.syncFolder"] = "Sync folder: {folder}",
     ["setup.syncFolderMissing"] = "Sync folder: {folder} (NOT FOUND: choose it in the OPDS catalog menu)",
     ["setup.generatingKey"] = "Generating the sync key…",

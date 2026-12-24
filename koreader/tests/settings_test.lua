@@ -50,9 +50,26 @@ Settings.merge(reader, disabled, { plugins_disabled = { elzevir = true, calibre 
 check("module désactivé ici le reste", disabled.plugins_disabled.ssh == true and disabled.plugins_disabled.calibre == true)
 check("Elzevir jamais désactivé par une restauration", disabled.plugins_disabled.elzevir == nil)
 
-local elzevir = Settings.filter(files["settings/elzevir"], { topbar = false, simple_mode = true, keep_patches = true, last_backup = 1 })
+local elzevir = Settings.filter(files["settings/elzevir"], { topbar = false, simple_mode = true, keep_patches = true, last_backup = 1,
+    device_id = "0123", device_name = "Salon" })
 check("barre du haut et mode simple sauvegardés", elzevir.topbar == false and elzevir.simple_mode == true)
 check("état propre à la liseuse écarté", elzevir.keep_patches == nil and elzevir.last_backup == nil)
+check("identifiant et nom de la liseuse écartés", elzevir.device_id == nil and elzevir.device_name == nil)
+
+-- Sauvegarde d'un autre modèle : écran et éclairage gardés, le reste appliqué.
+local function display()
+    return { screen_dpi = 300, custom_screen_dpi = 310, frontlight_intensity = 5, is_frontlight_on = true, night_mode = true }
+end
+local received = function() return { screen_dpi = 200, frontlight_warmth = 9, is_frontlight_on = false, language = "en" } end
+local kept_display = display()
+Settings.merge(reader, kept_display, received(), true)
+check("écran et éclairage gardés", kept_display.screen_dpi == 300 and kept_display.custom_screen_dpi == 310
+    and kept_display.frontlight_intensity == 5 and kept_display.is_frontlight_on == true and kept_display.frontlight_warmth == nil)
+check("autres réglages appliqués", kept_display.language == "en" and kept_display.night_mode == nil)
+local replaced = display()
+Settings.merge(reader, replaced, received())
+check("même modèle : tout est appliqué", replaced.screen_dpi == 200 and replaced.custom_screen_dpi == nil
+    and replaced.frontlight_intensity == nil and replaced.is_frontlight_on == false and replaced.frontlight_warmth == 9)
 
 print(failures == 0 and "tri des réglages : OK" or (failures .. " échec(s)"))
 os.exit(failures == 0 and 0 or 1)

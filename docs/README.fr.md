@@ -45,6 +45,7 @@ C'est précisément ce que remplace la barre du haut du plugin Elzevir (§ 2).
 - **Synchroniser** : télécharge les livres marqués « Envoyer à la liseuse », depuis le menu ou un onglet de SimpleUI.
 - **Inventaire** : signale à Elzevir les livres réellement présents sur la liseuse.
 - **Envoyer les livres absents du serveur** : ajoute à Elzevir les EPUB choisis dans une liste.
+- **Nom de la liseuse** : distingue plusieurs liseuses dans Elzevir, même du même modèle.
 - **Barre du haut en lecture** : titre et heure, sans trait.
 - **Mode simple** : des menus courts, les mêmes dans la bibliothèque et en lecture.
 - **Sauvegarde des réglages** de KOReader et de SimpleUI sur Elzevir, et restauration.
@@ -153,7 +154,8 @@ l'inventaire, puis liste les EPUB du dossier de synchronisation qu'Elzevir ne co
 
 ### Configurer Elzevir
 
-Saisir l'adresse (`https://` est ajouté s'il manque), l'identifiant et le mot de passe, puis **Configurer**.
+Saisir l'adresse (`https://` est ajouté s'il manque), l'identifiant, le mot de passe et, au
+besoin, le nom de la liseuse (son modèle par défaut), puis **Configurer**.
 
 - La **clé de synchronisation est remplacée** : les autres liseuses doivent être reconfigurées. C'est demandé avant.
 - Les autres catalogues OPDS sont gardés, sauf demande contraire. Une liseuse neuve en contient six, fournis par
@@ -166,6 +168,19 @@ Saisir l'adresse (`https://` est ajouté s'il manque), l'identifiant et le mot d
 Retrouver les anciens catalogues : KOReader fermé, remplacer `settings/opds.lua` par
 `settings/opds.lua.avant-elzevir`. Cette copie date de la première configuration et n'est jamais écrasée.
 
+### Nom de la liseuse
+
+Outils → Elzevir → **Nom de la liseuse** : 40 caractères au plus ; vide, le modèle est repris.
+
+- Le nom se change sur la liseuse seulement. Elzevir l'applique à toutes ses données au prochain envoi (inventaire ou
+  sauvegarde).
+- Deux liseuses peuvent porter le même nom : un identifiant tiré au hasard les distingue. Il est gardé avec le nom dans
+  `settings/elzevir.lua`, et n'est ni sauvegardé, ni changé par une restauration.
+- **Ne pas copier `settings/elzevir.lua` vers une autre liseuse** : les deux passeraient pour la même. Si c'est fait,
+  supprimer ce fichier sur l'une des deux, KOReader fermé.
+- Un serveur Elzevir plus ancien refuse ces champs : l'envoi est refait sans eux, et les liseuses y restent distinguées
+  par leur modèle seulement.
+
 ### Mode simple
 
 Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu supérieur n'a plus que ces onglets :
@@ -173,7 +188,7 @@ Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu sup
 | Onglet | Contenu |
 |---|---|
 | Livre (en lecture) | Table des matières, Aller à la page, Rechercher dans le livre, Signets, Retour à la bibliothèque |
-| Elzevir | Synchroniser maintenant, Envoyer l'inventaire, Envoyer les livres absents du serveur, Configurer Elzevir, Barre du haut en lecture, Sauvegarder les réglages, Restaurer une sauvegarde, Dernière sauvegarde |
+| Elzevir | Synchroniser maintenant, Envoyer l'inventaire, Envoyer les livres absents du serveur, Configurer Elzevir, Nom de la liseuse, Barre du haut en lecture, Sauvegarder les réglages, Restaurer une sauvegarde, Dernière sauvegarde |
 | Appareil | Wi-Fi, Lumière, Mode nuit, Veille, Redémarrer KOReader, Éteindre |
 | Avancé | Réglages de SimpleUI, Dictionnaires, Modules, Mises à jour, **Afficher tous les menus** |
 
@@ -198,6 +213,10 @@ Utilise l'identifiant et le mot de passe du catalogue OPDS Elzevir ; il faut un 
   veille ou de fond, icônes et citations ajoutées, boutons de SimpleUI qui lancent une fonction d'un plugin.
 - **Restaurer** remplace ces réglages et redémarre KOReader. Un réglage absent de la sauvegarde reprend sa valeur par
   défaut. Un plugin désactivé sur la liseuse le reste.
+- La liste montre d'abord **Cette liseuse**, puis **Autres liseuses**. Avant de restaurer la sauvegarde d'une autre
+  liseuse, ou d'une liseuse non identifiée (envoyée par un ancien module), la confirmation la nomme.
+- **Modèle différent ou inconnu** : la densité de l'écran (DPI) et l'éclairage de cette liseuse sont gardés. Même modèle :
+  tout est appliqué.
 - Sur une liseuse neuve : Configurer Elzevir d'abord, puis Restaurer une sauvegarde.
 - Avant de restaurer, les fichiers actuels sont copiés dans `settings/elzevir-avant-restauration/<date>/`. Ces copies
   restent sur la liseuse et **contiennent ses mots de passe éventuels** ; elles ne sont jamais effacées.
@@ -240,6 +259,8 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 | Inventaire | Parcours, empreintes et envoi dans un sous-processus, sans `Trapper` : un appui n'importe où l'annulerait. Empreintes gardées dans `settings/elzevir-inventaire.lua` (supprimable). Une liste vide passe par `json.util.InitArray`, sinon elle est écrite `{}`. |
 | Envoi des livres | Un sous-processus par livre (`elzevirtask.lua`), lu par morceaux de 16 Ko : la mémoire ne dépend pas de la taille. Le serveur peut refuser et couper avant la fin de l'envoi : lire quand même sa réponse (`step` de LuaSocket), sinon un « trop gros » passe pour une panne de réseau. Nom de fichier en `filename*` (RFC 5987), sinon les accents sont lus en latin-1. |
 | Rotation | `SetRotationMode` ne prévient que la fenêtre de KOReader : une liste plein écran doit se redessiner elle-même aux nouvelles dimensions. |
+| Fenêtre « Configurer Elzevir » | Quatre champs avec un intitulé chacun passent sous le clavier virtuel (1404×1872), boutons compris : l'identifiant et le mot de passe ont le leur dans le champ. |
+| Identifiant de la liseuse | Lu dans `/dev/urandom` : `random.uuid()` part de l'heure, et deux liseuses pourraient tirer le même. S'il ne peut pas être enregistré, l'envoi se fait sans identité. |
 | Session Elzevir | Cookie `elzevir_session` à renvoyer soi-même ; le serveur n'exige ni `Origin` ni autre en-tête que `Content-Type: application/json`. |
 
 ---

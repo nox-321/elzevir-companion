@@ -13,6 +13,7 @@ return {
     ["button.keep"] = "Garder",
     ["button.remove"] = "Retirer",
     ["button.restore"] = "Restaurer",
+    ["button.save"] = "Enregistrer",
     ["button.show"] = "Afficher",
 
     -- Dates
@@ -39,6 +40,7 @@ return {
     ["menu.inventory"] = "Envoyer l'inventaire",
     ["menu.import"] = "Envoyer les livres absents du serveur",
     ["menu.setup"] = "Configurer Elzevir",
+    ["menu.name"] = "Nom de la liseuse : {name}",
     ["menu.topbar"] = "Barre du haut en lecture",
     ["menu.oldPatches"] = "Retirer les anciens patchs",
     ["menu.backup"] = "Sauvegarder les réglages",
@@ -126,6 +128,13 @@ return {
     ["server.backupNotFound"] = "Sauvegarde introuvable, ou version d'Elzevir trop ancienne.",
     ["server.failed"] = "Échec : le serveur a répondu {status}.",
 
+    -- Nom de la liseuse
+    ["name.title"] = "Nom de la liseuse",
+    ["name.description"] = "Il distingue les sauvegardes et l'inventaire de vos liseuses dans Elzevir. {max} caractères au plus ; vide : le modèle.",
+    ["name.tooLong"] = "Nom de la liseuse trop long : {max} caractères au plus.",
+    ["name.done"] = "Nom de la liseuse : {name}\n\nElzevir l'affichera après la prochaine synchronisation ou sauvegarde.",
+    ["name.failed"] = "Nom de la liseuse non enregistré : mémoire pleine ou en lecture seule ?",
+
     -- Sauvegarde
     ["backup.running"] = "Sauvegarde des réglages…",
     ["backup.done"] = "Réglages sauvegardés sur Elzevir.",
@@ -140,6 +149,12 @@ return {
     ["restore.none"] = "Aucune sauvegarde sur Elzevir.",
     ["restore.unreadable"] = "Sauvegarde illisible : rien n'a été modifié.",
     ["restore.confirm"] = "Restaurer cette sauvegarde ?\n\n{backup}\n\nLes réglages actuels de KOReader et de SimpleUI seront remplacés ; une copie en est gardée sur la liseuse. Livres, progression, mots de passe et Wi-Fi ne changent pas.",
+    ["restore.own"] = "Cette liseuse",
+    ["restore.others"] = "Autres liseuses",
+    ["restore.unidentified"] = "non identifiée",
+    ["restore.otherDevice"] = "ATTENTION : cette sauvegarde vient d'une autre liseuse, « {name} ».",
+    ["restore.unknownDevice"] = "ATTENTION : cette sauvegarde vient d'une liseuse non identifiée, « {name} ». Ce n'est peut-être pas celle-ci.",
+    ["restore.displayKept"] = "Modèle différent ou inconnu : la densité de l'écran (DPI) et l'éclairage de cette liseuse ne changeront pas.",
     ["restore.otherVersion"] = "ATTENTION : sauvegarde faite avec une autre version de KOReader.",
     ["restore.willRestart"] = "KOReader redémarrera.",
     ["restore.copyFailed"] = "Copie des réglages actuels impossible (mémoire pleine ?). Rien n'a été modifié.",
@@ -154,7 +169,8 @@ return {
     ["setup.address"] = "Adresse",
     ["setup.username"] = "Identifiant",
     ["setup.password"] = "Mot de passe",
-    ["setup.missingField"] = "Remplir les trois champs : adresse, identifiant et mot de passe.",
+    ["setup.deviceName"] = "Nom de la liseuse",
+    ["setup.missingField"] = "Remplir l'adresse, l'identifiant et le mot de passe.",
     ["setup.invalidAddress"] = "Adresse invalide.\n\nExemple : {example}",
     ["setup.insecureAddress"] = "Adresse en http:// : le mot de passe circulera en clair sur le réseau.\n\nSauf réglage contraire, Elzevir refuse aussi le catalogue et la progression sans HTTPS.",
 
@@ -176,6 +192,7 @@ return {
     ["setup.catalogUpdated"] = "Catalogue OPDS « {title} » : mis à jour.",
     ["setup.catalogAdded"] = "Catalogue OPDS « {title} » : ajouté.",
     ["setup.othersDeleted"] = "Autres catalogues supprimés : {count}.",
+    ["setup.name"] = "Nom de la liseuse : {name}",
     ["setup.syncFolder"] = "Dossier de synchronisation : {folder}",
     ["setup.syncFolderMissing"] = "Dossier de synchronisation : {folder} (INTROUVABLE : le choisir dans le menu du catalogue OPDS)",
     ["setup.generatingKey"] = "Génération de la clé de synchronisation…",

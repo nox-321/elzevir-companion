@@ -13,7 +13,7 @@ Savoir quels livres sont **réellement** sur la liseuse, et non seulement « env
 ```
 
 - Empreinte : celle de la synchronisation de progression (`util.partialMD5`).
-- `device` : même nom que pour les sauvegardes (1 à 80 caractères).
+- `device` : même nom que pour les sauvegardes (1 à 80 caractères). Identité de la liseuse : [`SPEC-LISEUSES.md`](SPEC-LISEUSES.md) §3.
 - 5 000 empreintes et 1 Mo au plus. Liste vide admise (liseuse vidée). Doublons ignorés.
 - Chaque envoi **remplace** l'inventaire précédent de cette liseuse, pour ce compte. 20 liseuses au plus par compte.
 - Réponse `200` : `{ "received": 12, "matched": 10, "unknown": 2 }`.

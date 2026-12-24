@@ -34,7 +34,7 @@ function util.partialMD5(path)
     return not path:find("abîmé") and "md5:" .. path:match("[^/]+$") or nil
 end
 
-for _, name in ipairs{ "datastorage", "luasettings", "ui/uimanager", "ffi/util", "json", "logger", "elzevirnet" } do
+for _, name in ipairs{ "datastorage", "luasettings", "ui/uimanager", "ffi/util", "json", "logger", "elzevirnet", "elzevirdevice" } do
     package.loaded[name] = {}
 end
 package.loaded["libs/libkoreader-lfs"], package.loaded["util"] = lfs, util

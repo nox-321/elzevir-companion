@@ -34,7 +34,8 @@ sont pas sauvegardés (ils viennent du projet).
 
 - `files` : 1 à 40 entrées ; nom `^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*(/[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*){0,2}$`,
   120 caractères au plus (donc ni `..`, ni chemin absolu) ; valeur : objet JSON, imbrication 32 au plus.
-- `device` : 1 à 80 caractères ; `koreader_version` : 1 à 40. Aucun autre champ à la racine.
+- `device` : 1 à 80 caractères ; `koreader_version` : 1 à 40. Aucun autre champ à la racine, sauf l'identité de la
+  liseuse ([`SPEC-LISEUSES.md`](SPEC-LISEUSES.md) §3).
 - Corps : **1 Mo** au plus (413 au-delà).
 
 ### 2.3 Routes

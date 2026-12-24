@@ -15,6 +15,7 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
     (`elzevirmenu.lua`) ;
   · sauvegarde et restauration des réglages sur Elzevir (`elzevirbackup.lua`, et la liste de ce
     qui peut voyager dans `elzevirsettings.lua`) ;
+  · identifiant et nom de la liseuse, joints aux sauvegardes et à l'inventaire (`elzevirdevice.lua`) ;
   · textes dans la langue de KOReader (`elzevirlang.lua`, un fichier par langue dans `elzevirlocales`).
 
 La synchronisation et la barre du haut étaient des patchs utilisateur ; `elzevirpatches.lua` repère
@@ -67,6 +68,7 @@ local ConfirmBox = need("ui/widget/confirmbox", "new")
 local DataStorage = need("datastorage", "getSettingsDir")
 local Device = need("device", "hasSeamlessWifiToggle", "canRestart")
 local Event = need("ui/event", "new")
+local InputDialog = need("ui/widget/inputdialog", "new")
 local InfoMessage = need("ui/widget/infomessage", "new")
 local LuaSettings = need("luasettings", "open", "flush")
 local Menu = need("ui/widget/menu", "new")
@@ -88,6 +90,7 @@ local Lang = need("elzevirlang", "t")
 local Net = need("elzevirnet", "request", "explain", "retryMinutes")
 local SimpleMenu = need("elzevirmenu", "capture", "enable")
 local Backup = need("elzevirbackup", "create", "apply")
+local Identity = need("elzevirdevice", "fields", "send")
 local Inventory = need("elzevirinventory", "start")
 local Import = need("elzevirimport", "choose", "send")
 local Patches = need("elzevirpatches", "list", "isRunning", "retire")
@@ -375,6 +378,10 @@ function Elzevir:addToMainMenu(menu_items)
             text = t("menu.setup"),
             callback = function() self:showWindow() end,
         } or nil,
+        elzevir_name = {
+            text_func = function() return t("menu.name", { name = Identity.name(self.state) }) end,
+            callback = function() self:rename() end,
+        },
         elzevir_topbar = {
             text = t("menu.topbar"),
             checked_func = function() return self.state:isTrue("topbar") end,
@@ -423,7 +430,7 @@ function Elzevir:addToMainMenu(menu_items)
 
     local sub_items = {}
     for _i, id in ipairs{ "elzevir_sync", "elzevir_inventory", "elzevir_import", "elzevir_setup",
-            "elzevir_topbar", "elzevir_backup", "elzevir_restore", "elzevir_last_backup", "elzevir_old_patches" } do
+            "elzevir_name", "elzevir_topbar", "elzevir_backup", "elzevir_restore", "elzevir_last_backup", "elzevir_old_patches" } do
         if entries[id] then table.insert(sub_items, entries[id]) end
     end
     sub_items[#sub_items].separator = true
@@ -500,6 +507,41 @@ function Elzevir:setSimpleMode(enabled)
     })
 end
 
+--- Nom de la liseuse
+
+-- Nom prêt à enregistrer ; nil, après un message, s'il est trop long.
+local function readName(input)
+    local name = Identity.cleanName(input)
+    if not name then message(t("name.tooLong", { max = Identity.MAX_NAME })) end
+    return name
+end
+
+function Elzevir:rename()
+    local dialog
+    local function submit()
+        local name = readName(dialog:getInputText())
+        if not name then return end
+        if not Identity.setName(self.state, name) then return message(t("name.failed")) end
+        UIManager:close(dialog)
+        message(t("name.done", { name = name }))
+    end
+    dialog = InputDialog:new{
+        title = t("name.title"),
+        description = t("name.description", { max = Identity.MAX_NAME }),
+        input = Identity.name(self.state),
+        input_hint = Identity.model(),
+        enter_callback = submit,
+        buttons = {
+            {
+                { text = t("button.cancel"), id = "close", callback = function() UIManager:close(dialog) end },
+                { text = t("button.save"), callback = submit },
+            },
+        },
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
 --- Sauvegarde et restauration
 
 -- Compte Elzevir enregistré pour le catalogue OPDS ; nil s'il n'y en a pas.
@@ -553,13 +595,15 @@ function Elzevir:backup()
         UIManager:broadcastEvent(Event:new("FlushSettings"))
         local code, data, headers, refused
         local ok, failure = pcall(busy, t("backup.running"), function()
-            local body, problem, cause = Backup.create(self.state)
-            if not body then
+            local document, problem
+            document, refused = Backup.create(self.state)
+            code, data, headers = Identity.send(Identity.fields(self.state), function(fields)
+                local body, text, cause = Backup.encode(document, fields)
+                if body then return callBackups(account, "POST", "", body) end
                 if cause then logger.warn("elzevir: sauvegarde impossible", cause) end
-                return problem
-            end
-            refused = problem
-            code, data, headers = callBackups(account, "POST", "", body)
+                problem = text
+            end)
+            return problem
         end)
         if not ok then
             logger.warn("elzevir: sauvegarde interrompue", failure)
@@ -574,26 +618,41 @@ function Elzevir:backup()
     end)
 end
 
+-- « Salon (InkPad 4) », « InkPad 4 (non identifiée) ».
+local function originLabel(origin)
+    local detail = not origin.identified and t("restore.unidentified") or origin.model
+    return detail and origin.name .. " (" .. detail .. ")" or origin.name
+end
+
 function Elzevir:chooseBackup()
     self:withAccount(function(account)
         local code, data, headers = busy(t("restore.loadingList"), function()
             return callBackups(account, "GET", "")
         end)
         if code ~= 200 or not data then return message(Net.explain(code, data, headers)) end
-        local items, menu = {}, nil
+        local own_id = Identity.id(self.state)
+        local own, others, menu = {}, {}, nil
         for _i, backup in ipairs(data) do
             if type(backup) == "table" and type(backup.id) == "number" and type(backup.created_at) == "number" then
-                local label = formatDate(backup.created_at, true) .. " — " .. tostring(backup.device):sub(1, 80)
-                table.insert(items, {
+                local origin = Identity.origin(backup, own_id)
+                local label = formatDate(backup.created_at, true) .. " — " .. originLabel(origin)
+                table.insert(origin.own and own or others, {
                     text = label,
                     mandatory = tostring(backup.koreader_version):sub(1, 40),
                     callback = function()
-                        self:confirmRestore(account, backup.id, label, function() UIManager:close(menu) end)
+                        self:confirmRestore(account, backup.id, label, origin, function() UIManager:close(menu) end)
                     end,
                 })
             end
         end
-        if #items == 0 then return message(t("restore.none")) end
+        if #own + #others == 0 then return message(t("restore.none")) end
+        local items = {}
+        for _i, section in ipairs{ { "restore.own", own }, { "restore.others", others } } do
+            if #section[2] > 0 then
+                table.insert(items, { text = t(section[1]), bold = true, select_enabled = false })
+                for _j, item in ipairs(section[2]) do table.insert(items, item) end
+            end
+        end
         menu = Menu:new{
             title = t("menu.restore"),
             item_table = items,
@@ -606,7 +665,8 @@ function Elzevir:chooseBackup()
     end)
 end
 
-function Elzevir:confirmRestore(account, id, label, close_list)
+-- `origin` : voir `Identity.origin`.
+function Elzevir:confirmRestore(account, id, label, origin, close_list)
     local code, document, headers = busy(t("restore.loadingOne"), function()
         return callBackups(account, "GET", string.format("/%d", id))
     end)
@@ -615,6 +675,11 @@ function Elzevir:confirmRestore(account, id, label, close_list)
     if not ok or not plan then return message(t("restore.unreadable")) end
 
     local paragraphs = { t("restore.confirm", { backup = label }) }
+    if not origin.own then
+        table.insert(paragraphs, t(origin.identified and "restore.otherDevice" or "restore.unknownDevice",
+            { name = origin.name }))
+    end
+    if not origin.same_model then table.insert(paragraphs, t("restore.displayKept")) end
     if document.koreader_version ~= require("version"):getCurrentRevision() then
         table.insert(paragraphs, t("restore.otherVersion"))
     end
@@ -631,7 +696,7 @@ function Elzevir:confirmRestore(account, id, label, close_list)
             end
             close_list()
             self.ui.menu:exitOrRestart(function()
-                local applied, failed = pcall(Backup.apply, plan, self.state)
+                local applied, failed = pcall(Backup.apply, plan, self.state, not origin.same_model)
                 if not applied then logger.warn("elzevir: restauration interrompue", failed) end
                 -- Pas de texte traduit ici : la langue peut changer avec les réglages.
                 self.state:saveSetting("restored", {
@@ -687,7 +752,7 @@ end
 function Elzevir:sendInventoryQuietly()
     local account = self:account()
     if not account then return end
-    Inventory.start(self:syncFolder(), account, Backup.deviceName(), function(result)
+    Inventory.start(self:syncFolder(), account, Identity.fields(self.state), function(result)
         if result.code ~= 200 then
             logger.info("elzevir: inventaire non envoyé :", result.failure or result.code or "pas de réponse")
         end
@@ -704,7 +769,7 @@ function Elzevir:withInventory(callback)
         }
         UIManager:show(info)
         UIManager:forceRePaint()
-        cancel = Inventory.start(self:syncFolder(), account, Backup.deviceName(), function(result)
+        cancel = Inventory.start(self:syncFolder(), account, Identity.fields(self.state), function(result)
             cancel = nil
             UIManager:close(info)
             local code, data = result.code, result.data
@@ -772,6 +837,8 @@ function Elzevir:apply(account, session)
         return { t("setup.catalogFailed"), t("setup.keyUnchanged") }
     end
     local lines = { t(current and "setup.catalogUpdated" or "setup.catalogAdded", { title = CATALOG_TITLE }) }
+    local named = Identity.setName(self.state, account.device_name)
+    table.insert(lines, named and t("setup.name", { name = account.device_name }) or t("name.failed"))
     if delete_others then
         table.insert(lines, t("setup.othersDeleted", { count = #others }))
     end
@@ -840,7 +907,7 @@ function Elzevir:showWindow()
     end
 
     local function submit()
-        local address, username, password = unpack(dialog:getFields())
+        local address, username, password, name = unpack(dialog:getFields())
         username = util.trim(username)
         if util.trim(address) == "" or username == "" or password == "" then
             message(t("setup.missingField"))
@@ -851,6 +918,9 @@ function Elzevir:showWindow()
             message(t("setup.invalidAddress", { example = "https://elzevir.example" }))
             return
         end
+
+        account.device_name = readName(name)
+        if not account.device_name then return end
 
         local this_attempt = {}
         attempt = this_attempt
@@ -879,8 +949,10 @@ function Elzevir:showWindow()
         title = t("menu.setup"),
         fields = {
             { description = t("setup.address"), hint = "elzevir.example" },
-            { description = t("setup.username") },
-            { description = t("setup.password"), text_type = "password" },
+            -- Intitulés dans les champs : avec quatre au-dessus, le clavier couvrirait les boutons.
+            { hint = t("setup.username") },
+            { hint = t("setup.password"), text_type = "password" },
+            { description = t("setup.deviceName"), text = Identity.name(self.state), hint = Identity.model() },
         },
         -- Touche Entrée : champ suivant, puis validation.
         enter_callback = function()

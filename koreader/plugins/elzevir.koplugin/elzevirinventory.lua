@@ -19,6 +19,7 @@ local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local util = require("util")
 
+local Identity = require("elzevirdevice")
 local Net = require("elzevirnet")
 local Task = require("elzevirtask")
 
@@ -97,7 +98,7 @@ end
 
 -- Dans le sous-processus. Renvoie `failure` (« folder », « tooMany ») ou la réponse du serveur, avec
 -- dans `unknown_files` les livres absents de sa bibliothèque (nil si le serveur ne les indique pas).
-local function send(dir, account, device)
+local function send(dir, account, identity)
     local files, unreadable = Inventory.scan(dir)
     if not files then
         logger.warn("elzevir: inventaire non envoyé, dossier illisible :", unreadable)
@@ -115,10 +116,13 @@ local function send(dir, account, device)
     end
     if #books > MAX_BOOKS then return { failure = "tooMany" } end
 
-    -- `InitArray` : une table vide serait écrite `{}`, que le serveur refuse.
-    local body = json.encode{ format = FORMAT, device = device, books = json.util.InitArray(books) }
-    local code, data, headers = Net.request("PUT", account.address .. PATH, body,
-        { Authorization = Net.basicAuth(account.username, account.password) })
+    local code, data, headers = Identity.send(identity, function(fields)
+        -- `InitArray` : une table vide serait écrite `{}`, que le serveur refuse.
+        local document = { format = FORMAT, books = json.util.InitArray(books) }
+        for key, value in pairs(fields) do document[key] = value end
+        return Net.request("PUT", account.address .. PATH, json.encode(document),
+            { Authorization = Net.basicAuth(account.username, account.password) })
+    end)
     local unknown = code == 200 and data and data.unknown_books
     return {
         code = code,
@@ -130,11 +134,11 @@ end
 
 local running -- annule l'envoi en cours
 
---- Envoie l'inventaire sans attendre ; `callback` reçoit le résultat de `send`, ou {} en cas d'erreur.
+--- Envoie l'inventaire sans attendre, avec l'identité `identity` (`elzevirdevice.lua`) ; `callback` reçoit le résultat de `send`, ou {} en cas d'erreur.
 --- Un envoi encore en cours est abandonné : celui-ci est plus récent. Renvoie une fonction qui annule.
-function Inventory.start(dir, account, device, callback)
+function Inventory.start(dir, account, identity, callback)
     if running then running() end
-    running = Task.run(function() return send(dir, account, device) end, function(result)
+    running = Task.run(function() return send(dir, account, identity) end, function(result)
         callback(result or {})
     end)
     return running

@@ -192,6 +192,7 @@ local function classifyMenuOrder()
     return "table"
 end
 
+-- Ni l'identifiant ni le nom de la liseuse (`elzevirdevice.lua`) : ils sont à elle seule.
 local function classifyElzevir(key)
     if key == "simple_mode" or key == "topbar" then return "boolean" end
 end
@@ -252,6 +253,12 @@ local function isAcceptable(key, value, kind, has_actions)
     return isSafe(value, has_actions, 1)
 end
 
+-- Propres à un modèle : densité de l'écran et éclairage.
+local function isDisplay(key)
+    return key == "screen_dpi" or key == "custom_screen_dpi" or key == "is_frontlight_on"
+        or key:find("^frontlight_") ~= nil
+end
+
 local Settings = {
     READER = "settings.reader",
     SIMPLEUI = "settings/simpleui/sui_settings",
@@ -291,9 +298,17 @@ function Settings.filter(file, data)
 end
 
 --- Remplace dans `data`, sur place, la partie sauvegardable par `received`, déjà filtré. Un réglage
---- absent de la sauvegarde y avait sa valeur par défaut : il est effacé.
-function Settings.merge(file, data, received)
+--- absent de la sauvegarde y avait sa valeur par défaut : il est effacé. `keep_display` : ne toucher ni à
+--- l'écran ni à l'éclairage (sauvegarde d'un autre modèle).
+function Settings.merge(file, data, received, keep_display)
     local replaceable = Settings.filter(file, data)
+    if keep_display and file.name == Settings.READER then
+        for _i, settings in ipairs{ replaceable, received } do
+            for key in pairs(settings) do
+                if isDisplay(key) then settings[key] = nil end
+            end
+        end
+    end
     if received.plugins_disabled then received.plugins_disabled.elzevir = nil end
     -- Un module désactivé ici le reste.
     if type(replaceable.plugins_disabled) == "table" then

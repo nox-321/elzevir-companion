@@ -7,7 +7,6 @@ Un document reçu est une donnée : il n'est jamais exécuté. Il est décodé, 
 ]]
 
 local DataStorage = require("datastorage")
-local Device = require("device")
 local LuaSettings = require("luasettings")
 local Version = require("version")
 local dump = require("dump")
@@ -139,12 +138,7 @@ local function filter(file, data)
     return kept, refused
 end
 
---- Nom de la liseuse, le même pour les sauvegardes et l'inventaire.
-function Backup.deviceName()
-    return tostring(Device.model or "KOReader"):sub(1, 80)
-end
-
---- Document à envoyer (texte JSON) et nombre de réglages écartés ; nil et un message sinon.
+--- Document à envoyer, sans l'identité de la liseuse, et nombre de réglages écartés.
 --- `state` : réglages du plugin.
 function Backup.create(state)
     local files, refused = {}, 0
@@ -157,15 +151,22 @@ function Backup.create(state)
             if next(kept) then files[file.name] = encode(kept) end
         end
     end
-    local ok, body = pcall(json.encode, {
+    return {
         format = FORMAT,
-        device = Backup.deviceName(),
         koreader_version = tostring(Version:getCurrentRevision() or "?"):sub(1, 40),
         files = files,
-    })
+    }, refused
+end
+
+--- Texte JSON de ce document avec l'identité `fields` (`elzevirdevice.lua`) ; nil, un message et la cause sinon.
+function Backup.encode(document, fields)
+    local complete = {}
+    for key, value in pairs(document) do complete[key] = value end
+    for key, value in pairs(fields) do complete[key] = value end
+    local ok, body = pcall(json.encode, complete)
     if not ok then return nil, t("backup.notConvertible"), body end
     if #body > MAX_BODY then return nil, t("backup.tooLarge") end
-    return body, refused
+    return body
 end
 
 --- Partie utilisable d'un document reçu : nom de fichier → réglages triés. Nil si rien ne l'est.
@@ -215,15 +216,15 @@ end
 
 --- Écrit les réglages triés. À appeler écran fermé, juste avant de quitter : à la fermeture,
 --- KOReader enregistre encore ses réglages. Renvoie les noms des fichiers non écrits (« menus » pour ceux des menus).
---- `state` : réglages du plugin, que l'appelant enregistre.
-function Backup.apply(plan, state)
+--- `state` : réglages du plugin, que l'appelant enregistre. `keep_display` : voir `Settings.merge`.
+function Backup.apply(plan, state, keep_display)
     local failed = {}
     for _i, file in ipairs(Settings.FILES) do
         local received = plan[file.name]
         if received and file.name ~= Settings.ELZEVIR and not menuContext(file.name) then
             util.makePath((ffiUtil.dirname(dataPath(file.name))))
             local settings = open(file.name)
-            Settings.merge(file, settings.data, received)
+            Settings.merge(file, settings.data, received, keep_display)
             settings:flush()
             if not isSaved(settings) then table.insert(failed, file.name) end
         end
