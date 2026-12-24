@@ -83,6 +83,9 @@ return {
     ["sync.noFolder"] = "Sync folder not found.\n\nChoose it in the OPDS catalog menu.",
     ["sync.failed"] = "The sync failed.",
 
+    -- SimpleUI library
+    ["library.refresh"] = "Elzevir: refresh the library",
+
     -- Inventory
     ["inventory.running"] = "Sending inventory… (tap to cancel)",
     ["inventory.done"] = "Inventory sent to Elzevir.\n\nBooks on the e-reader: {received}\nRecognized: {matched}\nUnknown: {unknown}",

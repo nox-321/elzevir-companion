@@ -7,7 +7,7 @@ The KOReader plugin for [Elzevir](https://github.com/nox-321/elzevir), a self-ho
 ## Features
 
 - **Set up Elzevir**: enter the address, username and password once. The plugin adds the OPDS catalog, generates the sync key and turns on progress sync.
-- **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/nox-321/simpleui.koplugin).
+- **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin). The SimpleUI library then shows the new books, also after a download from KOReader's own OPDS catalog.
 - **Inventory**: after each sync, or from the menu, tells Elzevir which EPUBs are in the sync folder. Only fingerprints are sent, never titles or file names.
 - **Send missing books**: lists the EPUBs in the sync folder that Elzevir does not have and uploads the ones you tick. Never automatic; nothing on the e-reader is changed or deleted.
 - **Top bar while reading**: book title and time, with no separator line. Off by default.
@@ -68,6 +68,8 @@ git submodule update --init --recursive
 
 Then replace the `elzevir.koplugin` folder on the e-reader, or run the script again and copy its output, and restart KOReader. The plugin's settings are stored elsewhere and are kept.
 
+This repository used to pin a SimpleUI fork; it now uses the official SimpleUI. Update `elzevir.koplugin` first or at the same time: the plugin now refreshes the library itself. The **Sync** tab and the SimpleUI settings are kept. If the submodule was already cloned, run `git submodule sync` before `git submodule update`.
+
 If you used the former user patches `2-elzevir-sync.lua` and `2-elzevir-topbar.lua`, leave them in place: the plugin offers to retire them at startup.
 
 To move to another version of KOReader or SimpleUI, follow the procedure in `VERSIONS.md` §4.
@@ -105,6 +107,7 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 cd koreader
 luajit tests/i18n_test.lua
 luajit tests/inventory_test.lua
+luajit tests/library_test.lua
 luajit tests/settings_test.lua
 luajit tests/upload_test.lua
 ```
@@ -115,7 +118,7 @@ luajit tests/upload_test.lua
 |---|---|
 | `koreader/plugins/elzevir.koplugin/` | the plugin |
 | `koreader/tests/` | tests |
-| `upstream/simpleui.koplugin/` | submodule: SimpleUI fork |
+| `upstream/simpleui.koplugin/` | submodule: SimpleUI, unmodified |
 | `install.sh`, `install.ps1`, `install.bat` | assembly scripts, to be kept in step |
 | `VERSIONS.md` | pinned versions, update procedure, validation log (French) |
 

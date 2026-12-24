@@ -5,6 +5,7 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
     fenêtre ;
   · « Synchroniser » : téléchargement des livres marqués, depuis le menu ou la barre de SimpleUI
     (`elzevirsync.lua`) ;
+  · rafraîchissement de la bibliothèque de SimpleUI après un téléchargement (`elzevirlibrary.lua`) ;
   · inventaire : les livres présents sur la liseuse, signalés à Elzevir après chaque
     synchronisation ou depuis le menu (`elzevirinventory.lua`) ;
   · envoi à Elzevir des livres absents de sa bibliothèque, choisis dans une liste (`elzevirimport.lua`,
@@ -90,6 +91,7 @@ local Backup = need("elzevirbackup", "create", "apply")
 local Inventory = need("elzevirinventory", "start")
 local Import = need("elzevirimport", "choose", "send")
 local Patches = need("elzevirpatches", "list", "isRunning", "retire")
+local Library = need("elzevirlibrary", "install", "refresh")
 local Sync = need("elzevirsync", "execute", "registerBeforePlugins")
 local Topbar = need("elzevirtopbar", "attach", "start", "detach", "toggle")
 
@@ -326,6 +328,8 @@ end
 
 function Elzevir:init()
     self.can_configure = self:checkPlugins()
+    local installed, err = pcall(Library.install)
+    if not installed then logger.warn("elzevir: rafraîchissement de la bibliothèque non proposé", err) end
     if not Elzevir.state then
         Elzevir.state = LuaSettings:open(DataStorage:getSettingsDir() .. "/elzevir.lua")
     end
@@ -433,6 +437,12 @@ end
 
 function Elzevir:synchronize()
     Sync.execute()
+end
+
+-- Geste « Rafraîchir la bibliothèque ».
+function Elzevir:onElzevirRefreshLibrary()
+    Library.refresh()
+    return true
 end
 
 function Elzevir:toggleTopbar()

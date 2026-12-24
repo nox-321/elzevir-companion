@@ -31,6 +31,7 @@ local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local _ = require("gettext")
 
+local Library = require("elzevirlibrary")
 local t = require("elzevirlang").t
 
 local ACTION_ID = "elzevir_sync" -- enregistré dans la barre des utilisateurs : ne pas changer
@@ -94,8 +95,7 @@ local function forceSync(ui, opds, OPDSBrowser)
     if #opds.pending_syncs > 0 then
         Trapper:wrap(function()
             browser:downloadPendingSyncs()
-            -- Le téléchargement a lieu dans un sous-processus : SimpleUI n'en sait rien ici.
-            if ui.simpleui and ui.simpleui.refreshLibrary then ui.simpleui:refreshLibrary() end
+            Library.refresh()
             sendInventory(ui)
         end)
     else

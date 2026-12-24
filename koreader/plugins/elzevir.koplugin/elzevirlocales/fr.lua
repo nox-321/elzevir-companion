@@ -83,6 +83,9 @@ return {
     ["sync.noFolder"] = "Dossier de synchronisation absent.\n\nLe choisir dans le menu du catalogue OPDS.",
     ["sync.failed"] = "La synchronisation a échoué.",
 
+    -- Bibliothèque de SimpleUI
+    ["library.refresh"] = "Elzevir : rafraîchir la bibliothèque",
+
     -- Inventaire
     ["inventory.running"] = "Envoi de l'inventaire… (appuyer pour annuler)",
     ["inventory.done"] = "Inventaire envoyé à Elzevir.\n\nLivres sur la liseuse : {received}\nReconnus : {matched}\nInconnus : {unknown}",

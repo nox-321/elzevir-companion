@@ -4,29 +4,15 @@ Ce qui a été mesuré ou appris sur KOReader et SimpleUI, repris de l'état du 
 son propre dépôt. L'usage est décrit dans [`README.fr.md`](README.fr.md), les versions dans
 [`VERSIONS.md`](../VERSIONS.md).
 
-## 1. Rafraîchissement de la bibliothèque SimpleUI — à finir
+## 1. Rafraîchissement de la bibliothèque SimpleUI — fait dans le plugin
 
-**Problème** : après une synchro OPDS, les nouveaux fichiers arrivent sur la liseuse, mais la bibliothèque SimpleUI
-affichée ne les montre pas.
+SimpleUI ne montre pas d'elle-même les fichiers arrivés par OPDS. Le fork `cdb3a87` ne couvrait ni la synchro native ni
+l'accueil ouvert ; il est abandonné. `elzevirlibrary.lua` couvre « Synchroniser », la synchro native (normale ou forcée), la
+liste de téléchargements, le téléchargement à l'unité et l'accueil (vérifié le 2026-12-24 sur émulateur, captures sans
+repeinture forcée).
 
-Mesuré le 2026-12-23 sur KOReader `v2026.07.1` émulé, captures de l'écran sans repeinture forcée :
-
-| Cas | fork `cdb3a87` | avec le correctif proposé |
-|---|---|---|
-| Action « Simple UI: Refresh Library » (fichier ajouté, puis supprimé) | ✅ la vue se redessine | inchangé |
-| Onglet **Synchroniser** (notre plugin), bibliothèque affichée | ✅ | ✅ |
-| Téléchargement d'un livre à l'unité dans le catalogue OPDS | ✅ | ✅ |
-| **Synchro native** du catalogue OPDS (normale ou forcée) | ❌ **vue périmée**, même après un passage par l'accueil | ✅ |
-| Accueil affiché, module « Nouveaux livres » | ❌ à jour seulement à la réouverture de l'accueil | ✅ |
-
-**Cause** : la synchro native appelle `downloadFile` dans un **sous-processus** ; l'accroche de `cdb3a87` y rafraîchit
-une copie, sans effet sur l'écran. L'accroche se réinstalle aussi à chaque ouverture ou fermeture d'un livre.
-
-**Contournement** : l'onglet **Synchroniser**, ou l'action « Refresh Library » après une synchro native.
-
-**Reste à faire** : appliquer le correctif au fork (`main.lua` seul, testé sur une copie, **pas commité**), puis mettre à
-jour le pointeur du sous-module, `install.sh`, `install.ps1` et `VERSIONS.md`. Limite connue : « Télécharger des
-copies » (doublons) n'est pas suivi d'un rafraîchissement.
+Limite connue : « Écraser » et « Télécharger des copies » (doublons de la synchro native) passent par une fonction
+inaccessible du plugin OPDS et ne sont pas suivis d'un rafraîchissement ; le geste le fait.
 
 ## 2. Configuration manuelle de KOReader
 
@@ -51,7 +37,6 @@ copies » (doublons) n'est pas suivi d'un rafraîchissement.
 | Arbre de widgets | `WidgetContainer:paintTo` ne peint **que `self[1]`** : un enfant ajouté à `ReaderUI` n'est jamais dessiné. |
 | Chemins de modules | `ReaderView` = `apps/reader/modules/readerview` ; `require("ui/screen")` **n'existe pas** → `Device.screen`. |
 | Patchs utilisateur | préfixes `0`/`1` = très tôt, `2` = après UIManager, **`8`/`9` = avant fermeture** (un patch de test en `9-` ne s'exécute pas au démarrage). |
-| Sous-module | après un commit dans le fork, HEAD est détaché : `git checkout -B main` puis `git push origin main`, sinon le commit reste local. |
 
 Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), « Détails techniques ».
 

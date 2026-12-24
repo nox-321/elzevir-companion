@@ -23,7 +23,7 @@ $KoTag = 'v2026.07.1'
 $KoAsset = "koreader-pocketbook-$KoTag.zip"
 $KoSha256 = 'e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb'
 $KoUrl = "https://github.com/koreader/koreader/releases/download/$KoTag/$KoAsset"
-$SimpleUiCommit = 'cdb3a87'
+$SimpleUiCommit = 'b931143'
 
 $Root = $PSScriptRoot
 $Build = Join-Path $Root 'build'
@@ -108,7 +108,7 @@ if (-not (Test-Path -LiteralPath $Ko -PathType Container)) {
 }
 $OutPlugins = Join-Path $Ko 'plugins'
 
-# SimpleUI depuis le fork figé (sans le .git du sous-module)
+# SimpleUI au commit figé (sans le .git du sous-module)
 $OutSimpleUi = Join-Path $OutPlugins 'simpleui.koplugin'
 Remove-Tree $OutSimpleUi
 Copy-Item -LiteralPath $Submodule -Destination $OutSimpleUi -Recurse -Force
@@ -123,7 +123,7 @@ foreach ($dir in $PluginDirs) { Copy-Item -LiteralPath $dir.FullName -Destinatio
 Say ''
 Say "Arborescence prête : $Out"
 Say "  KOReader   $KoTag"
-Say "  SimpleUI   $SimpleUiCommit (fork nox-321)"
+Say "  SimpleUI   $SimpleUiCommit"
 Say "  Plugins    $(($PluginDirs | ForEach-Object { $_.Name }) -join ' ')"
 Say ''
 Say "Copier le CONTENU de $Out$([IO.Path]::DirectorySeparatorChar) sur la racine de la liseuse (fusion), puis :"

@@ -103,6 +103,20 @@ La barre accepte 6 onglets (4 avec la pagination dans la barre).
 - À 6 onglets, le libellé est tronqué (« Synchron… »).
 - Plugin désactivé ou supprimé : SimpleUI efface l'onglet au démarrage suivant ; il faudra le rajouter.
 
+### Rafraîchissement de la bibliothèque
+
+La bibliothèque et l'accueil de SimpleUI affichent les nouveaux livres dès la fin d'un téléchargement : « Synchroniser »,
+synchronisation native du catalogue OPDS, liste de téléchargements ou livre à l'unité.
+
+- À la demande (livre copié ou supprimé autrement) : le geste **Elzevir : rafraîchir la bibliothèque**, à choisir dans les
+  réglages des gestes, « Navigateur de fichiers ».
+- Après « Écraser » ou « Télécharger des copies » (fichiers en double de la synchronisation native), utiliser ce geste.
+
+**Venir du SimpleUI modifié (fork `nox-321`)** : copier le plugin Elzevir, puis remplacer le dossier `simpleui.koplugin` par
+la version officielle et redémarrer. L'onglet Synchroniser, les réglages et le geste « Refresh Library » déjà choisi sont
+conservés. Si l'ancien SimpleUI reste en place, rien ne casse et rien n'est fait en double, mais la synchronisation native
+ne rafraîchit pas la bibliothèque.
+
 ### Inventaire de la liseuse
 
 À la fin de chaque « Synchroniser », le plugin envoie à Elzevir les empreintes des EPUB du **dossier de synchronisation**,
@@ -211,6 +225,7 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 | Point | Ce qu'il faut savoir |
 |---|---|
 | **⚠ Onglet de SimpleUI** | SimpleUI efface de sa barre, **sur le disque aussi**, un onglet dont l'action est inconnue quand il démarre. L'action est donc enregistrée au premier appel de `PluginLoader:createPluginInstance` : tous les plugins sont chargés, aucun n'est créé. L'ordre de création suit le chemin du dossier : ne pas s'y fier. |
+| Rafraîchissement de SimpleUI | La synchro et la liste de téléchargements appellent `downloadFile` dans un **sous-processus** : y rafraîchir ne change rien à l'écran. Attendre dans le processus principal la fin de `downloadPendingSyncs` et de `downloadDownloadList`. L'accueil garde sa propre liste (`ScreenEngine.refreshScreen`). |
 | **⚠ Barre du haut : jamais `UIManager:show()`** | Un widget plein écran posé sur la pile capture toutes les entrées : KOReader devient inutilisable. La barre est un « view module » (`ReaderView:registerViewModule`), peint par le lecteur. |
 | Marge haute | Hauteur de la barre ajoutée dans le `setPageMargins` du livre ouvert, par où passe chaque changement de réglage : pas de cumul, rien d'écrit dans les réglages du livre. KOReader y a déjà posé sa propre version (cache des appels) : la remettre en partant, sinon la marge ne change plus. |
 | **⚠ Hauteur de la barre** | Mesurer le cadre, pas le `TopContainer` : sa taille est celle de l'écran, et crengine plafonne alors la marge à 1/3 de la hauteur. |
@@ -232,8 +247,8 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 ## Versions figées et assemblage
 
 Tout ce qui tourne sur la liseuse est épinglé dans **[`VERSIONS.md`](../VERSIONS.md)** : KOReader `v2026.07.1`
-(+ empreinte SHA-256 de l'archive officielle), SimpleUI au commit `cdb3a87` du **fork `nox-321`**
-(sous-module `upstream/simpleui.koplugin`), et le plugin de ce dépôt.
+(+ empreinte SHA-256 de l'archive officielle), SimpleUI au commit `b931143` du dépôt officiel
+`doctorhetfield-cmd` (sous-module `upstream/simpleui.koplugin`, non modifié), et le plugin de ce dépôt.
 
 Pour produire une arborescence prête à copier sur la liseuse, exactement à ces versions :
 
@@ -255,7 +270,7 @@ d'exécution de Windows et garde la fenêtre ouverte à la fin. `install.bat -Fo
 `install.sh`) retélécharge l'archive KOReader.
 
 Les deux scripts font la même chose : ils vérifient le commit du sous-module, téléchargent l'archive KOReader,
-**contrôlent son sha256**, puis assemblent dans `build/device/` : KOReader + SimpleUI du fork + notre plugin.
+**contrôlent son sha256**, puis assemblent dans `build/device/` : KOReader + SimpleUI + notre plugin.
 `build/` n'est pas versionné.
 
 ### Archive du plugin seul
