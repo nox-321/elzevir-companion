@@ -194,7 +194,8 @@ end
 
 -- Ni l'identifiant ni le nom de la liseuse (`elzevirdevice.lua`) : ils sont à elle seule.
 local function classifyElzevir(key)
-    if key == "simple_mode" or key == "topbar" then return "boolean" end
+    if key == "simple_mode" or key == "topbar" or key == "bottombar" or key == "sync_fonts" then return "boolean" end
+    if key == "bars" then return "table" end -- valeurs vérifiées à la lecture (`Bars.options`)
 end
 
 --- Examen des valeurs

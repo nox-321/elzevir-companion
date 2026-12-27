@@ -9,8 +9,9 @@ Everything the [README](../README.md) leaves out. Using the plugin day to day is
 - **Automatic sync**: Sync → **Configure sync**. See [below](#automatic-sync).
 - **Inventory**: after each sync, or from the menu, tells Elzevir which books (EPUB and CBZ) are in the sync folder. Only fingerprints are sent, never titles or file names.
 - **Highlights and reading time**: after the inventory, sends the highlights and notes of the books Elzevir has, and the time KOReader's reading statistics recorded per book and per day. Only what changed is sent, without a window. KOReader's files are only read. Plain bookmarks are ignored, and nothing is sent about reading time if the statistics are disabled. Highlights made with a very old KOReader are sent once the book has been opened again.
+- **Fonts**: after the books, installs the fonts uploaded in Elzevir. See [below](#fonts).
 - **Send missing books**: lists the books (EPUB and CBZ) in the sync folder that Elzevir does not have and uploads the ones you tick. Books deleted from Elzevir are listed separately, and only put back if you ask. Never automatic; nothing on the e-reader is changed or deleted.
-- **Top bar while reading**: book title and time, with no separator line. Off by default.
+- **Status bars while reading**: one at the top, one at the bottom, each with the items you choose. Off by default. See [below](#status-bars).
 - **Simple mode**: short menus, the same in the library and while reading. Reversible, and nothing is disabled.
 - **Settings backup**: saves the KOReader and SimpleUI settings to Elzevir and restores them. Passwords, keys, Wi-Fi networks, server addresses and folders are never sent. Before restoring, the plugin names the e-reader the backup comes from; if it is another model, or an unknown one, the screen density and front light are left alone.
 - **E-reader name**: tells several e-readers apart in Elzevir, even of the same model. Set it during setup, change it from the menu.
@@ -46,6 +47,35 @@ It downloads the flagged books and sends the inventory, in the background. It ne
 
 ⚠ Turning Wi-Fi on silently uses an undocumented PocketBook command (`netagent connect_silent`), [reported to work](https://github.com/szymonnogiec/koreader-pocketbook-wifi) on InkPad 4 and Verse, but not on InkPad Color 3. It has not been tested on the Vivlio InkPad 4 with this plugin. If it fails, the sync gives up without a message.
 
+## Fonts
+
+Fonts uploaded in Elzevir (Settings → E-reader → Fonts) are installed at each sync, manual or automatic, in `fonts/elzevir/` inside KOReader's folder. To stop, uncheck Sync → **Sync fonts**: the fonts already installed stay.
+
+- A new font can be used without restarting. The font menu lists it from the next book you open.
+- A font deleted from Elzevir is removed from the e-reader, only if the plugin installed it and the file has not changed since. KOReader keeps it in its menus until it restarts, which **Sync now** offers to do. Automatic sync says nothing.
+- A book that used a removed font opens with your default font. By itself, KOReader would pick the font that looks closest.
+- Before installing a font, the plugin opens it, lays out a page and draws its characters in a separate process. If that fails or takes more than a minute, the font is refused, and **Sync now** says so. It is tried again after a KOReader update, or once uploaded again.
+- The file name ends with the start of the file's fingerprint (`My-Font-97b981d39fab.ttf`): KOReader finds some of its own fonts by file name, and must not mistake yours for them.
+- `fonts/elzevir/elzevir.lua` lists what the plugin installed. Other files in that folder are left alone.
+
+## Status bars
+
+![Bottom status bar settings](../captures/status-bar.png)
+
+Elzevir → **Top status bar** and **Bottom status bar**. Each is turned on separately, and every setting applies at once to the open book.
+
+- **Items**, available in both bars, on the left, in the center or on the right: book title, chapter title, author, time, Wi-Fi icon (only while Wi-Fi is on), battery, page, progress in %, pages left in the chapter, time left in the chapter or the book. By default: title and time at the top, page and progress at the bottom. Text that is too long is cut with "…"; if there is still no room, the last items are left out.
+- **Look**: margin from the edge of the screen (0 to 100 pixels), text size, separator line and, at the bottom, a progress line with chapter marks.
+- **Gestures**, on the bar only, each of which can be turned off: a tap at the top opens KOReader's top menu; a tap at the bottom opens the reading settings or goes to the next page, whichever you choose (always forward in the book, also when read from right to left); a long-press at the bottom opens "Skim document". They come before KOReader's own corner gestures, but only on the strip taken by the bar.
+- **Hide or show the bars** with a gesture: KOReader's gesture settings → Reader → "Elzevir: show or hide the bars". The space stays reserved, so the text does not move.
+- **KOReader's own bars** are hidden while the matching Elzevir bar is on. Their settings are never changed: **Back to KOReader's bars**, or removing the plugin, brings them back as they were.
+- **PDFs and comics**: off unless you check "Also on PDFs and comics". The top bar then covers the top of the picture; the bottom one takes the place of KOReader's.
+- **Continuous scrolling** of EPUBs: KOReader's bars come back, because there is no margin to use and lines would be hidden.
+- Time left comes from KOReader's reading statistics: nothing shows if they are turned off.
+- The screen is refreshed for the time only when the minute changes. If a bar fails, it is removed, KOReader's comes back, and `crash.log` says why.
+
+These bars replace the top bar of earlier versions: if it was on, it stays, with the title in the center and the time on the right.
+
 ## Corrected books
 
 After a correction in Elzevir, flag the book again: its next sync **replaces the file already on the e-reader, under its current name**. Reading progress, annotations and "Book information" are kept, and the libraries of KOReader and SimpleUI show the new title. File names come from the catalog (author and title) when a book first arrives, and do not follow later corrections; Elzevir does not rename its own files either.
@@ -69,7 +99,7 @@ They follow the same path as EPUBs: sync, inventory, sending missing books, prog
 - If you restricted the file types in the OPDS catalog's sync settings, add `cbz` to them: otherwise flagged comics are skipped without a message.
 - **Title, authors, series.** KOReader ignores the `ComicInfo.xml` of a comic. After each sync, and once after the update for comics already there, the plugin copies title, authors, series, volume, language and summary from it into KOReader's "Book information", for the CBZ files of the sync folder. The comic itself is not changed. A field you edited or reset there is never touched again. No readable `ComicInfo.xml`: nothing changes.
 - **Corrections made in Elzevir** arrive with the file: flag the book again. The file already there is replaced ([above](#corrected-books)).
-- **CBR** (RAR) is not accepted, even renamed to `.cbz`: convert it. The top bar does not apply to comics.
+- **CBR** (RAR) is not accepted, even renamed to `.cbz`: convert it. The status bars are off for comics unless you ask for them.
 
 ## Installation
 
@@ -152,15 +182,17 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 | `PUT /device/inventory` | HTTP Basic | inventory, after a sync or from the menu |
 | `PUT /device/annotations`, `PUT /device/statistics` | HTTP Basic | highlights, notes and reading time, after the inventory |
 | `POST /device/books` | HTTP Basic | sending the books missing from the server |
+| `GET /device/fonts`, `GET /device/fonts/:id` | HTTP Basic | fonts, after the books |
 
 - **Version.** Elzevir has no numbered releases yet. Use the current [elzevir-server](https://github.com/nox-321/elzevir-server). On an older server without `/device/backups`, setup and sync work, but backups do not. The inventory needs a server that has `PUT /device/inventory`; without it, syncing works as before. Sending books needs `POST /device/books`; on an older server, the plugin says so. Putting back deleted books needs a server that lists them (`removed_books`); otherwise the button is not shown.
 - **E-reader identity.** Backups and inventories carry `device_id`, `name` and `model`: see [`SPEC-LISEUSES.md`](SPEC-LISEUSES.md) §3 (French), kept in both repositories. An older server answers 400; the plugin then sends the request again without them, and that server tells e-readers apart by model only.
-- **HTTPS.** Elzevir refuses the catalog, the backups, the inventory, the highlights, the reading time and the books sent over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
+- **HTTPS.** Elzevir refuses the catalog, the backups, the inventory, the highlights, the reading time, the books sent and the fonts over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
 - **Temporary password.** An account created or reset by an administrator must first choose its own password in the web app. Until then, the server refuses the sync key, the catalog, the backups, the inventory and the books sent.
 - **Flagged books.** `/opds/recent` only lists flagged books. The plugin adds `X-Elzevir-Ack: 1` to its downloads, and the server clears the flag when `POST /device/received` confirms the book. Without that header (KOReader's own OPDS catalog) or on a server without that route, the flag is cleared as soon as the server has sent the file to a client whose `User-Agent` starts with `KOReader/`: a connection lost at the very end then loses the book, which has to be flagged again.
 - **Backup format.** A JSON document with `format: 1`, 1 MB at most: see [`SPEC-KO-SIMPLE.md`](SPEC-KO-SIMPLE.md) §2 (French). A change on either side has to be made in both repositories.
 - **Inventory format.** See [`SPEC-INVENTAIRE.md`](SPEC-INVENTAIRE.md) §2 (French), also kept in both repositories.
 - **Highlights and reading time.** See [`SPEC-1.2.1-NOUVEAUTES.md`](SPEC-1.2.1-NOUVEAUTES.md) §3 and §4 (French) and the server's `docs/COMPANION.md`. The response to the inventory says what the server already has; an older server does not, and the plugin sends nothing.
+- **Fonts.** See [`SPEC-POLICES.md`](SPEC-POLICES.md) (French) and the server's `docs/COMPANION.md`. With an older server, the installed fonts stay as they are.
 - **Sent books.** See [`SPEC-IMPORT-LISEUSE.md`](SPEC-IMPORT-LISEUSE.md) §2 (French), also kept in both repositories. One book per request: EPUB, 100 MB at most, or CBZ, 300 MB ([`SPEC-CBZ.md`](SPEC-CBZ.md)). The server refuses a format it does not know with `415`. A reverse proxy in front of Elzevir must accept that size, and leave it time to arrive: Traefik 3 cuts requests after 60 seconds by default.
 
 ## Security
@@ -175,6 +207,7 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 ```sh
 cd koreader
 luajit tests/auto_test.lua
+luajit tests/bars_test.lua
 luajit tests/cards_test.lua
 luajit tests/connect_test.lua
 luajit tests/device_test.lua
@@ -213,4 +246,4 @@ luajit tests/wifi_test.lua
 - [`TRANSLATING.md`](TRANSLATING.md): how to translate the plugin.
 - [`MISE-A-JOUR.md`](MISE-A-JOUR.md): publishing a release, and how updates are secured (French).
 - [`NOTES.md`](NOTES.md): open issues and KOReader pitfalls (French).
-- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md), [confirming received books](SPEC-ACCUSE-RECEPTION.md), [corrected books](SPEC-DOUBLON.md), [comics](SPEC-CBZ.md), [new in 1.2.1](SPEC-1.2.1-NOUVEAUTES.md).
+- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md), [confirming received books](SPEC-ACCUSE-RECEPTION.md), [corrected books](SPEC-DOUBLON.md), [comics](SPEC-CBZ.md), [new in 1.2.1](SPEC-1.2.1-NOUVEAUTES.md), [fonts](SPEC-POLICES.md), [status bars](SPEC-BARRES.md).

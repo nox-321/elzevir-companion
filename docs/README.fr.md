@@ -7,10 +7,14 @@ Ce qui se règle **sur la liseuse**, pas dans l'application [Elzevir](https://gi
 
 ![Aperçu en lecture](../captures/apercu-lecture.png)
 
-- **Haut** : titre du livre centré, heure à droite, **aucun trait de séparation**
-- **Bas** : uniquement `page / total`, centré, **sans trait**
+- **Haut** : chapitre à gauche, titre du livre centré, heure à droite
+- **Bas** : page, pages restantes dans le chapitre, avancement, et une ligne de progression
 
-## 1. Réglages KOReader (aucun code, 2 minutes)
+Ce sont les [barres de lecture](#barres-de-lecture) du plugin, telles qu'on les règle.
+
+## 1. Sans les barres du plugin : réglages de KOReader
+
+Inutile si les barres du plugin sont activées : elles masquent celles de KOReader.
 
 ### Bas de l'écran — pages seules, centrées, sans trait
 
@@ -24,9 +28,9 @@ Ce qui se règle **sur la liseuse**, pas dans l'application [Elzevir](https://gi
 | Afficher le séparateur de la barre d'état | **désactivé** |
 | Séparateur d'éléments | **aucun** |
 
-Testé sur KOReader 2026.07.1 : c'est le réglage qui produit la capture ci-dessus.
+Testé sur KOReader 2026.07.1.
 
-### Barre d'état alternative — à laisser DÉSACTIVÉE
+### Barre d'état alternative (en haut)
 
 `Menu supérieur` → ⚙ Paramètres → **Barre d'état** → **Barre d'état alternative**
 
@@ -36,7 +40,7 @@ Elle sait afficher le titre et l'heure, mais :
   (vérifié dans les chaînes de `libkoreader-cre.so` : `window.status.title/author/clock/battery/line/pos.*`,
   rien pour la règle).
 
-C'est précisément ce que remplace la barre du haut du plugin Elzevir (§ 2).
+La barre du haut du plugin Elzevir n'a pas ces limites (§ 2).
 
 ## 2. Le plugin « Elzevir »
 
@@ -47,7 +51,8 @@ C'est précisément ce que remplace la barre du haut du plugin Elzevir (§ 2).
 - **Surlignages et temps de lecture** : les passages surlignés, les notes et le temps lu, à retrouver dans Elzevir.
 - **Envoyer les livres absents du serveur** : ajoute à Elzevir les EPUB et les CBZ choisis dans une liste.
 - **Nom de la liseuse** : distingue plusieurs liseuses dans Elzevir, même du même modèle.
-- **Barre du haut en lecture** : titre et heure, sans trait.
+- **Polices** : installe celles déposées dans Elzevir.
+- **Barres de lecture** : une en haut, une en bas, avec les éléments de votre choix.
 - **Mode simple** : des menus courts, les mêmes dans la bibliothèque et en lecture.
 - **Sauvegarde des réglages** de KOReader et de SimpleUI sur Elzevir, et restauration.
 - **Mise à jour du module** depuis GitHub, à la demande, et retour à la version précédente.
@@ -79,20 +84,35 @@ plugin : au démarrage, il propose de les retirer.
 - **Garder** : rien ne casse et rien n'apparaît en double. La question n'est plus posée, mais « Retirer les anciens
   patchs » reste dans le menu Elzevir.
 - L'onglet **Synchroniser** déjà placé dans SimpleUI est conservé.
-- La barre du haut reste affichée. Si le patch a été retiré à la main avant le premier démarrage du plugin, cocher
-  « Barre du haut en lecture ».
+- La barre du haut reste affichée, une seule fois. Si le patch a été retiré à la main avant le premier démarrage du
+  plugin, l'activer dans « Barre d'état du haut ».
 
-### Barre du haut en lecture
+### Barres de lecture
 
-Titre centré (tronqué avec `…` si trop long), heure à droite, fond blanc sans bordure. La marge haute est agrandie
-pour ne pas recouvrir le texte, et l'écran n'est rafraîchi que quand la minute change.
+![Réglages de la barre du bas](../captures/menu-barre-du-bas.png)
 
-Outils → Elzevir → **Barre du haut en lecture** (onglet Elzevir en mode simple). La case agit aussitôt, même livre
-ouvert. Décochée par défaut, sauf si l'ancien patch était là.
+Outils → Elzevir → **Barre d'état du haut** et **Barre d'état du bas** (onglet Elzevir en mode simple). Chacune s'active
+séparément, et chaque réglage s'applique aussitôt au livre ouvert. Désactivées par défaut ; l'ancienne barre du haut, si elle
+était activée, continue avec le titre au centre et l'heure à droite.
 
-- Livres EPUB et autres formats à texte ajustable seulement, pas les PDF ni les CBZ.
-- En défilement continu, la marge haute n'existe pas : la barre recouvre le haut du texte.
-- Laisser la « Barre d'état alternative » désactivée (§ 1), sinon deux barres se superposent.
+- **Éléments affichés**, au choix dans les deux barres, à gauche, au centre ou à droite : titre du livre, titre du chapitre,
+  auteur, heure, icône Wi-Fi (seulement s'il est activé), batterie, page, avancement en %, pages restantes dans le chapitre, temps
+  restant (chapitre ou livre). Un texte trop long est coupé avec `…` ; s'il manque encore de la place, les derniers éléments ne
+  sont pas affichés.
+- **Marge** depuis le bord de l'écran, de 0 à 100 pixels, **taille du texte**, **trait de séparation** ; en bas, **ligne de
+  progression** avec un repère par chapitre.
+- **Gestes**, sur la barre seulement, chacun désactivable : appui en haut, menu du haut ; appui en bas, au choix, réglages de lecture ou page
+  suivante (toujours vers la suite du livre, même lu de droite à gauche) ;
+  appui long en bas, « Feuilleter le document ». Sur la bande occupée par la barre, ils passent avant les gestes de coin.
+  ![Choix de l'appui sur la barre du bas](../captures/menu-appui-barre-du-bas.png)
+- **Masquer ou afficher les barres** par un geste : l'action « Elzevir : afficher ou masquer les barres » se choisit dans les
+  réglages de gestes de KOReader. La place reste réservée, le texte ne bouge pas.
+- **Revenir aux barres de KOReader** : elles sont seulement masquées, leurs réglages ne sont jamais modifiés.
+- **PDF et bandes dessinées** : seulement si « Aussi sur les PDF et les bandes dessinées » est coché. La barre du haut recouvre
+  alors le haut de l'image ; celle du bas prend la place de celle de KOReader.
+- **Défilement continu** d'un EPUB : les barres de KOReader reviennent. Il n'y a pas de marge à réserver, et des lignes seraient
+  cachées.
+- Temps restant : d'après les statistiques de lecture de KOReader. Rien ne s'affiche si elles sont désactivées.
 
 ### Synchroniser
 
@@ -206,6 +226,20 @@ même pour un livre partagé. L'envoi va dans un seul sens : le module lit les f
 - Remettre les statistiques à zéro sur la liseuse n'efface pas celles d'Elzevir.
 - Il faut un serveur Elzevir à jour ; avec un plus ancien, rien ne part.
 
+### Polices
+
+Celles déposées dans Elzevir (Réglages → Liseuse → Polices) sont installées après les livres, à chaque synchronisation, manuelle ou
+automatique. Pour arrêter : Synchroniser → décocher **Synchroniser les polices** ; celles déjà installées restent.
+
+- Une police ajoutée sert sans redémarrer. Le menu des polices la propose à la prochaine ouverture d'un livre.
+- Une police supprimée d'Elzevir est retirée, si c'est le module qui l'a mise et que le fichier n'a pas changé. Elle reste dans les
+  menus jusqu'au redémarrage de KOReader, que « Synchroniser maintenant » propose. La synchronisation automatique ne dit rien.
+- Un livre qui utilisait une police retirée s'ouvre avec la police par défaut.
+- Une police abîmée est refusée, et « Synchroniser maintenant » le dit. Elle est réessayée après une mise à jour de KOReader, ou si elle
+  est déposée de nouveau.
+- Seul le dossier `fonts/elzevir/` de KOReader est concerné. Tes autres polices ne sont jamais touchées.
+- Il faut un serveur Elzevir 1.4.2 ; avec un plus ancien, rien ne change.
+
 ### Envoyer les livres absents du serveur
 
 Outils → Elzevir → Synchroniser → **Envoyer les livres absents du serveur** (onglet Elzevir en mode simple). Le plugin envoie
@@ -288,7 +322,7 @@ Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu sup
 | Onglet | Contenu |
 |---|---|
 | Livre (en lecture) | Table des matières, Aller à la page, Rechercher dans le livre, Signets, Retour à la bibliothèque |
-| Elzevir | Synchroniser ›, Configurer Elzevir, Nom de la liseuse, Barre du haut en lecture, Sauvegarde des réglages › |
+| Elzevir | Synchroniser ›, Configurer Elzevir, Nom de la liseuse, Barre d'état du haut ›, Barre d'état du bas ›, Sauvegarde des réglages › |
 | Appareil | Wi-Fi, Lumière, Mode nuit, Veille, Redémarrer KOReader, Éteindre |
 | Avancé | Réglages de SimpleUI, Dictionnaires, Modules, Mises à jour, Mettre à jour Elzevir, Revenir à la version précédente, **Afficher tous les menus** |
 
@@ -306,7 +340,7 @@ Outils → Elzevir → **Activer le mode simple**, puis redémarrer. Le menu sup
 Outils → Elzevir → **Sauvegarde des réglages**. Utilise l'identifiant et le mot de passe du catalogue OPDS Elzevir ; il faut un serveur Elzevir à jour.
 
 - **Sauvegardé** : affichage, polices, barre d'état, menu du bas par défaut, gestes, raccourcis clavier, réglages de
-  SimpleUI, ordre des menus, mode simple, barre du haut.
+  SimpleUI, ordre des menus, mode simple, barres de lecture, synchronisation des polices.
 - **Jamais envoyé** : mots de passe, clés, jetons, Wi-Fi, adresses de serveurs, dossiers et chemins. Seuls les réglages
   d'une liste connue partent (`elzevirsettings.lua`).
 - **Pas sauvegardé non plus** : synchronisation automatique, livres, progression, statistiques, profils, dictionnaires, feuilles de style, images de
@@ -342,7 +376,7 @@ Outils → Elzevir → **Mettre à jour Elzevir** (onglet Avancé en mode simple
 
 En mode simple : Avancé → Modules. Sinon : Outils → Plus d'outils → Gestion des modules d'extension → **second** « Plugins intégrés » (la traduction française
 donne le même nom aux deux listes) → décocher **Elzevir**, puis redémarrer. Le catalogue et la progression
-restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
+restent configurés ; l'onglet Synchroniser et les barres de lecture disparaissent, et celles de KOReader reviennent.
 
 ### Limites connues
 
@@ -361,9 +395,10 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 |---|---|
 | **⚠ Onglet de SimpleUI** | SimpleUI efface de sa barre, **sur le disque aussi**, un onglet dont l'action est inconnue quand il démarre. L'action est donc enregistrée au premier appel de `PluginLoader:createPluginInstance` : tous les plugins sont chargés, aucun n'est créé. L'ordre de création suit le chemin du dossier : ne pas s'y fier. |
 | Rafraîchissement de SimpleUI | La synchro et la liste de téléchargements appellent `downloadFile` dans un **sous-processus** : y rafraîchir ne change rien à l'écran. Attendre dans le processus principal la fin de `downloadPendingSyncs` et de `downloadDownloadList`. L'accueil garde sa propre liste (`ScreenEngine.refreshScreen`). |
-| **⚠ Barre du haut : jamais `UIManager:show()`** | Un widget plein écran posé sur la pile capture toutes les entrées : KOReader devient inutilisable. La barre est un « view module » (`ReaderView:registerViewModule`), peint par le lecteur. |
-| Marge haute | Hauteur de la barre ajoutée dans le `setPageMargins` du livre ouvert, par où passe chaque changement de réglage : pas de cumul, rien d'écrit dans les réglages du livre. KOReader y a déjà posé sa propre version (cache des appels) : la remettre en partant, sinon la marge ne change plus. |
-| **⚠ Hauteur de la barre** | Mesurer le cadre, pas le `TopContainer` : sa taille est celle de l'écran, et crengine plafonne alors la marge à 1/3 de la hauteur. |
+| **⚠ Barres de lecture : jamais `UIManager:show()`** | Un widget plein écran posé sur la pile capture toutes les entrées : KOReader devient inutilisable. Les barres sont un « view module » (`ReaderView:registerViewModule`), peint par le lecteur. |
+| Marges | Hauteur des barres ajoutée dans le `setPageMargins` du livre ouvert, par où passe chaque changement de réglage : pas de cumul, rien d'écrit dans les réglages du livre. KOReader y a déjà posé sa propre version (cache des appels) : la remettre en partant, sinon la marge ne change plus. |
+| Barres de KOReader | Masquées en mémoire seulement, sur les objets du livre ouvert : aucun réglage de KOReader n'est écrit, donc rien à restaurer après un arrêt brutal ou un module supprimé. [`SPEC-BARRES.md`](SPEC-BARRES.md), « Choix faits ». |
+| Gestes des barres | Traités dans `onGesture` du module : `ReaderUI` interroge ses modules avant ses propres zones tactiles. Rendre `nil` laisse faire KOReader. |
 | Question au démarrage | L'accueil de SimpleUI s'ouvre juste après et la couvrirait : attendre une seconde. |
 | Réglages OPDS | Passer par `ui.opds` (`loadSettings`, `settings`, `servers`) : écrire le fichier à côté serait écrasé par l'instance chargée. |
 | Réglages kosync | `settings_obj` est partagé par la **classe** du plugin, qui n'a pas d'instance hors lecture : la prendre dans `PluginLoader.enabled_plugins`. |
@@ -374,6 +409,10 @@ restent configurés ; la barre du haut et l'onglet Synchroniser disparaissent.
 | Réglages reçus | JSON décodé, jamais exécuté ; noms de fichiers d'une liste fixe ; écrits à la fermeture, après le dernier enregistrement de KOReader. |
 | Inventaire | Parcours, empreintes et envoi dans un sous-processus, sans `Trapper` : un appui n'importe où l'annulerait. Empreintes gardées dans `settings/elzevir-inventaire.lua` (supprimable). Une liste vide passe par `json.util.InitArray`, sinon elle est écrite `{}`. |
 | Surlignages et temps de lecture | `elzevirreading.lua`, [`SPEC-1.2.1-NOUVEAUTES.md`](SPEC-1.2.1-NOUVEAUTES.md) §3 et §4. La réponse à l'inventaire donne l'état de chaque livre chez Elzevir ; seuls ceux qui diffèrent partent. États gardés dans `settings/elzevir-lectures.lua` (supprimable). |
+| Polices | `elzevirfonts.lua`, [`SPEC-POLICES.md`](SPEC-POLICES.md). Journal dans le dossier lui-même, `fonts/elzevir/elzevir.lua` : le supprimer fait oublier au module les polices déjà retirées du compte, qui restent alors sur la liseuse. |
+| **⚠ Police abîmée** | KOReader ouvre au démarrage tout `.ttf` ou `.otf` de `fonts/`, dossiers cachés compris, et crengine à l'ouverture d'un livre, dans le processus principal. Sur 460 fichiers abîmés exprès, aucun n'a empêché le démarrage, mais un a figé KOReader dès qu'un livre l'a utilisé. D'où l'essai dans un sous-processus, sous un nom en `.part`, avec une minuterie du système (`alarm`) : un minuteur de Lua ne passerait jamais. |
+| **⚠ Police disparue** | crengine prend la plus ressemblante, pas la police par défaut, et ne sait pas en oublier une sans redémarrer. Le livre est corrigé dans `onReadSettings`, après `ReaderFont` et avant la mise en page. |
+| Police ajoutée à chaud | `cre.registerFont`, puis `FontList.fontlist` et `fontinfo`, sans quoi `ReaderFont` échoue. Le menu des polices d'un livre ouvert est déjà construit. Les polices d'interface sont cherchées par nom de fichier : d'où l'empreinte dans le nom. |
 | **⚠ `DocSettings:open`** | Efface du disque les fiches qu'il juge abîmées, même pour une simple lecture. Trouver la fiche soi-même et la lire par `openSettingsFile`. |
 | **⚠ Base des statistiques** | L'ouvrir pendant que KOReader y écrit peut faire échouer son écriture. Le module en lit une copie (avec son `-wal`), refaite si l'original a changé entre-temps, puis effacée. |
 | **⚠ Wi-Fi sur PocketBook** | `NetworkMgr:turnOnWifi` appelle `NetConnect` : il fige KOReader et ouvre la liste des réseaux du système si aucun n'est connu. `turnOffWifi` peut laisser la radio allumée. `isWifiOn` veut dire « connecté ». D'où `elzevirwifi.lua`, où tout appel au système se fait dans un sous-processus (`WiFiPower(0)` peut durer 20 s). Ne jamais appeler `netagent net off` : il désactive le réseau de toute la liseuse. |

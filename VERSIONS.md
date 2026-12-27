@@ -3,7 +3,7 @@
 Tout ce qui tourne sur la liseuse est **épinglé ici**. Aucune mise à jour n'est appliquée sans mettre ce
 tableau à jour et revalider le plugin.
 
-Dernière validation : **2026-12-24**, sur émulateur Linux x86_64 (1404×1872). Sur l'appareil réel (`PBInkPad4`), seul
+Dernière validation : **2026-12-27**, sur émulateur Linux x86_64 (1404×1872). Sur l'appareil réel (`PBInkPad4`), seul
 SimpleUI `b931143` a été validé (cf. §5).
 
 ---
@@ -15,7 +15,7 @@ SimpleUI `b931143` a été validé (cf. §5).
 | **KOReader** | `v2026.07.1` | release GitHub `koreader/koreader` (asset `koreader-pocketbook-v2026.07.1.zip`) | AGPL-3.0 |
 | ↳ empreinte de l'archive | `sha256:e8c97dde98678df163913233f4582bb9ae2c5876f246c397a966dde15a482fcb` (38 Mo) | — | — |
 | **SimpleUI** | commit `b931143` (2026-12-22) — « fix(focus): let the D-pad enter the bar again after other code closes the bridge » | dépôt officiel `doctorhetfield-cmd/simpleui.koplugin`, non modifié | GPL-3.0 |
-| **Plugin Elzevir** | `1.2.1` (cf. §3) | ce dépôt, `koreader/plugins/elzevir.koplugin/` | AGPL-3.0 (compatible) |
+| **Plugin Elzevir** | `1.4.2` (cf. §3) | ce dépôt, `koreader/plugins/elzevir.koplugin/` | AGPL-3.0 (compatible) |
 | Firmware liseuse | `V743g.6.11.2419` (PocketBook 611) | Vivlio | propriétaire |
 
 ## 2. Pourquoi KOReader n'est pas copié dans ce dépôt
@@ -56,10 +56,11 @@ Les anciens patchs `2-elzevir-topbar.lua` et `2-elzevir-sync.lua` y sont intégr
 | Travail en arrière-plan | `elzevirtask.lua` | `ffi/util` : `runInSubProcess`, `isSubProcessDone`, `terminateSubProcess`, `getNonBlockingReadSize`, `readAllFromFD`, `writeToFD` ; `UIManager:preventStandby` |
 | Inventaire | `elzevirinventory.lua` | `util.partialMD5` ; `json.util.InitArray` ; OPDS : `opds_settings.sync_dir` |
 | Surlignages et temps de lecture | `elzevirreading.lua`, `elzevirhighlights.lua`, `elzevirstatistics.lua` | `DocSettings` : `getSidecarDir`, `getSidecarFilename`, `openSettingsFile`, `isHashLocationEnabled`, clé `annotations` (`drawer`, `text`, `note`, `chapter`, `pageref`, `pageno`, `datetime`) ; `ReaderUI.instance.annotation.annotations` ; `settings/statistics.sqlite3` : tables `book` et `page_stat_data` ; réglages `statistics.is_enabled` et `plugins_disabled` ; `lua-ljsqlite3` |
+| Polices | `elzevirfonts.lua` | `fontlist` : `fontdir`, `fontlist`, `fontinfo`, `_readList` ; `libs/libkoreader-cre` : `registerFont`, `getFontFaces`, `setSkipTearDown`, `newDocView` ; `CreDocument` : `engineInit`, `default_font`, `setFontFace` ; `ReaderFont.font_face`, réglage `cre_font` ; `ffi/freetype` : `newFaceSize` ; `util.findFiles` ; `UIManager:askForRestart` ; `Version:getCurrentRevision` ; `ffi/sha2` |
 | Fiches des bandes dessinées | `elzevircards.lua`, `elzevircomicinfo.lua` | `DocSettings` : `findCustomMetadataFile`, `openSettingsFile`, `flushCustomMetadata`, `findSidecarFile`, `getSidecarDir` ; `ffi/zlib_h`, `ffi.loadlib` ; `util` : `unicodeCodepointToUtf8`, `tableDeepCopy` |
 | Formats (EPUB, CBZ) et leurs limites | `elzevirformats.lua` | aucune |
 | Envoi des livres | `elzevirimport.lua`, `elzevirupload.lua`, `elzevirnet.lua` | `Menu` : `onMenuSelect`, `onCloseAllMenus`, `mergeTitleBarIntoLayout`, `updateItems` ; `ButtonTable`, `ButtonDialog` ; `socket.http` : `step` |
-| Barre du haut | `elzevirtopbar.lua` | `ReaderView:registerViewModule`, `view_modules`, `CreDocument:setPageMargins`, `ReaderTypeset.unscaled_margins`, `UIManager:setDirty` |
+| Barres de lecture | `elzevirbars.lua`, `elzevirbaritems.lua`, `elzevirbarsmenu.lua` | Méthodes remplacées sur les objets du livre ouvert, jamais sur les classes : `CreDocument` : `setPageMargins`, `setStatusLineProp` ; `ReaderFooter` : `getHeight`, `applyFooterMode`, `_updateFooterText`, `paintTo`, `TapFooter`, `onHoldFooter`, `onToggleFooterMode` ; `ReaderCoptListener:updateHeader` ; `ReaderDogear:updateDogearOffset` ; `ReaderThumbnail:_getPageImage`. Aussi `ReaderView` : `registerViewModule`, `view_modules`, `footer_visible` ; `ReaderTypeset.unscaled_margins` ; `ReaderStatistics:getTimeForPages` ; événements `ShowMenu`, `ShowConfigMenu`, `ShowSkimtoDialog`, `GotoViewRel`, `SetPageMargins`, `SetDimensions` ; `Dispatcher:registerAction` |
 | Mode simple | `elzevirmenu.lua` | `MenuSorter`, `settings/*_menu_order.lua` |
 | Sauvegarde des réglages | `elzevirbackup.lua`, `elzevirsettings.lua` | `G_reader_settings`, SimpleUI : `infra/sui_store` |
 | Retrait des anciens patchs | `elzevirpatches.lua` | `userpatch.execution_status` |
@@ -76,7 +77,7 @@ barre qui bloque les entrées est un bug bloquant (déjà arrivé une fois, cf. 
 3. Pour SimpleUI : `git -C upstream/simpleui.koplugin fetch`, puis `git -C upstream/simpleui.koplugin checkout <commit>`, et commiter le
    nouveau pointeur de sous-module.
 4. Rejouer `./install.sh` et **tester sur l'émulateur** (`koreader-linux-x86_64`) :
-   rendu de la barre haute, **entrées fonctionnelles**, ouverture d'un catalogue OPDS, bibliothèque et accueil à jour après une synchro native.
+   rendu des barres de lecture et retour à celles de KOReader, **entrées fonctionnelles**, ouverture d'un catalogue OPDS, bibliothèque et accueil à jour après une synchro native.
    Refaire aussi la preuve des certificats ([`docs/MISE-A-JOUR.md`](docs/MISE-A-JOUR.md)) si LuaSec, LibreSSL ou `ca-bundle.crt` ont changé.
 5. Seulement ensuite : copier sur la liseuse et cocher la case « validé » ci-dessous.
 
@@ -102,3 +103,5 @@ barre qui bloque les entrées est un bug bloquant (déjà arrivé une fois, cf. 
 | 2026-12-24 | v2026.07.1 | b931143 | ✅ émulateur seul, **Wi-Fi simulé** et faux GitHub, sans SimpleUI, avec, puis avec WifiIndicator : action demandée sans connexion (1.2.1). Connexion déjà en cours, échec, refus, réussite, annulation ; synchronisation automatique silencieuse ; mise à jour depuis la 1.2.0 et retour (sans SimpleUI). ⏳ à valider sur l'appareil |
 | 2026-12-24 | v2026.07.1 | b931143 | ✅ émulateur seul, sans SimpleUI, serveur Elzevir local derrière un mandataire qui coupe : reprise d'un CBZ de 60 Mo (1.2.1). Connexion coupée, « Annuler », arrêt d'une synchronisation automatique, puis reprise ; fichier final identique à celui du serveur ; livre corrigé entre-temps, décoché entre-temps ; HTTP et HTTPS ; serveur antérieur (repart du début). ⏳ à valider sur l'appareil |
 | 2026-12-24 | v2026.07.1 | — | ✅ émulateur seul, sans SimpleUI, serveur Elzevir local : surlignages, notes et temps de lecture (1.2.1). Livre ouvert et fermé, signet ignoré, effacement, livre retiré, deux liseuses, statistiques désactivées, rien de renvoyé sans changement, serveur antérieur ; totaux identiques à ceux de la base, fichiers de KOReader inchangés. Historique fictif de deux ans. ⏳ à valider sur l'appareil |
+| 2026-12-27 | v2026.07.1 | — | ✅ émulateur seul, sans SimpleUI, serveur Elzevir local : polices (1.4.2). TrueType et OpenType ajoutées livre ouvert, appliquées sans redémarrer ; retrait d'une police utilisée, puis redémarrage ; fichier remplacé à la main ; polices abîmées ; réglage décoché ; synchronisation automatique muette ; serveur antérieur. 460 polices abîmées exprès : 112 refusées, KOReader démarre et ouvre un livre avec les autres. ⏳ à valider sur l'appareil ([`docs/NOTES.md`](docs/NOTES.md) § 4) |
+| 2026-12-27 | v2026.07.1 | b931143 | ✅ émulateur seul, sans SimpleUI puis avec : barres de lecture (1.4.2). Marges, rotation, police, défilement ; gestes, options désactivées comprises ; minute ; erreur provoquée ; PDF et CBZ. Barres désactivées ou module retiré : page identique au pixel près à celle de KOReader seul, réglages de KOReader inchangés. Sans SimpleUI : ancien patch encore présent puis retiré, mise à jour depuis la 1.2.1 et retour, copie manuelle par-dessus la 1.2.1, sauvegarde et restauration. ⏳ à valider sur l'appareil ([`docs/NOTES.md`](docs/NOTES.md) § 4) |

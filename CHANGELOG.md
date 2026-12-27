@@ -2,6 +2,24 @@
 
 The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text.
 
+## 1.4.2
+
+Read with your own fonts: upload them in Elzevir, Settings, E-reader, "Fonts", and the plugin installs them in KOReader after the books, at each sync. TrueType (.ttf) and OpenType (.otf), 10 MB each.
+
+They can be used without restarting: open a book and pick one in the font menu. A font deleted from Elzevir is removed from the e-reader too, and books that used it go back to your default font. "Sync now" then offers to restart KOReader; automatic sync never shows anything.
+
+Each font is first tried in a separate process, so that a damaged one cannot freeze KOReader. Only the fonts/elzevir folder is touched, never your other fonts nor a file you replaced there yourself.
+
+To turn it off: Elzevir menu, Sync, "Sync fonts". This needs Elzevir server 1.4.2.
+
+New status bars while reading, one at the top and one at the bottom, both off by default. Choose what each shows (title, chapter, author, time, Wi-Fi, battery, page, progress, pages or time left), on the left, in the center or on the right, with the margin and text size you like. Tap the top bar for the menu, the bottom bar for the reading settings or the next page, as you choose; long-press the bottom bar to skim through the book.
+
+They replace the former top bar: if you used it, you keep the title and time. KOReader's own bars are only hidden, and come back unchanged with "Back to KOReader's bars".
+
+Settings backups now include the status bars and the "Sync fonts" choice.
+
+The plugin now has the same version number as the server: there is no 1.3 or 1.4.0.
+
 ## 1.2.1
 
 A book corrected in Elzevir and flagged again now replaces the file already on the e-reader instead of adding a second one. The file keeps its name, so reading progress, annotations and book information are kept. This applies to "Sync now" and to automatic sync.

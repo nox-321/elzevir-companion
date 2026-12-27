@@ -2,9 +2,9 @@
 
 The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/nox-321/elzevir-server), a self-hosted library of EPUB books and CBZ comics. Set it up once, and your e-reader gets its books and keeps its reading progress in sync.
 
-| Home, with the Sync tab | Elzevir menu | Missing books | Top bar while reading |
+| Home, with the Sync tab | Elzevir menu | Missing books | Status bars while reading |
 |---|---|---|---|
-| ![SimpleUI home screen with a Sync tab](captures/home.png) | ![Elzevir menu](captures/menu.png) | ![List of books missing from Elzevir](captures/missing-books.png) | ![Page with the title and time at the top](captures/reading.png) |
+| ![SimpleUI home screen with a Sync tab](captures/home.png) | ![Elzevir menu](captures/menu.png) | ![List of books missing from Elzevir](captures/missing-books.png) | ![Page with a status bar at the top and another at the bottom](captures/reading.png) |
 
 ## What it does
 
@@ -14,8 +14,10 @@ The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/n
 - **Send missing books**: uploads the EPUBs and CBZ comics you pick from the e-reader to Elzevir.
 - **Inventory**: shows in Elzevir which books are on the e-reader.
 - **Highlights and reading time**: shows in Elzevir the passages you highlight, your notes, and how much you read. Nothing is changed on the e-reader.
+- **Fonts**: installs the fonts you uploaded to Elzevir, ready to pick in the font menu.
 - **Settings backup**: saves and restores your KOReader settings, never your passwords.
-- **Top bar and simple mode**: title and time while reading, and shorter menus. Both optional.
+- **Status bars**: one at the top and one at the bottom of the page. Choose the items (title, chapter, time, battery, page, progress…), their position, the margin and the size. Tap a bar to open KOReader's menus, or the bottom one to turn the page. Off by default.
+- **Simple mode**: shorter menus, the same in the library and while reading. Optional.
 - **Updates**: installs new versions from the menu, and can go back.
 
 In English and French.

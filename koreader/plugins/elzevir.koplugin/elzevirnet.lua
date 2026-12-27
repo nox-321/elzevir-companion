@@ -19,6 +19,8 @@ local CHUNK_SIZE = 16 * 1024
 -- vérifié et rangé : jusqu'à 300 Mo.
 local UPLOAD_TIMEOUT_S = 120
 
+local DOWNLOAD_TIMEOUT_S = 15 -- sans rien recevoir
+
 local Net = {}
 
 function Net.basicAuth(username, password)
@@ -62,6 +64,24 @@ function Net.request(method, url, body, headers)
         },
         source = body and ltn12.source.string(body) or nil,
     }, headers, socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT)
+end
+
+--- Télécharge un petit fichier. `write(morceau)` renvoie faux pour arrêter. Renvoie le statut, nil si la réponse n'est pas
+--- arrivée en entier. Aucune redirection n'est suivie.
+function Net.download(url, headers, write)
+    headers["Accept-Encoding"] = "identity"
+    socketutil:set_timeout(DOWNLOAD_TIMEOUT_S, -1)
+    local ok, done, code = pcall(http.request, {
+        url = url,
+        headers = headers,
+        redirect = false,
+        sink = function(chunk, problem)
+            if chunk then return write(chunk) and 1 or nil, "écriture impossible ou réponse trop longue" end
+            return not problem and 1 or nil, problem
+        end,
+    })
+    socketutil:reset_timeout()
+    return ok and done and type(code) == "number" and code or nil
 end
 
 --- Envoie un livre ({ path, size, name }) dans le champ `file` d'un formulaire, lu au fur et à mesure.

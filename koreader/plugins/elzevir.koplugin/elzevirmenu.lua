@@ -40,7 +40,7 @@ local TABS = {
     } },
     { id = "elzevir_tab_main", icon = "elzevir", items = {
         "elzevir_sync_menu", "elzevir_setup", "elzevir_name", SEPARATOR,
-        "elzevir_topbar", SEPARATOR,
+        "elzevir_topbar", "elzevir_bottombar", SEPARATOR,
         "elzevir_backup_menu", "elzevir_old_patches",
     } },
     { id = "elzevir_tab_device", icon = "appareil", items = {

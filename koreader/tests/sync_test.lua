@@ -85,6 +85,7 @@ local function run()
         elzevir = {
             account = function() return { server = ELZEVIR } end,
             sendInventoryQuietly = function() log("inventaire") end,
+            syncFonts = function() log("polices") end,
         },
     } }
     Sync.execute()
@@ -96,25 +97,25 @@ local CLEAN = "tri 0, "
 feeds = { [ELZEVIR] = { "a", "b", "c" }, [OTHER] = { "d" } }
 answers = { b = 301, c = 404 }
 local result = run()
-assert(result == START .. "tri 3, module a /l, module b /l, opds /l/partiel, rangé b /l/partiel, module c /l, opds d, ménage, inventaire", result)
+assert(result == START .. "tri 3, module a /l, module b /l, opds /l/partiel, rangé b /l/partiel, module c /l, opds d, ménage, inventaire, polices", result)
 
 feeds, arrived = { [ELZEVIR] = { "a" }, [OTHER] = {} }, { a = true }
 result = run()
-assert(result == START .. CLEAN .. "« Up to date! », inventaire", result)
+assert(result == START .. CLEAN .. "« Up to date! », inventaire, polices", result)
 
 feeds, arrived = { [ELZEVIR] = {}, [OTHER] = { "a" } }, { a = true }
 result = run()
-assert(result == START .. CLEAN .. "opds a, ménage, inventaire", result)
+assert(result == START .. CLEAN .. "opds a, ménage, inventaire, polices", result)
 
 -- Livre ouvert : ni téléchargé ni remplacé, et l'écran le dit.
 feeds, arrived, open_book = { [ELZEVIR] = { "a", "b" }, [OTHER] = {} }, {}, "a"
 answers = {}
 result = run()
-assert(result == START .. "tri 2, module b /l, ménage, inventaire, « sync.openBook »", result)
+assert(result == START .. "tri 2, module b /l, ménage, inventaire, polices, « sync.openBook »", result)
 
 -- Catalogue illisible : les téléchargements à reprendre sont gardés.
 feeds, readable = { [ELZEVIR] = {}, [OTHER] = {} }, false
 result = run()
-assert(result == START .. "inventaire", result)
+assert(result == START .. "inventaire, polices", result)
 
 print("synchroniser maintenant : OK")

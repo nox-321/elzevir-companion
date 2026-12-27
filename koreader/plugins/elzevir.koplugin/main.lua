@@ -12,13 +12,14 @@ Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-compan
   · accusés de réception : un livre n'est démarqué dans Elzevir qu'une fois arrivé (`elzevirreceipt.lua`) ;
   · rafraîchissement de la bibliothèque de SimpleUI après un téléchargement (`elzevirlibrary.lua`) ;
   · fiche des bandes dessinées, lue dans leur `ComicInfo.xml` (`elzevircards.lua`, `elzevircomicinfo.lua`) ;
+  · polices déposées dans Elzevir, installées dans KOReader après les livres (`elzevirfonts.lua`) ;
   · inventaire : les livres présents sur la liseuse, signalés à Elzevir après chaque
     synchronisation ou depuis le menu (`elzevirinventory.lua`) ;
   · surlignages, notes et temps de lecture, envoyés après l'inventaire (`elzevirreading.lua`, `elzevirhighlights.lua`,
     `elzevirstatistics.lua`) ;
   · envoi à Elzevir des livres absents de sa bibliothèque, choisis dans une liste (`elzevirimport.lua`,
     `elzevirupload.lua`) ;
-  · barre du haut en lecture : titre et heure (`elzevirtopbar.lua`) ;
+  · barres d'état en lecture, en haut et en bas (`elzevirbars.lua`, `elzevirbaritems.lua`, `elzevirbarsmenu.lua`) ;
   · mode simple : des menus courts, les mêmes dans la bibliothèque et en lecture
     (`elzevirmenu.lua`) ;
   · sauvegarde et restauration des réglages sur Elzevir (`elzevirbackup.lua`, et la liste de ce
@@ -120,7 +121,10 @@ need("elzevirhighlights", "changed", "encode")
 need("elzevirstatistics", "changed", "encode")
 local Reading = need("elzevirreading", "start", "cancel")
 need("elzevirplace", "new", "put", "isOpen")
-local Topbar = need("elzevirtopbar", "attach", "start", "detach", "toggle")
+local Fonts = need("elzevirfonts", "start", "register", "replaceGone")
+local BarItems = need("elzevirbaritems", "text", "share", "fit", "forgetWifi")
+local Bars = need("elzevirbars", "new", "attach", "prepare", "start", "refresh", "detach", "onGesture")
+local BarsMenu = need("elzevirbarsmenu", "build", "registerAction")
 local Update = need("elzevirupdate", "check", "prepare", "install", "previousVersion", "restore", "cleanUp")
 
 if missing then
@@ -372,8 +376,11 @@ function Elzevir:init()
         self.state:saveSetting("topbar", #Patches.list("topbar") > 0)
         self.state:flush()
     end
-    -- Tant que l'ancien patch agit, il affiche déjà la barre.
-    if self.state:isTrue("topbar") and not Patches.isRunning("topbar") then Topbar.attach(self.ui) end
+    if self.ui.document then
+        self.bars = Bars.new(self.ui, self.state)
+        self.bars:attach()
+    end
+    BarsMenu.registerAction()
 
     Auto.attach(self)
     self.ui.menu:registerToMainMenu(self)
@@ -384,24 +391,66 @@ function Elzevir:init()
     if self.state:has("restored") then UIManager:scheduleIn(STARTUP_DELAY_S, function() self:showRestored() end) end
 end
 
+-- Après `ReaderFont`, avant la mise en page.
+function Elzevir:onReadSettings()
+    local ok, err = pcall(Fonts.replaceGone, self.ui)
+    if not ok then logger.warn("elzevir: police retirée non remplacée", err) end
+    if self.bars then self.bars:prepare() end
+end
+
 function Elzevir:onReaderReady()
-    Topbar.start(self.ui)
+    self.bars:start()
 end
 
 function Elzevir:onSuspend()
     Auto.onSuspend()
+    if self.bars then self.bars:suspend() end
 end
 
 function Elzevir:onResume()
     Auto.onResume()
+    if self.bars then self.bars:resume() end
 end
 
 function Elzevir:onCloseDocument()
-    Topbar.detach(self.ui)
+    if self.bars then self.bars:detach() end
+end
+
+--- Barres de lecture
+
+-- Proposé à ce module avant les zones tactiles de KOReader.
+function Elzevir:onGesture(ges)
+    return self.bars and self.bars:onGesture(ges)
+end
+
+-- Passage de la page au défilement continu, ou l'inverse.
+function Elzevir:onChangeViewMode()
+    if self.bars then self.bars:refresh() end
+end
+
+function Elzevir:onCharging()
+    if self.bars then self.bars:check() end
+end
+Elzevir.onNotCharging = Elzevir.onCharging
+Elzevir.onBookMetadataChanged = Elzevir.onCharging
+
+function Elzevir:onNetworkConnected()
+    BarItems.forgetWifi()
+    if self.bars then self.bars:check() end
+end
+Elzevir.onNetworkDisconnected = Elzevir.onNetworkConnected
+
+function Elzevir:onElzevirToggleBars()
+    if self.bars then self.bars:toggleHidden() end
+    return true
 end
 
 function Elzevir:addToMainMenu(menu_items)
     local previous = Update.previousVersion(self.path)
+    -- La barre du haut attend que l'ancien patch cesse d'agir.
+    local function onOldPatch()
+        if #Patches.list("topbar") > 0 then self:offerRetirement() else message(t("bars.afterRestart")) end
+    end
     local entries = {
         elzevir_sync_menu = {
             text = t("menu.syncMenu"),
@@ -410,6 +459,15 @@ function Elzevir:addToMainMenu(menu_items)
                 { text = t("menu.inventory"), callback = function() self:sendInventory() end },
                 { text = t("menu.import"), callback = function() self:importBooks() end, separator = true },
                 { text = t("menu.autoSync"), callback = function() self:configureSync() end },
+                {
+                    text = t("menu.syncFonts"),
+                    checked_func = function() return self.state:nilOrTrue("sync_fonts") end,
+                    keep_menu_open = true,
+                    callback = function()
+                        self.state:flipNilOrTrue("sync_fonts")
+                        self.state:flush()
+                    end,
+                },
             },
         },
         elzevir_setup = self.can_configure and self.ui.opds and {
@@ -420,12 +478,8 @@ function Elzevir:addToMainMenu(menu_items)
             text_func = function() return t("menu.name", { name = Identity.name(self.state) }) end,
             callback = function() self:rename() end,
         },
-        elzevir_topbar = {
-            text = t("menu.topbar"),
-            checked_func = function() return self.state:isTrue("topbar") end,
-            keep_menu_open = true,
-            callback = function() self:toggleTopbar() end,
-        },
+        elzevir_topbar = BarsMenu.build(self.state, self.bars, "top", onOldPatch),
+        elzevir_bottombar = BarsMenu.build(self.state, self.bars, "bottom", onOldPatch),
         elzevir_old_patches = #Patches.list() > 0 and {
             text = t("menu.oldPatches"),
             enabled_func = function() return #Patches.list() > 0 end,
@@ -474,7 +528,7 @@ function Elzevir:addToMainMenu(menu_items)
     end
 
     local sub_items = {}
-    for _i, id in ipairs{ "elzevir_sync_menu", "elzevir_setup", "elzevir_name", "elzevir_topbar", "elzevir_backup_menu", "elzevir_old_patches",
+    for _i, id in ipairs{ "elzevir_sync_menu", "elzevir_setup", "elzevir_name", "elzevir_topbar", "elzevir_bottombar", "elzevir_backup_menu", "elzevir_old_patches",
             "elzevir_update", "elzevir_rollback" } do
         if entries[id] then table.insert(sub_items, entries[id]) end
     end
@@ -489,6 +543,25 @@ end
 
 function Elzevir:synchronize()
     Sync.execute()
+end
+
+-- Après une synchronisation manuelle : ne parle que s'il y a du nouveau.
+function Elzevir:syncFonts()
+    local account = self:account()
+    if not account or not self.state:nilOrTrue("sync_fonts") then return end
+    Fonts.start(account, function(result)
+        local live, lines = Fonts.register(result.added), {}
+        if #result.added > 0 then
+            table.insert(lines, t("fonts.added", { count = #result.added }) .. (live and "\n" .. t("fonts.whereAdded") or ""))
+        end
+        if result.removed > 0 then table.insert(lines, t("fonts.removed", { count = result.removed })) end
+        if #result.refused > 0 then table.insert(lines, t("fonts.refused", { names = table.concat(result.refused, ", ") })) end
+        if result.failed > 0 then table.insert(lines, t("fonts.failed", { count = result.failed })) end
+        if #lines == 0 then return end
+        if live and result.removed == 0 then return message(table.concat(lines, "\n\n")) end
+        table.insert(lines, t("fonts.restart"))
+        UIManager:askForRestart(table.concat(lines, "\n\n"))
+    end)
 end
 
 --- Fenêtre « Configurer la synchronisation »
@@ -571,21 +644,6 @@ end
 function Elzevir:onElzevirRefreshLibrary()
     Library.refresh()
     return true
-end
-
-function Elzevir:toggleTopbar()
-    local enabled = not self.state:isTrue("topbar")
-    self.state:saveSetting("topbar", enabled)
-    self.state:flush()
-    if Patches.isRunning("topbar") then
-        if #Patches.list("topbar") > 0 then
-            self:offerRetirement()
-        else
-            message(t("topbar.afterRestart"))
-        end
-    else
-        Topbar.toggle(self.ui, enabled)
-    end
 end
 
 -- Un refus n'est pas redemandé : l'entrée du menu Elzevir reste.

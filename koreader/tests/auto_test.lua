@@ -13,6 +13,8 @@ package.loaded["logger"] = { info = function() end, warn = function() end }
 package.loaded["elzevirdevice"] = { fields = function() return {} end }
 package.loaded["elzevirlibrary"] = { refresh = function() end, updateCards = function() end }
 package.loaded["elzevirdownload"] = { run = function(job) return job end, cleanUp = function() end }
+local registered = 0
+package.loaded["elzevirfonts"] = { register = function(paths) registered = registered + #paths return true end }
 package.loaded["elzevirtask"] = {
     isActive = function() return busy end,
     run = function(func, callback)
@@ -53,6 +55,7 @@ local function start(settings, saved)
             readSetting = function(_, key) return state[key] end,
             saveSetting = function(_, key, value) state[key] = value end,
             isTrue = function(_, key) return state[key] == true end,
+            nilOrTrue = function(_, key) return state[key] ~= false end,
             flush = function() end,
         },
     })
@@ -141,6 +144,16 @@ assert(state.auto_last.result == "interrupted" and state.auto_due == true, "ferm
 start({ hours = 24, since = Clock.now }, state)
 Clock.run(HOUR)
 check("reprise au démarrage suivant", 1, "done")
+
+-- Polices : synchronisées sauf réglage contraire, utilisables aussitôt.
+start({ start = true })
+outcome.fonts = { added = { "a.ttf" } }
+Clock.run(HOUR)
+check("polices", 1, "done")
+assert(jobs[1].fonts and registered == 1)
+start({ start = true }, { sync_fonts = false })
+Clock.run(HOUR)
+assert(#jobs == 1 and not jobs[1].fonts)
 
 for name, case in pairs{
     refused = { catalog = false, code = 401 },

@@ -19,7 +19,8 @@ COMMENT ÇA MARCHE
     pour les catalogues cochés. La synchro forcée relit de toute façon leur liste ;
     un doublon serait téléchargé deux fois.
   · L'inventaire part une fois les téléchargements finis, interrompus ou inutiles, sans rien
-    afficher, suivi des surlignages et du temps de lecture : leur échec ne gêne pas la synchronisation.
+    afficher, suivi des surlignages et du temps de lecture ; les polices sont synchronisées en même temps
+    (`elzevirfonts.lua`). Leur échec ne gêne pas la synchronisation.
 
 LIMITES CONNUES
   · Autres catalogues : écrase sans demander un fichier de même nom déjà présent.
@@ -62,10 +63,13 @@ local function currentUI()
     return FileManager and FileManager.instance or ReaderUI and ReaderUI.instance
 end
 
-local function sendInventory(ui)
+-- Une fois les livres arrivés.
+local function finish(ui)
     if not ui.elzevir then return end
-    local ok, err = pcall(ui.elzevir.sendInventoryQuietly, ui.elzevir)
-    if not ok then logger.warn("elzevir-sync: inventaire impossible", err) end
+    for _i, method in ipairs{ "sendInventoryQuietly", "syncFonts" } do
+        local ok, err = pcall(ui.elzevir[method], ui.elzevir)
+        if not ok then logger.warn("elzevir-sync: échec après les livres :", method, err) end
+    end
 end
 
 -- Livre ouvert ; nil hors lecture.
@@ -155,13 +159,13 @@ local function forceSync(ui, opds, OPDSBrowser)
             Download.cleanUp(opds.opds_settings.sync_dir) -- EPUB interrompu ; un CBZ sera repris
             if not done then error(problem, 0) end
             Library.refresh()
-            sendInventory(ui)
+            finish(ui)
             if Place.takeOpen() then message(t("sync.openBook")) end
         end)
     else
         if not failed then message(_("Up to date!")) end
         Library.updateCards() -- livres copiés par USB
-        sendInventory(ui)
+        finish(ui)
     end
 end
 

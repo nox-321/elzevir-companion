@@ -50,9 +50,11 @@ Settings.merge(reader, disabled, { plugins_disabled = { elzevir = true, calibre 
 check("module désactivé ici le reste", disabled.plugins_disabled.ssh == true and disabled.plugins_disabled.calibre == true)
 check("Elzevir jamais désactivé par une restauration", disabled.plugins_disabled.elzevir == nil)
 
-local elzevir = Settings.filter(files["settings/elzevir"], { topbar = false, simple_mode = true, keep_patches = true, last_backup = 1,
+local elzevir = Settings.filter(files["settings/elzevir"], { topbar = false, bottombar = true, bars = { top = { margin = 4, items = { title = "center" } } }, simple_mode = true, sync_fonts = false, keep_patches = true, last_backup = 1,
     device_id = "0123", device_name = "Salon" })
-check("barre du haut et mode simple sauvegardés", elzevir.topbar == false and elzevir.simple_mode == true)
+check("barres de lecture et mode simple sauvegardés", elzevir.topbar == false and elzevir.bottombar == true
+    and elzevir.bars.top.items.title == "center" and elzevir.simple_mode == true)
+check("synchronisation des polices sauvegardée", elzevir.sync_fonts == false)
 check("état propre à la liseuse écarté", elzevir.keep_patches == nil and elzevir.last_backup == nil)
 check("identifiant et nom de la liseuse écartés", elzevir.device_id == nil and elzevir.device_name == nil)
 

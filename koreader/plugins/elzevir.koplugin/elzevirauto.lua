@@ -19,6 +19,7 @@ local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 
 local Download = require("elzevirdownload")
+local Fonts = require("elzevirfonts")
 local Identity = require("elzevirdevice")
 local Library = require("elzevirlibrary")
 local Task = require("elzevirtask")
@@ -126,6 +127,7 @@ local function finish(result, details)
     logger.info("elzevir: synchronisation automatique :", result, details.books or 0, "livre(s)")
     save("auto_last", last)
     if complete then setDue(false) elseif finished.inventory_only or suspended then setDue(true) end
+    if details.fonts then Fonts.register(details.fonts.added) end
     if (details.books or 0) > 0 then Library.refresh() elseif complete then Library.updateCards() end
     Wifi.release(noteWifi)
     schedule()
@@ -179,6 +181,7 @@ local function prepare(inventory_only)
         identity = Identity.fields(plugin.state),
         open_file = ui.document and ui.document.file,
         inventory_only = inventory_only,
+        fonts = plugin.state:nilOrTrue("sync_fonts"),
     }
 end
 

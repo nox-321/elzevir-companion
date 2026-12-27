@@ -116,10 +116,15 @@ local function open(name)
     return LuaSettings:open(path)
 end
 
+-- Réglages du module sauvegardés avec le mode simple.
+local KEPT_BY_ELZEVIR = { "topbar", "bottombar", "bars", "sync_fonts" }
+
 -- Contenu à sauvegarder d'un fichier ; nil s'il n'existe pas.
 local function read(name, state)
     if name == Settings.ELZEVIR then
-        return { simple_mode = SimpleMenu.isEnabled(), topbar = state:isTrue("topbar") }
+        local data = { simple_mode = SimpleMenu.isEnabled() }
+        for _i, key in ipairs(KEPT_BY_ELZEVIR) do data[key] = state:readSetting(key) end
+        return data
     end
     local context = menuContext(name)
     if context then
@@ -234,7 +239,9 @@ function Backup.apply(plan, state, keep_display)
     local elzevir = plan[Settings.ELZEVIR]
     if elzevir then simple = elzevir.simple_mode end
     -- Absent d'une sauvegarde ancienne : garder le choix fait ici.
-    if elzevir and elzevir.topbar ~= nil then state:saveSetting("topbar", elzevir.topbar) end
+    for _i, key in ipairs(KEPT_BY_ELZEVIR) do
+        if elzevir and elzevir[key] ~= nil then state:saveSetting(key, elzevir[key]) end
+    end
     local ok = SimpleMenu.disable()
     for context, name in pairs(Settings.MENU_ORDER) do
         if plan[name] and ok then ok = SimpleMenu.writeUserFile(context, dump(plan[name], nil, true)) end

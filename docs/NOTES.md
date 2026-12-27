@@ -42,7 +42,6 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
 
 ## 4. À valider sur la Vivlio
 
-- Barre du haut : le tiers haut de l'écran restait vide (marge mal mesurée) ; corrigé, vérifié sur émulateur seulement.
 - **Synchronisation automatique**, jamais essayée sur l'appareil. Dans l'ordre, un livre marqué à chaque fois et le résultat lu
   dans « Configurer la synchronisation » et `crash.log` (lignes `elzevir:`) :
   1. « À l'allumage », Wi-Fi éteint, réseau connu à portée, sans livre ouvert : le livre arrive, aucune fenêtre du système, le
@@ -66,6 +65,23 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
   celui des statistiques de KOReader.
 - **Wi-Fi qui ne se connecte pas** (1.2.1) : hors de portée du réseau, « Mettre à jour Elzevir » et « Synchroniser maintenant »,
   avec WifiIndicator. Un message, un seul, le dit.
+- **Polices** (1.4.2), livre EPUB ouvert, avec une police de 100 Ko et une de près de 10 Mo :
+  1. Les déposer dans Elzevir, « Synchroniser maintenant » : durée de l'essai de chaque police, pages tournées normalement pendant ce
+     temps, message « Polices ajoutées : 2 ». Fichiers dans `applications/koreader/fonts/elzevir/`.
+  2. Sans redémarrer, rouvrir le livre et choisir la police dans le menu : elle s'applique, accents et italique compris.
+  3. Redémarrer : KOReader s'ouvre aussi vite, le livre garde sa police.
+  4. La supprimer d'Elzevir, synchroniser, accepter le redémarrage : le livre s'ouvre avec la police par défaut.
+  5. Même ajout par une synchronisation automatique : aucune fenêtre, police utilisable au livre suivant.
+- **Barres de lecture** (1.4.2), livre EPUB ouvert :
+  1. Après la mise à jour, l'ancienne barre du haut est toujours là : titre au centre, heure à droite, une seule barre.
+  2. Activer celle du bas, changer la marge pixel par pixel : le bord de l'écran ne cache rien, aucun texte recouvert, pas de tiers
+     d'écran vide.
+  3. Appuis en haut et en bas, appui long en bas : faciles à atteindre du pouce malgré la hauteur d'environ 5 mm ? Sinon, augmenter
+     la marge ou la taille.
+  4. Tous les éléments : batterie réelle, icône Wi-Fi qui apparaît et disparaît, temps restant.
+  5. Laisser la page ouverte quelques minutes : l'heure change sans clignotement de la page. Veille et réveil : heure juste.
+  6. Rotation, puis « Revenir aux barres de KOReader » : tout est comme avant.
+  7. Une bande dessinée avec « Aussi sur les PDF et les bandes dessinées ».
 - **CBZ** (1.2.0), avec un fichier d'environ 300 Mo :
   1. « Synchroniser maintenant » : durée, écran qui se met en veille ou non pendant l'attente, Wi-Fi qui tient.
   2. Synchronisation automatique du même fichier, en lisant un autre livre : les pages se tournent normalement.

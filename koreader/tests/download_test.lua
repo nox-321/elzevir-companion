@@ -34,6 +34,12 @@ package.loaded["socketutil"] = { set_timeout = function() end, reset_timeout = f
 package.loaded["ui/uimanager"] = {}
 local forgotten = 0
 package.loaded["elzevircards"] = { forget = function() forgotten = forgotten + 1 end }
+local fonts
+package.loaded["elzevirfonts"] = { sync = function(_account, deadline)
+    fonts = deadline or "polices"
+    if fonts == 0 then error("panne") end
+    return { added = {} }
+end }
 package.loaded["elzevirinventory"] = { send = function() return { code = 200, data = { received = 1 } } end }
 local journal -- vrai si l'envoi peut attendre KOReader
 package.loaded["elzevirreading"] = { send = function(_, _, sent, patient)
@@ -175,6 +181,15 @@ result = run{ inventory_only = true }
 assert(result.books == 0 and result.left == 1 and not read(dir .. "/d.epub"))
 flagged = nil
 assert(run().catalog == false)
+
+-- Polices : après le reste, jamais à la mise en veille, et leur échec ne change rien.
+flagged = {}
+assert(not run().fonts and not fonts, "synchronisation des polices désactivée")
+assert(run{ fonts = true }.fonts and fonts == "polices")
+fonts = nil
+assert(not run{ fonts = true, inventory_only = true }.fonts and not fonts)
+result = run{ fonts = true, deadline = 0 }
+assert(fonts == 0 and not result.fonts and result.received)
 
 for _, name in ipairs{ "a.epub", "c.epub" } do os.remove(dir .. "/" .. name) end
 os.remove(dir)

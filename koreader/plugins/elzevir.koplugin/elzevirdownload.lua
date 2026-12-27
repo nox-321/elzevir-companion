@@ -1,6 +1,6 @@
 --[[
-Synchronisation silencieuse : téléchargement des livres marqués, inventaire, puis surlignages et temps de lecture. Tout s'exécute dans un
-sous-processus (`elzevirtask.lua`), sans rien afficher.
+Synchronisation silencieuse : téléchargement des livres marqués, inventaire, surlignages et temps de lecture, puis polices.
+Tout s'exécute dans un sous-processus (`elzevirtask.lua`), sans rien afficher.
 
 COMMENT ÇA MARCHE
   · Le navigateur OPDS de KOReader fournit la liste et les noms de fichiers, comme « Synchroniser maintenant » ;
@@ -20,6 +20,7 @@ local logger = require("logger")
 local socketutil = require("socketutil")
 
 local Cards = require("elzevircards")
+local Fonts = require("elzevirfonts")
 local Inventory = require("elzevirinventory")
 local Partial = require("elzevirpartial")
 local Place = require("elzevirplace")
@@ -110,10 +111,11 @@ local function silence()
     UIManager.forceRePaint = function() end
 end
 
---- `job` : { server, settings (du plugin OPDS), account, identity, open_file, inventory_only, deadline = heure après
---- laquelle aucun livre n'est plus commencé (nil : sans limite) }.
+--- `job` : { server, settings (du plugin OPDS), account, identity, open_file, inventory_only, fonts = les synchroniser
+--- ou non, deadline = heure après laquelle aucun fichier n'est plus commencé (nil : sans limite) }.
 --- Renvoie { books = arrivés, left = restant à télécharger, cut = au moins un échec, late = arrêté par `deadline`, catalog = lu ou non,
---- received = inventaire reçu, code et failure = voir `Inventory.send` }.
+--- received = inventaire reçu, code et failure = voir `Inventory.send`,
+--- fonts = voir `Fonts.sync` }.
 function Download.run(job)
     silence()
     local dir = job.settings.sync_dir
@@ -150,6 +152,10 @@ function Download.run(job)
     -- À la mise en veille, le temps manque pour attendre KOReader.
     local ok, problem = pcall(Reading.send, job.account, job.identity, sent, not job.inventory_only)
     if not ok then logger.warn("elzevir: journal de lecture non envoyé", problem) end
+    if job.fonts and not job.inventory_only then
+        local synced, fonts = pcall(Fonts.sync, job.account, job.deadline)
+        if synced then result.fonts = fonts else logger.warn("elzevir: polices non synchronisées", fonts) end
+    end
     return result
 end
 

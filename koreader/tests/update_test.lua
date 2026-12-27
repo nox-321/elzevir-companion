@@ -81,6 +81,7 @@ check("boucle", not body and problem.kind == "network")
 --- Versions et chemins
 
 check("plus récente", Update.isNewer("1.0.1", "1.0.0") and Update.isNewer("1.10.0", "1.9.9") and Update.isNewer("2.0.0", "1.9.9"))
+check("1.2.1 passe à 1.4.2", Update.isNewer("1.4.2", "1.2.1") and not Update.isNewer("1.2.1", "1.4.2"))
 check("pas plus récente", not Update.isNewer("1.0.0", "1.0.0") and not Update.isNewer("1.9.0", "1.10.0"))
 check("version illisible", not Update.isNewer("2.0", "1.0.0") and not Update.isNewer("2.0.0-beta", "1.0.0"))
 
