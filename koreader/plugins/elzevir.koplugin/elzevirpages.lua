@@ -23,6 +23,7 @@ local Inventory = require("elzevirinventory")
 local Journal = require("elzevirjournal")
 local Lang = require("elzevirlang")
 local News = require("elzevirnews")
+local Notice = require("elzevirnotice")
 local Pair = require("elzevirpair")
 local Patches = require("elzevirpatches")
 local ReadingPages = require("elzevirreadingpages")
@@ -92,7 +93,7 @@ end
 
 function Pages.home(win)
     local app, blocks, state = win.app, win.blocks, win.app.state
-    local account, news = app:account(), News.known(state, app.version)
+    local account, announced = app:account(), Notice.version()
     local list = {}
     if not win:data().asked then -- une fois par ouverture
         win:data().asked = true
@@ -101,6 +102,8 @@ function Pages.home(win)
     if app:isReplaced() then
         table.insert(list, blocks:card{ title = t("update.restartTitle"), icon = "maj", strong = true, text = t("update.restartFirst") })
         table.insert(list, blocks:buttons({ { label = t("button.restart"), primary = true, tap = Dialog.restartNow } }, { before = 0, after = 14 }))
+    elseif announced then
+        table.insert(list, blocks:banner{ label = Notice.label(announced), tap = goTo(win, "update") })
     end
     if not account then
         table.insert(list, blocks:card{ title = t("home.welcome"), icon = "elzevir", strong = true, text = t("home.welcomeText"), after = 14 })
@@ -115,13 +118,8 @@ function Pages.home(win)
             if last.result == "done" then sync[2] = t("home.wifiLeftOn") end
             sync.tap = goTo(win, last.result == "refused" and "account" or "history")
         end
-        local version = { t("home.version"), app.version }
-        if news.newer and state:nilOrTrue("update_notify") then
-            version = { t("home.versionOf", { version = app.version }), t("home.available", { version = news.version }), alert = true,
-                tap = goTo(win, "update") }
-        end
         table.insert(list, blocks:card{ after = 0, lines = {
-            { t("home.server"), Setup.hostOf(account.address) }, { t("home.account"), account.username }, sync, version } })
+            { t("home.server"), Setup.hostOf(account.address) }, { t("home.account"), account.username }, sync, { t("home.version"), app.version } } })
         table.insert(list, blocks:buttons({ { label = t("menu.sync"), primary = true, tap = function() app:synchronize() end } },
             { before = 22, after = 12 }))
     end
@@ -140,7 +138,7 @@ function Pages.home(win)
         local date = state:readSetting("last_backup")
         row("sauvegarde", "page.backup", date and t("home.backup", { date = Lang.date(date) }) or t("home.noBackup"), "backup")
     end
-    row("maj", "page.update", news.newer and t("home.newVersion", { version = news.version }) or t("home.installed", { version = app.version }), "update")
+    row("maj", "page.update", announced and t("home.newVersion", { version = announced }) or t("home.installed", { version = app.version }), "update")
     row("info", "page.about", t("home.about"), "about")
     return { title = "Elzevir", blocks = list }
 end
@@ -269,10 +267,11 @@ function Pages.account(win)
         blocks:row{ title = t("page.simple"), sub = t("simpleMode.sub"), value = t(SimpleMenu.isEnabled() and "simpleMode.on" or "simpleMode.off"),
             nav = true, tap = goTo(win, "simple") },
     }
-    local home = Home.state() -- nil sans SimpleUI
+    local home, home_page = Home.state() -- nil sans SimpleUI
     if home then
         table.insert(list, blocks:section(t("home.simpleui")))
-        table.insert(list, blocks:row{ icon = "elzevir", title = t("home.action"), sub = t(home == "present" and "home.placed" or "home.addHelp") })
+        table.insert(list, blocks:row{ icon = "elzevir", title = "Elzevir",
+            sub = home == "present" and t("home.placed", { page = home_page }) or t("home.addHelp") })
         if home == "absent" then
             table.insert(list, blocks:buttons({ { label = t("home.add"), tap = function() app:addToHome() end } }, { before = 8, after = 10 }))
         end
@@ -448,7 +447,7 @@ function Pages.code(win)
     local list, pair = {}, data.pair
     if data.address == "" then
         list = { blocks:space(14), blocks:field{ label = t("setup.address"), value = "", hint = EXAMPLE, tap = changeAddress },
-            blocks:text(t("code.addressHelp")) }
+            blocks:buttons({ { label = t("code.enterAddress"), primary = true, tap = changeAddress } }, { before = 22 }), blocks:text(t("code.addressHelp")) }
         return { title = t("page.code"), path = t("page.account"), blocks = list }
     end
     if not data.started then -- l'adresse est connue : demander le code sans attendre
@@ -552,7 +551,7 @@ end
 function Pages.update(win)
     local app, blocks = win.app, win.blocks
     local news, previous = News.known(app.state, app.version), app:previousVersion()
-    local notify, flipNotify = defaultOn(win, "update_notify")
+    local automatic = News.isEnabled(app.state)
     local before, flipBefore = defaultOn(win, "update_backup")
     local list = { blocks:space(10) }
     if app:isReplaced() then
@@ -561,13 +560,16 @@ function Pages.update(win)
     elseif news.newer then
         table.insert(list, blocks:card{ title = t("update.availableTitle", { version = news.version }), icon = "maj", strong = true,
             text = t("update.current", { version = app.version }) .. (news.notes ~= "" and "\n\n" .. news.notes or "") })
-        table.insert(list, blocks:buttons({ { label = t("button.update"), primary = true, tap = function() app:installUpdate(news.version) end } }, { before = 8 }))
+        table.insert(list, blocks:buttons({ { label = Notice.label(news.version), primary = true, tap = function() app:installUpdate(news.version) end } }, { before = 8 }))
     else
         table.insert(list, blocks:card{ title = t(news.checked and "update.upToDate" or "update.unknown"), icon = news.checked and "coche" or "maj", lines = {
             { t("update.installed"), app.version }, { t("update.checked"), news.checked and Lang.date(news.checked) or t("home.never") } } })
         table.insert(list, blocks:buttons({ { label = t("update.check"), primary = true, tap = function() app:checkUpdate() end } }, { before = 8 }))
     end
-    table.insert(list, blocks:row{ title = t("update.notify"), sub = t("update.notifyHelp"), toggle = notify, tap = flipNotify })
+    table.insert(list, blocks:row{ title = t("update.notify"), sub = t("update.notifyHelp"), toggle = automatic, tap = function()
+        News.setEnabled(app.state, not automatic)
+        win:update()
+    end })
     table.insert(list, blocks:row{ title = t("update.backup"), sub = t("update.backupHelp"), toggle = before, tap = flipBefore })
     if previous and not app:isReplaced() then
         table.insert(list, blocks:section(t("rollback.title")))
@@ -591,7 +593,7 @@ function Pages.about(win)
     local patches, simpleui = #Patches.list(), pluginVersion("simpleui")
     local server = News.known(app.state, app.version).server
     local has_account = app:account() ~= nil
-    return { title = t("page.about"), path = "Elzevir", blocks = {
+    local list = {
         blocks:space(10),
         blocks:card{ after = 4, lines = {
             { t("about.plugin"), app.version },
@@ -604,12 +606,15 @@ function Pages.about(win)
         blocks:row{ title = t("test.title"), sub = t("test.sub"), nav = true, dim = not has_account, tap = has_account and goTo(win, "test") or nil },
         blocks:row{ title = t("page.journal"), sub = t("journal.sub"), nav = true, tap = goTo(win, "journal") },
         blocks:row{ title = t("library.title"), sub = t("library.help"), dim = not simpleui, tap = simpleui and function() app:refreshLibrary() end or nil },
-        blocks:row{ title = t("patches.title"), sub = patches > 0 and t("patches.count", { count = patches }) or t("patches.none"), dim = patches == 0,
-            nav = patches > 0, tap = patches > 0 and function() app:offerRetirement() end or nil },
-        blocks:section(t("about.information")),
-        blocks:row{ title = t("page.gestures"), nav = true, tap = goTo(win, "gestures") },
-        blocks:row{ title = t("page.licence"), value = "AGPL-3.0", nav = true, tap = goTo(win, "licence") },
-    } }
+    }
+    if patches > 0 then
+        table.insert(list, blocks:row{ title = t("patches.title"), sub = t("patches.count", { count = patches }), nav = true,
+            tap = function() app:offerRetirement() end })
+    end
+    table.insert(list, blocks:section(t("about.information")))
+    table.insert(list, blocks:row{ title = t("page.gestures"), nav = true, tap = goTo(win, "gestures") })
+    table.insert(list, blocks:row{ title = t("page.licence"), value = "AGPL-3.0", nav = true, tap = goTo(win, "licence") })
+    return { title = t("page.about"), path = "Elzevir", blocks = list }
 end
 
 --- Test de connexion
@@ -715,6 +720,7 @@ function Pages.gestures(win)
         blocks:row{ title = t("library.refresh"), sub = t("gestures.refreshHelp") },
         blocks:section(t("gestures.simpleui")),
         blocks:row{ title = t("sync.action"), sub = t("gestures.syncHelp") },
+        blocks:row{ title = "Elzevir", sub = t("gestures.buttonHelp") },
         blocks:section(t("gestures.bars")),
         blocks:row{ title = t("menu.topbar"), value = t(Bars.options(state, "top").tap and "gestures.topMenu" or "bars.tapNone"), nav = true,
             tap = goTo(win, "bar", "top") },

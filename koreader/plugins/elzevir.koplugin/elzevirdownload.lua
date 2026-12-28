@@ -146,8 +146,8 @@ end
 
 --- `job` : { servers = catalogues à lire, settings (du plugin OPDS), account = compte Elzevir (nil sans lui), identity,
 --- open_file, inventory_only, fonts = les synchroniser ou non, progress = fichier d'avancement (nil : aucun),
---- news = voir `News.take`, deadline = heure après laquelle aucun fichier n'est plus commencé (nil : sans limite) }.
---- Renvoie { books = arrivés, left = restant à télécharger, cut = au moins un échec, late = arrêté par `deadline`,
+--- news = voir `News.due`, deadline = heure après laquelle aucun fichier n'est plus commencé (nil : sans limite) }.
+--- Renvoie { books = arrivés, titles = leurs titres, left = restant à télécharger, cut = au moins un échec, late = arrêté par `deadline`,
 --- open_book = le livre ouvert n'a pas été remplacé, catalog = celui d'Elzevir a été lu, unread = autres catalogues
 --- illisibles (titres), received = inventaire reçu, code et failure = voir `Inventory.send`, inventory = réponse du serveur
 --- (nombres), unknown = empreintes des livres qui en sont absents, fonts = voir `Fonts.sync`, news = voir `News.run`,
@@ -157,7 +157,7 @@ function Download.run(job)
     local note = noter(job.progress)
     local dir, account = job.settings.sync_dir, job.account
     Download.cleanUp(dir)
-    local result = { books = 0, left = 0, unread = {}, pending = {} }
+    local result = { books = 0, titles = {}, left = 0, unread = {}, pending = {} }
     if account then Receipt.send(account) end -- avant de lire le catalogue : ces livres n'ont pas à y être
     local place = account and Place.new{ dir = dir, account = account, identity = job.identity, open_file = job.open_file }
     local browser, pending, unread
@@ -196,6 +196,7 @@ function Download.run(job)
         end
         if arrived then
             result.books = result.books + 1
+            table.insert(result.titles, titleOf(item))
             note("arrived")
         else
             result.left = result.left + 1
@@ -231,7 +232,8 @@ function Download.run(job)
     end
     if job.news and result.received then
         local asked, news = pcall(News.run, job.news, account)
-        if asked then result.news = news else logger.warn("elzevir: nouvelle version non recherchée", news) end
+        if not asked then logger.warn("elzevir: nouvelle version non recherchée", news) end
+        result.news = asked and news or { tried = os.time() }
     end
     return result
 end

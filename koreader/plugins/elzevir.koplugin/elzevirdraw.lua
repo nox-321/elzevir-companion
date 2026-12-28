@@ -135,6 +135,22 @@ function Draw.switch(bb, x, middle, on)
     end
 end
 
+--- Pastille « ! », centrée sur `x`. `inverse` : blanche, sur fond noir.
+function Draw.badge(bb, x, middle, inverse)
+    local px = Draw.px
+    bb:paintCircle(x, middle, px(30), inverse and Draw.WHITE or Draw.BLACK)
+    Draw.line(bb, x, middle, "!", { size = 42, bold = true, color = inverse and Draw.BLACK or Draw.WHITE, align = "center" })
+end
+
+--- Chevron vers la droite, dont la pointe est en `x`.
+function Draw.chevron(bb, x, middle, color)
+    local px = Draw.px
+    for i = 0, px(17) do
+        bb:paintRect(x - px(24) + i, middle - px(17) + i, px(6), px(3), color)
+        bb:paintRect(x - px(24) + i, middle + px(17) - i, px(6), px(3), color)
+    end
+end
+
 function Draw.radio(bb, x, middle, on)
     local px = Draw.px
     local center = x + px(28)

@@ -14,7 +14,7 @@ package.loaded["elzevirdevice"] = { fields = function() return {} end }
 package.loaded["elzevirlibrary"] = { refresh = function() end, updateCards = function() end }
 package.loaded["elzevirdownload"] = { run = function(job) return job end, cleanUp = function() end }
 local registered = 0
-package.loaded["elzevirnews"] = { take = function() return { current = "1" } end, store = function() end }
+package.loaded["elzevirnews"] = { due = function() return { current = "1" } end, store = function() end }
 package.loaded["elzevirwindow"] = { refresh = function() end }
 package.loaded["elzevirfonts"] = { register = function(paths) registered = registered + #paths return true end }
 package.loaded["elzevirtask"] = {

@@ -98,7 +98,8 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
   pendant l'attente ; laisser expirer un code ; retirer l'accès sur le site, puis associer de nouveau.
 - **Synchronisation manuelle** (1.5.0) : avancement et « Interrompre » pendant un gros CBZ, « Masquer » une fois les livres arrivés, résumé,
   historique, écran qui ne se met pas en veille.
-- **Mise à jour signalée** (1.5.0) : Wi-Fi éteint, ouvrir les réglages ne l'allume pas ; connecté, une seule demande par jour. Mise à jour
+- **Mise à jour signalée** (1.5.0, pastille 1.5.2) : Wi-Fi éteint, ouvrir les réglages ne l'allume pas ; connecté, une seule demande par jour.
+  Pastilles lisibles sur l'encre électronique (menu, onglet, accueil de SimpleUI), et disparues après la mise à jour. Mise à jour
   réelle avec sauvegarde préalable.
 - **Test de connexion et journal** (1.5.0) : place libre exacte sur la Vivlio, emplacement de `crash.log`, aucun mot de passe visible.
 - **Sauvegardes nommées et épinglées** (1.5.0) sur le site : visibles dans « Restaurer les réglages ».

@@ -6,7 +6,7 @@ Everything the [README](../README.md) leaves out. Using the plugin day to day is
 
 - **Elzevir settings**: a full-screen window, opened from Tools → **Elzevir** → **Elzevir settings…**. It works with or without SimpleUI. KOReader's menu only keeps **Sync now**, **Send books to the server** and this window. It also opens with a gesture, or from SimpleUI: see [below](#opening-the-settings).
 - **Setup**: with a [code](#pairing-with-a-code), or with the address, username and password. The plugin adds the OPDS catalog and turns on progress sync.
-- **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin). The SimpleUI library then shows the new books, also after a download from KOReader's own OPDS catalog. A window shows the progress and can be interrupted; once the books are there, it can be hidden. A summary follows; without it (Sync → **Summary after a sync**), one line is enough when all is well.
+- **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin). The SimpleUI library then shows the new books, also after a download from KOReader's own OPDS catalog. A window shows the progress and can be interrupted; once the books are there, it can be hidden. A summary follows, with the titles received; without it (Sync → **Summary after a sync**), one line is enough when all is well.
 - **History**: the last 20 syncs, manual or automatic. The home page of the settings points out a failure.
 - **Automatic sync**: in Elzevir settings → **Sync**. See [below](#automatic-sync).
 - **Inventory**: after each sync, tells Elzevir which books (EPUB and CBZ) are in the sync folder. Only fingerprints are sent, never titles or file names.
@@ -18,8 +18,8 @@ Everything the [README](../README.md) leaves out. Using the plugin day to day is
 - **Settings backup**: saves the KOReader and SimpleUI settings, and the plugin's own (status bars and presets, font sync, automatic sync, sync summary, updates), to Elzevir and restores them. The list shows the name and the pin given to a backup in the web app. Passwords, keys, Wi-Fi networks, server addresses and folders are never sent. Before restoring, the plugin names the e-reader the backup comes from; if it is another model, or an unknown one, the screen density and front light are left alone.
 - **E-reader name**: tells several e-readers apart in Elzevir, even of the same model. Change it in **E-reader and account**.
 - **Book folder**: where the synced books go, in **Sync**. Books already there are not moved.
-- **Updates**: announces a new version, installs it when you ask, and can go back to the previous one ([details](#from-the-plugin)).
-- **About and troubleshooting**: versions, [connection test and log](#troubleshooting), library refresh, removal of the old patches, gestures.
+- **Updates**: announces a new version with a "!" badge, installs it when you ask, and can go back to the previous one ([details](#from-the-plugin)).
+- **About and troubleshooting**: versions, [connection test and log](#troubleshooting), library refresh, removal of old Elzevir files if there are any, gestures.
 
 The plugin follows KOReader's language: French, or English for every other language ([add one](TRANSLATING.md)).
 
@@ -36,7 +36,7 @@ Developed for a Vivlio InkPad 4 (PocketBook) and tested on the Linux x86_64 emul
 Besides KOReader's menu:
 
 - **With a gesture**: KOReader's gesture settings → General → "Elzevir settings". It works in the library and while reading.
-- **From the SimpleUI home screen**: Elzevir settings → **E-reader and account** → **Add to the home screen**. The button joins the first quick actions row of the home screen that has room; without one, a new row is added at the bottom of the first page. Nothing else on the home screen changes, and doing it again adds nothing. Move or remove it in SimpleUI's own settings.
+- **From the SimpleUI home screen**: Elzevir settings → **E-reader and account** → **Add to the home screen**. The "Elzevir" button joins the first visible quick actions row that has room; without one, a new row is added at the bottom of the first page where it fits, or on an extra page if the home screen is full (or in landscape). The message says which page. Nothing else on the home screen changes, and doing it again adds nothing. Move or remove it in SimpleUI's own settings.
 - **Anywhere SimpleUI offers its actions** (navigation bar, quick actions, action list): choose "Elzevir".
 
 The button is part of the [settings backup](#features-in-detail), like the rest of the home screen. Restoring a backup made before it was added removes it; add it again. If the plugin is removed, SimpleUI hides it.
@@ -49,7 +49,7 @@ Needs Elzevir server 1.5.0, over HTTPS.
 
 1. On the e-reader: Elzevir settings → **Pair with a code** (or **E-reader and account** → **Pair with a code**). Check the address: a code appears, valid for 10 minutes.
 2. On a computer or phone, in the Elzevir web app: Settings → E-reader → **Pair an e-reader**. Type the code, check the name of the e-reader, and confirm.
-3. The e-reader configures itself within a few seconds.
+3. The e-reader configures itself within a few seconds, then offers to sync and, with SimpleUI, to add the "Elzevir" button to the home screen.
 
 - The e-reader gets **an access of its own**, limited to the catalog, the e-reader routes and progress sync. Your password never reaches it, and other e-readers keep working.
 - Revoking the access in the web app, or changing the password, cuts the e-reader off. "Sync now" then says so and offers to pair it again. Automatic sync tries once a day at most, because repeated refusals would block your whole network for a while.
@@ -100,7 +100,7 @@ Elzevir settings → **Reading** → **Top bar** and **Bottom bar**. Each is tur
 - **Items**, available in both bars, on the left, in the center or on the right: book title, chapter title, author, time, Wi-Fi icon (only while Wi-Fi is on), battery, page, progress in %, pages left in the chapter, time left in the chapter or the book. By default: title and time at the top, page and progress at the bottom. Text that is too long is cut with "…"; if there is still no room, the last items are left out.
 - **Look**: margin from the edge of the screen (0 to 100 pixels), text size, separator line and, at the bottom, a progress line with chapter marks.
 - **Gestures**, on the bar only, each of which can be turned off: a tap at the top opens KOReader's top menu; a tap at the bottom opens the reading settings or goes to the next page, whichever you choose (always forward in the book, also when read from right to left); a long-press at the bottom opens "Skim document". They come before KOReader's own corner gestures, but only on the strip taken by the bar.
-- **Hide or show the bars** with a gesture: KOReader's gesture settings → Reader → "Elzevir: show or hide the bars". The space stays reserved, so the text does not move.
+- **Hide or show the bars** with a gesture: KOReader's gesture settings → Reader → "Elzevir: show or hide the bars". The space stays reserved, so the text does not move. Avoid a tap in the bottom left corner: with its default action, the bottom bar takes it and opens the reading settings.
 - **KOReader's own bars** are hidden while the matching Elzevir bar is on. Their settings are never changed: **Back to KOReader's bars**, or removing the plugin, brings them back as they were.
 - **PDFs and comics**: off unless you turn on "Also show on these books". The top bar then covers the top of the picture; the bottom one takes the place of KOReader's.
 - **Continuous scrolling** of EPUBs: KOReader's bars come back, because there is no margin to use and lines would be hidden.
@@ -173,8 +173,10 @@ If the submodule is missing, run `git submodule update --init --recursive`. To d
 
 Elzevir settings → **Update**. Nothing is ever installed by itself.
 
-1. The plugin reads the latest release of this repository on GitHub and shows its version and notes. It also does this by itself, once a day at most, after a sync or when you open the settings, only if the e-reader is already connected: Wi-Fi is never turned on for it. Turn off **Announce new versions** to stop.
+1. The plugin reads the latest release of this repository on GitHub and shows its version and notes. It also does this by itself, once a day at most, after a sync or when you open the settings, only if the e-reader is already connected: Wi-Fi is never turned on for it. Turn off **Check automatically** to stop: new versions are then neither looked for nor announced.
 2. If you accept, it first backs up your settings to Elzevir (**Back up before installing**; if that fails, you decide), then downloads the archive, checks its SHA-256 and its contents, then replaces the plugin and offers to restart KOReader.
+
+Until you update, **Update to vX.Y.Z** comes first in the Elzevir menu, with a "!" badge, and in a black banner at the top of the settings; both open the Update page. The badge is also on the Elzevir tab of simple mode and on the SimpleUI button, unless you chose another icon for it in SimpleUI. If automatic sync only runs "When turning off", it leaves no time for the check: it is then done when you sync yourself or open the settings.
 
 The previous version is kept: **Go back to version X.Y.Z** swaps the two, in either direction. Settings are not touched. If any step fails, the installed plugin stays as it is.
 
@@ -230,7 +232,7 @@ Elzevir settings → **About and troubleshooting**:
 - **E-reader identity.** Backups and inventories carry `device_id`, `name` and `model`: see [`SPEC-LISEUSES.md`](SPEC-LISEUSES.md) §3 (French), kept in both repositories. An older server answers 400; the plugin then sends the request again without them, and that server tells e-readers apart by model only.
 - **HTTPS.** Elzevir refuses the catalog, the backups, the inventory, the highlights, the reading time, the books sent and the fonts over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
 - **Temporary password.** An account created or reset by an administrator must first choose its own password in the web app. Until then, the server refuses the sync key, the catalog, the backups, the inventory and the books sent.
-- **Flagged books.** `/opds/recent` only lists flagged books. The plugin adds `X-Elzevir-Ack: 1` to its downloads, and the server clears the flag when `POST /device/received` confirms the book. Without that header (KOReader's own OPDS catalog) or on a server without that route, the flag is cleared as soon as the server has sent the file to a client whose `User-Agent` starts with `KOReader/`: a connection lost at the very end then loses the book, which has to be flagged again.
+- **Flagged books.** `/opds/recent` only lists flagged books, and from server 1.5.2 only those sent to this e-reader if it was paired with a code. The plugin adds `X-Elzevir-Ack: 1` to its downloads, and the server clears the flag when `POST /device/received` confirms the book. Without that header (KOReader's own OPDS catalog) or on a server without that route, the flag is cleared as soon as the server has sent the file to a client whose `User-Agent` starts with `KOReader/`: a connection lost at the very end then loses the book, which has to be flagged again.
 - **Backup format.** A JSON document with `format: 1`, 1 MB at most: see [`SPEC-KO-SIMPLE.md`](SPEC-KO-SIMPLE.md) §2 (French). A change on either side has to be made in both repositories.
 - **Inventory format.** See [`SPEC-INVENTAIRE.md`](SPEC-INVENTAIRE.md) §2 (French), also kept in both repositories.
 - **Highlights and reading time.** See [`SPEC-1.2.1-NOUVEAUTES.md`](SPEC-1.2.1-NOUVEAUTES.md) §3 and §4 (French) and the server's `docs/COMPANION.md`. The response to the inventory says what the server already has; an older server does not, and the plugin sends nothing.
@@ -263,6 +265,7 @@ luajit tests/inventory_test.lua
 luajit tests/library_test.lua
 luajit tests/net_test.lua
 luajit tests/news_test.lua
+luajit tests/notice_test.lua
 luajit tests/pair_test.lua
 luajit tests/partial_test.lua
 luajit tests/place_test.lua

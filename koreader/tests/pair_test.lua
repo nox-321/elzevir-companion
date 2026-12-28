@@ -88,7 +88,7 @@ assert(pair.status == "failed")
 --- Adresses et compte
 
 for _, name in ipairs{ "device", "luasettings", "dump", "apps/filemanager/filemanagerutil", "libs/libkoreader-lfs", "logger", "ffi/sha2",
-        "elzevirauto", "elzevirdialog", "elzevirdevice", "elzevirnews", "elzevirlang" } do
+        "elzevirauto", "elzevirdialog", "elzevirhome", "elzevirdevice", "elzevirnews", "elzevirlang" } do
     package.loaded[name] = {}
 end
 package.loaded["util"] = { trim = function(text) return (text:gsub("^%s+", ""):gsub("%s+$", "")) end }
@@ -105,5 +105,49 @@ local ours = { title = "Elzevir", url = "https://elzevir.example/opds/recent", u
 local account = Setup.findAccount{ { title = "Autre", url = "https://a/opds/recent", username = "u", password = "p" }, { url = "https://b/opds" }, ours }
 assert(account.server == ours and account.address == "https://elzevir.example" and Setup.isPaired(account))
 assert(not Setup.findAccount{ { title = "Elzevir", url = ours.url, username = "u", password = "" } } and not Setup.findAccount(nil))
+
+--- Après l'association : la suite est proposée
+
+local shown, done, home = nil, {}, "absent"
+package.loaded["elzevirdialog"].show = function(options) shown = options end
+package.loaded["elzevirhome"].state = function() return home end
+package.loaded["elzevirlang"].t = function(key) return key end
+package.loaded["elzevirauto"].forgetRefusal = function() end
+package.loaded["elzevirnews"].forgetServer = function() end
+package.loaded["libs/libkoreader-lfs"].attributes = function() return "directory" end
+package.loaded["device"].hasSeamlessWifiToggle = function() return false end
+package.loaded["ffi/sha2"].md5 = function(text) return text end
+package.loaded["KOSyncQueue"] = { clear = function() end }
+package.loaded["elzevirsetup"] = nil
+local writable = true
+local saved = {}
+package.loaded["dump"] = function() return writable and "même" or tostring({}) end
+package.loaded["luasettings"].open = function() end
+Setup = require("elzevirsetup")
+local real_dofile = dofile
+dofile = function() return {} end -- luacheck: ignore
+local function settings() return { data = saved, file = "x", flush = function() end, saveSetting = function() end, readSetting = function() return {} end } end
+local function pairWith()
+    done, shown = {}, nil
+    local plugin = { kosync_class = { settings_obj = settings() }, ui = { opds = { loadSettings = function() end, servers = {}, pending_syncs = {},
+        opds_settings = { sync_dir = "/l" }, settings = settings(), settings_file = "x" } },
+        synchronize = function() table.insert(done, "synchro") end, addToHome = function(_, offer) table.insert(done, "accueil " .. tostring(offer)) end }
+    local complete = Setup.withAccess(plugin, { address = "https://e", username = "u", password = "elz_dev_x" })
+    local labels = {}
+    for _, item in ipairs(shown.buttons) do
+        table.insert(labels, item.label)
+        if item.callback then item.callback() end
+    end
+    return complete, table.concat(labels, " "), table.concat(done, ", ")
+end
+local complete, labels, calls = pairWith()
+assert(complete and shown.title == "setup.done" and labels == "menu.sync home.add button.close" and calls == "synchro, accueil true")
+home = "present"
+complete, labels = pairWith()
+assert(complete and labels == "menu.sync button.close" and shown.buttons[1].primary and shown.buttons[2].cancel)
+writable = false
+complete, labels = pairWith()
+assert(not complete and shown.title == "setup.incomplete" and labels == "button.close" and shown.buttons[1].primary)
+dofile = real_dofile -- luacheck: ignore
 
 print("association par code : OK")

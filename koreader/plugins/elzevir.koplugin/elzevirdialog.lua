@@ -26,7 +26,8 @@ local TEXT_SIZES = { 38, 35, 32 }
 local Dialog = InputContainer:extend{ name = "elzevir_dialog", disable_double_tap = true }
 
 --- Options : { title, text, lines = { { nom, valeur } }, progress = 0 à 1, after = texte de fin, buttons = { { label,
---- primary, cancel, callback } }, dismissable }. Un bouton ferme la boîte, puis appelle `callback`.
+--- primary, cancel, callback } }, dismissable }. Un bouton ferme la boîte, puis appelle `callback`. Des boutons aux libellés
+--- trop longs pour tenir côte à côte vont l'un sous l'autre.
 function Dialog:init()
     self.touches, self.text_page = {}, 1
     if Device:hasKeys() then
@@ -89,7 +90,11 @@ function Dialog:layout()
         for _i, button in ipairs(self.buttons) do
             table.insert(list, { label = button.label, primary = button.primary, tap = function() self:choose(button) end })
         end
-        table.insert(body, blocks:buttons(list, { before = 34, after = 0 }))
+        if blocks:fitButtons(list) then
+            table.insert(body, blocks:buttons(list, { before = 34, after = 0 }))
+        else
+            for i, button in ipairs(list) do table.insert(body, blocks:buttons({ button }, { before = i == 1 and 34 or 20, after = 0 })) end
+        end
     end
     for _i, block in ipairs(body) do fixed = fixed + block.height end
 

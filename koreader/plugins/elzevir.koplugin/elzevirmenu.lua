@@ -16,6 +16,7 @@ local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local util = require("util")
 
+local Notice = require("elzevirnotice")
 local t = require("elzevirlang").t
 
 local MARK = "-- Mode simple d'Elzevir."
@@ -38,8 +39,8 @@ local TABS = {
         "table_of_contents", "go_to", "fulltext_search", "bookmarks", SEPARATOR,
         "elzevir_library",
     } },
-    { id = "elzevir_tab_main", icon = "elzevir", items = {
-        "elzevir_sync", "elzevir_import", "elzevir_settings",
+    { id = "elzevir_tab_main", icon = "elzevir", notice = true, items = {
+        "elzevir_update", "elzevir_sync", "elzevir_import", "elzevir_settings",
     } },
     { id = "elzevir_tab_device", icon = "appareil", items = {
         "network_wifi", "frontlight", "night_mode", SEPARATOR,
@@ -111,6 +112,12 @@ local function build(context, capture)
     for _i, tab in ipairs(TABS) do
         if context == "reader" or not tab.reader_only then
             items[tab.id] = { icon = iconName(capture.plugin_path, tab.icon) }
+            if tab.notice then
+                local list, plugin_path = items[tab.id], capture.plugin_path -- cette table devient l'onglet du menu
+                capture.notice.list = list
+                capture.notice.set_icon = function() list.icon = iconName(plugin_path, Notice.icon()) end
+                capture.notice.set_icon()
+            end
             shown[tab.id] = true
             table.insert(order[ROOT], tab.id)
             order[tab.id] = tab.items
@@ -177,9 +184,9 @@ local function writeFile(path, content, is_data)
     return false
 end
 
---- Retient les entrées du menu en construction ; KOReader lit l'ordre juste après.
-function SimpleMenu.capture(context, items, plugin_path)
-    captured[context] = { items = items, plugin_path = plugin_path }
+--- Retient les entrées du menu en construction ; KOReader lit l'ordre juste après. `notice` : voir `Notice.menu`.
+function SimpleMenu.capture(context, items, plugin_path, notice)
+    captured[context] = { items = items, plugin_path = plugin_path, notice = notice }
     -- Un de nos fichiers abîmé empêcherait d'ouvrir le menu : le refaire.
     local path = orderPath(context)
     if isOurs(context) and not loadfile(path) then

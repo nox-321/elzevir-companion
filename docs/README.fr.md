@@ -57,7 +57,7 @@ La barre du haut du plugin Elzevir n'a pas ces limites (§ 2).
 - **Barres de lecture** : une en haut, une en bas, avec les éléments de votre choix, ou un préréglage.
 - **Mode simple** : des menus courts, les mêmes dans la bibliothèque et en lecture.
 - **Sauvegarde des réglages** de KOReader et de SimpleUI sur Elzevir, et restauration.
-- **Mise à jour du module** depuis GitHub : signalée, installée à la demande, avec retour à la version précédente.
+- **Mise à jour du module** depuis GitHub : signalée par une pastille « ! », installée à la demande, avec retour à la version précédente.
 - **Wi-Fi silencieux** (Vivlio et PocketBook) : les réseaux enregistrés sont essayés sans ouvrir la liste du système.
 - **Dépannage** : test de connexion, historique des synchronisations, journal.
 
@@ -76,11 +76,12 @@ La barre du haut du plugin Elzevir n'a pas ces limites (§ 2).
 
 Dans le menu supérieur → Outils → **Elzevir** (deuxième page du menu), depuis l'explorateur ou en lecture, trois entrées :
 **Synchroniser maintenant**, **Envoyer des livres au serveur** et **Réglages Elzevir…**. En mode simple, elles ont leur onglet.
+Une [nouvelle version](#mettre-à-jour-le-module) s'y ajoute en tête.
 
 ![Accueil des réglages Elzevir](../captures/reglages.png)
 
 L'accueil des réglages montre le serveur, le compte, la dernière synchronisation et la version. Une synchronisation qui a échoué,
-ou une nouvelle version, y apparaît en noir : un appui mène à la bonne page. La croix ferme la fenêtre, la flèche revient en arrière.
+ou une nouvelle version (en haut), y apparaît en noir : un appui mène à la bonne page. La croix ferme la fenêtre, la flèche revient en arrière.
 
 Le plugin suit la langue de KOReader : français ou anglais, et anglais pour les autres langues. En ajouter une :
 [`TRANSLATING.md`](TRANSLATING.md).
@@ -91,9 +92,10 @@ Le plugin suit la langue de KOReader : français ou anglais, et anglais pour les
 
 En plus du menu de KOReader :
 
-- **Sur l'accueil de SimpleUI** : Réglages Elzevir → **Liseuse et compte** → **Ajouter à l'accueil**. Le bouton rejoint la première
-  rangée d'actions rapides de l'accueil qui a de la place ; sinon, une rangée est ajoutée au bas de la première page. Rien d'autre
-  ne change sur l'accueil, et recommencer n'ajoute rien. Pour le déplacer ou le retirer : réglages de SimpleUI.
+- **Sur l'accueil de SimpleUI** : Réglages Elzevir → **Liseuse et compte** → **Ajouter à l'accueil**. Le bouton « Elzevir » rejoint la première
+  rangée d'actions rapides visible qui a de la place ; sinon, une rangée est ajoutée au bas de la première page où elle tient, ou sur
+  une page de plus si l'accueil est plein (ou en paysage). Le message dit laquelle. Rien d'autre ne change sur l'accueil, et
+  recommencer n'ajoute rien. Pour le déplacer ou le retirer : réglages de SimpleUI.
 - **Par un geste** : réglages des gestes de KOReader → Général → « Réglages Elzevir ». Vaut dans la bibliothèque et en lecture.
 - **Ailleurs dans SimpleUI** (barre de navigation, actions rapides) : l'action « Elzevir » se choisit dans ses réglages.
 
@@ -106,8 +108,8 @@ Restaurer une sauvegarde faite avant son ajout le retire : l'ajouter de nouveau.
 plugin : au démarrage, il propose de les retirer.
 
 - **Retirer** les renomme en `.disabled` (rien n'est supprimé), puis propose de redémarrer.
-- **Garder** : rien ne casse et rien n'apparaît en double. La question n'est plus posée, mais « Retirer les anciens
-  patchs » reste dans Réglages Elzevir → **À propos et dépannage**.
+- **Garder** : rien ne casse et rien n'apparaît en double. La question n'est plus posée, mais « Retirer d'anciens
+  fichiers d'Elzevir » reste dans Réglages Elzevir → **À propos et dépannage**.
 - L'onglet **Synchroniser** déjà placé dans SimpleUI est conservé.
 - La barre du haut reste affichée, une seule fois. Si le patch a été retiré à la main avant le premier démarrage du
   plugin, l'activer dans Réglages Elzevir → **Lecture** → **Barre du haut**.
@@ -134,7 +136,8 @@ s'applique aussitôt au livre ouvert. Un aperçu en haut de la page montre le r�
   appui long en bas, « Feuilleter le document ». Sur la bande occupée par la barre, ils passent avant les gestes de coin.
   ![Choix de l'appui sur la barre du bas](../captures/menu-appui-barre-du-bas.png)
 - **Masquer ou afficher les barres** par un geste : l'action « Elzevir : afficher ou masquer les barres » se choisit dans les
-  réglages de gestes de KOReader. La place reste réservée, le texte ne bouge pas.
+  réglages de gestes de KOReader. La place reste réservée, le texte ne bouge pas. Éviter l'appui dans le coin bas gauche : avec son
+  action par défaut, la barre du bas l'occupe et ouvre les réglages de lecture (sauf si son appui est réglé sur « Geste de KOReader »).
 - **Revenir aux barres de KOReader** : elles sont seulement masquées, leurs réglages ne sont jamais modifiés.
 - **PDF et bandes dessinées** : seulement si « Afficher aussi sur ces livres » est activé. La barre du haut recouvre
   alors le haut de l'image ; celle du bas prend la place de celle de KOReader.
@@ -148,8 +151,8 @@ Outils → Elzevir → **Synchroniser maintenant** (aussi sur l'accueil des rég
 dans Elzevir sont téléchargés, puis démarqués une fois arrivés. L'[association](#associer-la-liseuse-avec-un-code) prépare le catalogue et le dossier.
 
 Une fenêtre montre l'avancement, et **Interrompre** l'arrête. Une fois les livres arrivés, **Masquer** la ferme sans rien arrêter :
-l'inventaire, les surlignages, le temps de lecture et les polices partent ensuite. Puis un résumé donne les livres reçus, restants et
-inconnus d'Elzevir, et les polices. Pour s'en passer : réglages, **Synchronisation** → **Résumé après une synchro** ; un problème
+l'inventaire, les surlignages, le temps de lecture et les polices partent ensuite. Puis un résumé donne les titres des livres
+reçus, les livres présents aussi dans Elzevir ou seulement sur la liseuse, et les polices ; ce qui est à zéro n'y figure pas. Pour s'en passer : réglages, **Synchronisation** → **Résumé après une synchro** ; un problème
 est toujours signalé.
 
 - **Historique** (même page) : les 20 dernières synchronisations, manuelles et automatiques.
@@ -339,7 +342,8 @@ Il faut un serveur Elzevir 1.5.0, en HTTPS.
    l'adresse : un code de six caractères s'affiche, valable 10 minutes.
 2. Sur un ordinateur ou un téléphone, dans Elzevir : Réglages → Liseuse → **Associer une liseuse**. Saisir le code, vérifier le nom
    de la liseuse, confirmer.
-3. La liseuse se configure seule en quelques secondes.
+3. La liseuse se configure seule en quelques secondes, puis propose de synchroniser et, avec SimpleUI, d'ajouter le bouton « Elzevir »
+   à l'accueil.
 
 - Elle reçoit **son propre accès**, limité au catalogue, aux échanges de la liseuse et à la progression. Aucun mot de passe n'y est
   enregistré, et **les autres liseuses ne changent pas**.
@@ -407,7 +411,8 @@ Réglages Elzevir → **Sauvegarde**. Utilise l'accès du catalogue OPDS Elzevir
 - **Pas sauvegardé non plus** : résultat de la dernière synchronisation automatique, livres, progression, statistiques, profils, dictionnaires, feuilles de style, images de
   veille ou de fond, icônes et citations ajoutées, boutons de SimpleUI qui lancent une fonction d'un plugin.
 - **Restaurer** remplace ces réglages et redémarre KOReader. Un réglage absent de la sauvegarde reprend sa valeur par
-  défaut. Un plugin désactivé sur la liseuse le reste.
+  défaut. Un plugin désactivé sur la liseuse le reste. Exception : la recherche de mises à jour de SimpleUI et son lanceur, absents des
+  sauvegardes faites avant la 1.5.2, restent alors tels quels.
 - La liste montre d'abord **Cette liseuse**, puis **Autres liseuses**, avec le nom et la mention « épinglée » donnés sur le site. Avant de restaurer la sauvegarde d'une autre
   liseuse, ou d'une liseuse non identifiée (envoyée par un ancien module), la confirmation la nomme.
 - **Modèle différent ou inconnu** : la densité de l'écran (DPI) et l'éclairage de cette liseuse sont gardés. Même modèle :
@@ -421,8 +426,12 @@ Réglages Elzevir → **Sauvegarde**. Utilise l'accès du catalogue OPDS Elzevir
 
 Réglages Elzevir → **Mise à jour**. Rien n'est jamais installé sans votre accord.
 
-- **Signaler les nouvelles versions** : une vérification par jour au plus, après une synchronisation ou à l'ouverture des réglages,
-  seulement si la liseuse est déjà connectée. Le Wi-Fi n'est jamais allumé pour ça.
+- **Vérifier automatiquement** (activé par défaut) : une recherche par jour au plus, à la fin d'une synchronisation manuelle ou
+  automatique, ou à l'ouverture des réglages, seulement si la liseuse est déjà connectée. Le Wi-Fi n'est jamais allumé pour ça.
+  Désactivé : rien n'est cherché ni signalé. La synchronisation « À l'extinction » est trop courte et ne fait pas cette recherche.
+- Une nouvelle version est signalée par **Mettre à jour vers vX.Y.Z** et une pastille « ! », en tête du menu Elzevir et en haut des
+  réglages : un appui ouvre cette page. La pastille est aussi sur l'onglet Elzevir du mode simple et sur le bouton de SimpleUI, sauf
+  si une autre icône lui a été donnée dans SimpleUI.
 - **Sauvegarder avant d'installer** : les réglages partent d'abord sur Elzevir. Si c'est impossible, le module demande quoi faire.
 - Le module cherche la dernière version sur GitHub, montre ses nouveautés, puis la télécharge et la contrôle si vous
   acceptez. Elle est active au redémarrage de KOReader.
@@ -497,6 +506,7 @@ restent configurés ; l'onglet Synchroniser et les barres de lecture disparaisse
 | Avancement de la synchronisation | Le sous-processus l'écrit dans `settings/elzevir-avancement.txt`, que l'écran lit une fois par seconde. Rien n'est redessiné si rien n'a changé. |
 | Identifiant de la liseuse | Lu dans `/dev/urandom` : `random.uuid()` part de l'heure, et deux liseuses pourraient tirer le même. S'il ne peut pas être enregistré, l'envoi se fait sans identité. |
 | Mise à jour du module | Connecteur HTTPS propre au module, seul à vérifier les certificats : [`MISE-A-JOUR.md`](MISE-A-JOUR.md). Remplacement par renommage de dossiers voisins ; le code reçu est compilé, jamais exécuté avant le redémarrage. |
+| Nouvelle version signalée | `elzevirnotice.lua`. KOReader garde ses menus construits et ne sait pas les refaire : seules les listes du module sont corrigées sur place. Une ligne de menu n'accepte pas d'image : sa pastille est le caractère U+F06A de la police de symboles. SimpleUI redemande l'icône à chaque affichage (`get_icon`) : rien n'est enregistré, donc rien ne se périme. |
 | Session Elzevir | Cookie `elzevir_session` à renvoyer soi-même ; le serveur n'exige ni `Origin` ni autre en-tête que `Content-Type: application/json`. |
 
 ---

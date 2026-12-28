@@ -51,6 +51,7 @@ local ACTION_ID = "elzevir_sync" -- enregistré dans la barre des utilisateurs :
 local REFRESH_S = 1
 local MIN_STEP = 0.05 -- l'encre électronique clignote : ne pas la solliciter pour si peu
 local SHORT_MESSAGE_S = 3
+local MAX_TITLES = 8 -- au-delà, le bilan déborderait de l'écran
 
 local Sync = {}
 
@@ -88,8 +89,21 @@ end
 
 --- Bilan
 
+-- Un nombre nul n'apprend rien : pas de ligne.
 local function count(lines, key, value)
-    table.insert(lines, { t(key), tostring(value) })
+    if (tonumber(value) or 0) > 0 then table.insert(lines, { t(key), tostring(value) }) end
+end
+
+-- Titres des livres reçus.
+local function received(result)
+    if result.books == 0 then return t("sync.noNewBook") end
+    local titles = {}
+    for i, title in ipairs(result.titles) do
+        if i > MAX_TITLES then break end
+        table.insert(titles, "• " .. title)
+    end
+    if #result.titles > MAX_TITLES then table.insert(titles, t("list.more", { count = #result.titles - MAX_TITLES })) end
+    return t("sync.received", { count = result.books }) .. "\n" .. table.concat(titles, "\n")
 end
 
 -- Lignes d'explication d'un bilan, au-dessous des nombres.
@@ -149,7 +163,6 @@ local function showSummary(plugin, result, kind, live_fonts)
     end
 
     local lines = {}
-    count(lines, "sync.received", result.books)
     count(lines, "sync.left", result.left)
     if result.inventory then
         count(lines, "sync.onDevice", result.inventory.received)
@@ -158,7 +171,7 @@ local function showSummary(plugin, result, kind, live_fonts)
     end
     if result.fonts then
         count(lines, "sync.fontsAdded", #result.fonts.added)
-        if result.fonts.removed > 0 then count(lines, "sync.fontsRemoved", result.fonts.removed) end
+        count(lines, "sync.fontsRemoved", result.fonts.removed)
     end
     local buttons = { { label = t("button.close"), primary = not restart, cancel = true } }
     if Ignored.count(state, result.unknown or {}) > 0 then
@@ -169,6 +182,7 @@ local function showSummary(plugin, result, kind, live_fonts)
     end
     Dialog.show{
         title = t(kind == "done" and "sync.done" or "sync.incomplete"),
+        text = received(result),
         lines = lines,
         after = #texts > 0 and table.concat(texts, "\n\n") or nil,
         buttons = buttons,
@@ -202,7 +216,7 @@ local function start(plugin, opds)
         open_file = openFile(),
         fonts = state:nilOrTrue("sync_fonts"),
         progress = progressPath(),
-        news = News.take(state, plugin.version),
+        news = News.due(state, plugin.version),
     }
     local ticked = {}
     for _i, server in ipairs(opds.servers) do
@@ -311,7 +325,7 @@ function Sync.execute()
     end
     if not has_catalog then
         if not plugin:account() then return plugin:offerSetup(t("account.notConfigured")) end
-        return Dialog.message(t("sync.noCatalog"))
+        return Dialog.confirm{ text = t("sync.noCatalog"), ok = t("setup.repair"), on_ok = function() plugin:openSettings("account") end }
     end
     local dir = opds.opds_settings.sync_dir
     if not dir or lfs.attributes(dir, "mode") ~= "directory" then

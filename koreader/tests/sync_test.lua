@@ -31,7 +31,7 @@ package.loaded["elzevirhome"] = {}
 package.loaded["elzevirreading"] = { cancel = function() log("journal annulé") end }
 package.loaded["elzevirdevice"] = { fields = function() return {} end }
 package.loaded["elzevirfonts"] = { register = function() return true end }
-package.loaded["elzevirnews"] = { take = function() return { current = "1" } end, store = function(_, news) log("version " .. tostring(news)) end }
+package.loaded["elzevirnews"] = { due = function() return { current = "1" } end, store = function(_, news) log("version " .. tostring(news)) end }
 package.loaded["elzevirwindow"] = { refresh = function() windows = windows + 1 end }
 package.loaded["elzevirdownload"] = { readProgress = function() return progress end, cleanUp = function(dir) log("ménage " .. dir) end }
 package.loaded["elzevirtask"] = { run = function(_, callback)
@@ -79,7 +79,7 @@ local function begin(sync_dir)
     Sync.execute()
 end
 local function result(changes)
-    local outcome = { books = 1, left = 0, catalog = true, received = true, code = 200, unread = {}, pending = {}, last_downloads = {},
+    local outcome = { books = 1, titles = { "Phare" }, left = 0, catalog = true, received = true, code = 200, unread = {}, pending = {}, last_downloads = {},
         inventory = { received = 5, matched = 4, unknown = 1 }, unknown = { "x" }, news = "neuve" }
     for key, value in pairs(changes or {}) do outcome[key] = value end
     return outcome
@@ -110,12 +110,24 @@ assert(has("bibliothèque") and last().text == "sync.after" and button("button.h
 events = {}
 finish(result{ last_downloads = { e = "dernier" }, pending = { { file = "z" } } })
 assert(dialogs[1].closed and last().title == "sync.done" and not has("bibliothèque"), "bibliothèque déjà à jour")
-assert(#last().lines == 5 and last().lines[5][2] == "1" and not last().after)
+assert(last().text == "sync.received:1\n• Phare" and not last().after, "titre du livre reçu")
+assert(#last().lines == 3 and last().lines[1][1] == "sync.onDevice" and last().lines[3][1] == "sync.unknown" and last().lines[3][2] == "1",
+    "aucune ligne à zéro")
 button("sync.sendBooks").callback()
 assert(opened == "envoi" and has("version neuve") and has("refus oublié") and has("auto rendue"))
 assert(ELZEVIR.last_download == "dernier" and #opds.pending_syncs == 2 and opds.updated)
 assert(settings.sync_history[1].how == "manual" and settings.sync_history[1].result == "done" and settings.inventory_last.absent == 1)
 assert(windows == 1 and #Clock.tasks == 0 and removed["/reglages/elzevir-avancement.txt"])
+
+-- Beaucoup de livres, puis aucun.
+local many = {}
+for i = 1, 11 do many[i] = "Livre " .. i end
+begin()
+finish(result{ books = 11, titles = many, left = 2 })
+assert(last().text:find("• Livre 8\nlist.more:3$") and not last().text:find("Livre 9") and last().lines[1][1] == "sync.left")
+begin()
+finish(result{ books = 0, titles = {}, inventory = { received = 0, matched = 0, unknown = 0 }, unknown = {} })
+assert(last().text == "sync.noNewBook" and #last().lines == 0)
 
 -- Livre ignoré : l'envoi n'est pas proposé.
 settings.ignored_books = { x = true }
@@ -186,6 +198,8 @@ assert(opened == "folder")
 ELZEVIR.sync, OTHER.sync = false, false
 begin()
 assert(not finish and last().text == "sync.noCatalog")
+last().on_ok()
+assert(opened == "account", "associer de nouveau réactive la réception")
 account = nil
 begin()
 assert(not finish and opened == "association")

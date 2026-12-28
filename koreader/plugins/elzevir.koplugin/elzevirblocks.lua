@@ -146,12 +146,23 @@ function Blocks:segments(options)
     end }
 end
 
+local BUTTON_GAP = 28
+
+--- Les libellés de ces boutons tiennent-ils côte à côte sans devenir trop petits ?
+function Blocks:fitButtons(list)
+    local room = math.floor((self.width - px(BUTTON_GAP) * (#list - 1)) / #list) - px(36)
+    for _i, button in ipairs(list) do
+        if Draw.width(button.label, { size = 32, bold = true }) > room then return false end
+    end
+    return true
+end
+
 --- Boutons côte à côte : liste de { label, tap, primary } ; sans `tap`, le bouton est grisé.
 function Blocks:buttons(list, options) -- luacheck: ignore self
     options = options or {}
     local before, height = px(options.before or 20), px(118)
     return { height = before + height + px(options.after or 22), paint = function(bb, x, y, width, touch)
-        local gap = px(28)
+        local gap = px(BUTTON_GAP)
         local button_width = math.floor((width - gap * (#list - 1)) / #list)
         for i, button in ipairs(list) do
             local button_x = x + (i - 1) * (button_width + gap)
@@ -159,6 +170,19 @@ function Blocks:buttons(list, options) -- luacheck: ignore self
                 { label = button.label, primary = button.primary, dim = not button.tap })
             if button.tap then touch(button_x, y + before, button_width, height, button.tap) end
         end
+    end }
+end
+
+--- Bandeau noir avec la pastille « ! » : { label, tap }.
+function Blocks:banner(options) -- luacheck: ignore self
+    local height = px(130)
+    return { height = height + px(26), paint = function(bb, x, y, width, touch)
+        local middle = y + math.floor(height / 2)
+        bb:paintRoundedRect(x, y, width, height, Draw.BLACK, px(22))
+        Draw.badge(bb, x + px(66), middle, true)
+        Draw.line(bb, x + px(122), middle, options.label, { size = 42, bold = true, color = Draw.WHITE }, width - px(200))
+        Draw.chevron(bb, x + width - px(40), middle, Draw.WHITE)
+        touch(x, y, width, height, options.tap)
     end }
 end
 
@@ -209,11 +233,7 @@ function Blocks:card(options)
             local entry, middle = item.entry, top + math.floor(item.height / 2)
             if entry.alert then
                 bb:paintRoundedRect(x + px(16), top + px(3), width - px(32), item.height - px(6), Draw.BLACK, px(16))
-                local tip = x + width - px(40)
-                for i = 0, px(17) do -- chevron
-                    bb:paintRect(tip - px(24) + i, middle - px(17) + i, px(6), px(3), Draw.WHITE)
-                    bb:paintRect(tip - px(24) + i, middle + px(17) - i, px(6), px(3), Draw.WHITE)
-                end
+                Draw.chevron(bb, x + width - px(40), middle, Draw.WHITE)
             end
             if item.stacked then
                 Draw.line(bb, left, top + px(34), entry[1], item.name_style, item.room)

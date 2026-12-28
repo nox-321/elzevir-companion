@@ -30,6 +30,7 @@ local util = require("util")
 
 local Auto = require("elzevirauto")
 local Dialog = require("elzevirdialog")
+local Home = require("elzevirhome")
 local Identity = require("elzevirdevice")
 local Net = require("elzevirnet")
 local News = require("elzevirnews")
@@ -230,12 +231,20 @@ local function newReport()
     return { lines = {}, remarks = {} }
 end
 
-local function showReport(report, complete)
+-- Configuré : proposer la suite.
+local function showReport(plugin, report, complete)
+    local buttons = { { label = t("button.close"), primary = not complete, cancel = true } }
+    if complete then
+        if Home.state() == "absent" then
+            table.insert(buttons, 1, { label = t("home.add"), callback = function() plugin:addToHome(true) end })
+        end
+        table.insert(buttons, 1, { label = t("menu.sync"), primary = true, callback = function() plugin:synchronize() end })
+    end
     Dialog.show{
         title = t(complete and "setup.done" or "setup.incomplete"),
         lines = report.lines,
         after = #report.remarks > 0 and table.concat(report.remarks, "\n\n") or nil,
-        buttons = { { label = t("button.close"), primary = true } },
+        buttons = buttons,
     }
 end
 
@@ -255,7 +264,7 @@ local function writeCatalog(plugin, account, current, others, delete_others, rep
         table.insert(report.remarks, t("setup.catalogFailed"))
         return false
     end
-    table.insert(report.lines, { t("setup.catalog", { title = CATALOG_TITLE }), t(current and "setup.updated" or "setup.added") })
+    table.insert(report.lines, { t("setup.catalog"), t(current and "setup.updated" or "setup.added") })
     if delete_others then table.insert(report.lines, { t("setup.othersDeleted"), tostring(#others) }) end
     if account.device_name then
         if Identity.setName(plugin.state, account.device_name) then
@@ -347,7 +356,7 @@ function Setup.withPassword(plugin, account)
     if not report then return false end
     if not logout_ok or logout_code ~= 204 then table.insert(report.remarks, t("setup.sessionLeftOpen")) end
     if complete then accountChanged(plugin) end
-    showReport(report, complete)
+    showReport(plugin, report, complete)
     return complete
 end
 
@@ -363,7 +372,7 @@ function Setup.withAccess(plugin, account)
     local complete = writeCatalog(plugin, account, current, {}, false, report)
         and writeProgress(plugin, account, account.password, report)
     if complete then accountChanged(plugin) end
-    showReport(report, complete)
+    showReport(plugin, report, complete)
     return complete
 end
 

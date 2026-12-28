@@ -48,27 +48,46 @@ assert(History.inventory(state).absent == 1 and History.inventory(state).receive
 
 local News = require("elzevirnews")
 local account = { address = "https://elzevir.example", username = "u", password = "p", server = { sync = true } }
-local job = News.take(state, "1.5.0")
-assert(job.update and job.current == "1.5.0" and not News.take(state, "1.5.0"))
+local changes = 0
+News.onChange(function() changes = changes + 1 end)
+local job = News.due(state, "1.5.0")
+assert(job.update and job.current == "1.5.0")
+assert(News.due(state, "1.5.0"), "synchronisation arrêtée avant la recherche : à refaire")
+local function run() News.store(state, News.run(job, account)) end
+run() -- GitHub et le serveur ne répondent pas
+assert(not News.due(state, "1.5.0") and not News.known(state, "1.5.0").checked, "un essai sans réponse compte")
 now = now + 24 * 3600 - 1
-assert(not News.take(state, "1.5.0"))
+assert(not News.due(state, "1.5.0"))
 now = now + 1
-assert(News.take(state, "1.5.0"), "même si l'essai précédent a échoué")
-now = now - 3600
-assert(News.take(state, "1.5.0"), "horloge reculée")
+assert(News.due(state, "1.5.0"), "même si l'essai précédent a échoué")
+now = now - 24 * 3600 - 1
+assert(News.due(state, "1.5.0"), "horloge reculée")
 answers["/device/info"], release = { 200, { version = "1.5.0" } }, { version = "1.6.0", notes = "Neuf" }
-News.store(state, News.run(job, account))
+changes = 0
+run()
 local known = News.known(state, "1.5.0")
 assert(known.newer and known.version == "1.6.0" and known.notes == "Neuf" and known.server == "1.5.0" and known.checked == now)
-assert(not News.known(state, "1.6.0").newer)
-data.update_notify = false
+assert(changes == 1 and News.announced(state, "1.5.0") == "1.6.0")
+assert(not News.known(state, "1.6.0").newer and not News.announced(state, "1.6.0"), "installée : plus rien à signaler")
+
+News.setEnabled(state, false)
+assert(changes == 2 and not News.announced(state, "1.5.0") and News.known(state, "1.5.0").newer, "désactivée : rien n'est signalé")
 now = now + 48 * 3600
-job = News.take(state, "1.5.0")
-assert(not News.run(job, account).release, "signalement désactivé : GitHub n'est pas interrogé")
+job = News.due(state, "1.5.0")
+assert(not job.update and not News.run(job, account).release, "désactivée : GitHub n'est pas interrogé")
+run()
+assert(not News.due(state, "1.5.0"))
+News.setEnabled(state, true)
+assert(News.announced(state, "1.5.0") == "1.6.0" and News.due(state, "1.5.0").update, "réactivée : cherche sans attendre demain")
+job = News.due(state, "1.5.0")
+run()
+News.setEnabled(state, false)
+News.setEnabled(state, true)
+assert(not News.due(state, "1.5.0"), "déjà cherché aujourd'hui")
 News.store(state, { server = nil })
 assert(News.known(state, "1.5.0").server == "1.5.0")
 News.forgetServer(state)
-assert(not News.known(state, "1.5.0").server and News.take(state, "1.5.0"))
+assert(not News.known(state, "1.5.0").server and News.due(state, "1.5.0"))
 for _, old in ipairs{ { 404 }, { 200 }, { 200, { version = "<html>" } } } do
     answers["/device/info"] = old
     assert(not News.serverVersion(account), "ancien serveur")

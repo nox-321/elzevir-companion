@@ -2,6 +2,22 @@
 
 The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text.
 
+## 1.5.2
+
+When a new version is out, you now see it without opening the settings: "Update to vX.Y.Z" comes first in the Elzevir menu, with a "!" badge. The badge is also on the Elzevir tab of simple mode, and on the Elzevir button of SimpleUI. A black banner says the same at the top of the settings. Each leads to the Update page: nothing is installed without your consent.
+
+The option is now called "Check automatically" (Update page), and stays on by default. Turned off, the plugin neither looks for new versions nor announces them.
+
+A sync that fails before the check no longer uses up the one check of the day.
+
+"Add to the home screen" no longer puts the Elzevir button out of sight when SimpleUI's first page is full: it goes to a page with room, or to a new one, and the message says which.
+
+Once the e-reader is set up, the plugin offers to sync and to add the button to the home screen. The sync summary lists the titles received and leaves out what is zero. The pairing page has an "Enter the address" button, and many texts are plainer.
+
+With Elzevir server 1.5.2 and several e-readers paired with a code, you choose in the web app which ones receive a book, and each only downloads its own. Nothing to set on the e-reader. An e-reader set up with a password only receives books sent to all: pair it to choose it.
+
+The settings backup now includes SimpleUI's update check, and the launcher of its next version.
+
 ## 1.5.1
 
 New Elzevir icon, in the menu and in the settings window: three books and an "e". The two arrows now only mean "sync".

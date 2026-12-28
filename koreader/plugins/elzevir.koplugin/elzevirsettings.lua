@@ -161,7 +161,7 @@ local SIMPLEUI_PREFIXES = {
     "simpleui_action_", "simpleui_bar_", "simpleui_bento_width_", "simpleui_browsemeta_", "simpleui_coll_",
     "simpleui_collections_", "simpleui_cover_strip_", "simpleui_cqa_", "simpleui_critter_cfg_",
     "simpleui_cs_", "simpleui_custom_qa_", "simpleui_fc_", "simpleui_hide_label_", "simpleui_hs_",
-    "simpleui_icon_preset", "simpleui_label_outside_", "simpleui_layout", "simpleui_lib_",
+    "simpleui_icon_preset", "simpleui_label_outside_", "simpleui_launcher_", "simpleui_layout", "simpleui_lib_",
     "simpleui_menu_hidden_", "simpleui_navbar_", "simpleui_pagination_", "simpleui_qa_custom_qa_",
     "simpleui_qs_bar_", "simpleui_quote_", "simpleui_reader_cover_", "simpleui_reading_goals_",
     "simpleui_statusbar_", "simpleui_style_", "simpleui_sysicon_", "simpleui_tb_", "simpleui_titlebar",
@@ -179,13 +179,21 @@ local SIMPLEUI_KEYS = set[[
     simpleui_weekly_days_goal
 ]]
 
+local SIMPLEUI_UPDATES = "simpleui_updater_auto_check" -- recherche des nouvelles versions de SimpleUI
+
 local function classifySimpleUI(key)
+    if key == SIMPLEUI_UPDATES then return "boolean" end
     -- SimpleUI exécute (`dofile`) le fichier de citations dont le nom est enregistré.
     if key:find("quote_custom", 1, true) or key:find("_deck_", 1, true) or not key:find("^[%w_]+$") then return end
     if SIMPLEUI_KEYS[key] or key:find("^simpleui_[%w_]+_instances$") then return "any" end
     for _i, prefix in ipairs(SIMPLEUI_PREFIXES) do
         if key:sub(1, #prefix) == prefix then return "any" end
     end
+end
+
+-- Absents des sauvegardes faites avant la 1.5.2 : leur absence ne dit rien, ceux de la liseuse restent.
+local function isRecentSimpleUI(key)
+    return key == SIMPLEUI_UPDATES or key:find("^simpleui_launcher_") ~= nil
 end
 
 local function classifyMenuOrder()
@@ -286,12 +294,12 @@ local Settings = {
 }
 
 --- Fichiers connus, dans l'ordre de restauration. Aucun autre nom n'est lu ni écrit.
---- `accepts` : examen supplémentaire des champs d'une table « map ».
+--- `accepts` : examen supplémentaire des champs d'une table « map ». `keeps` : réglages gardés s'ils manquent à la sauvegarde.
 Settings.FILES = {
     { name = Settings.READER, classify = classifyReader },
     { name = "settings/gestures", classify = classifyGestures, has_actions = true },
     { name = "settings/hotkeys", classify = classifyHotkeys, has_actions = true },
-    { name = Settings.SIMPLEUI, classify = classifySimpleUI, has_actions = true },
+    { name = Settings.SIMPLEUI, classify = classifySimpleUI, has_actions = true, keeps = isRecentSimpleUI },
     { name = Settings.MENU_ORDER.reader, classify = classifyMenuOrder },
     { name = Settings.MENU_ORDER.filemanager, classify = classifyMenuOrder },
     { name = Settings.ELZEVIR, classify = classifyElzevir, accepts = isElzevirField },
@@ -343,7 +351,7 @@ function Settings.merge(file, data, received, keep_display)
     for key, value in pairs(replaceable) do
         if file.classify(key) == "map" then
             for k in pairs(value) do data[key][k] = nil end
-        else
+        elseif received[key] ~= nil or not (file.keeps and file.keeps(key)) then
             data[key] = nil
         end
     end

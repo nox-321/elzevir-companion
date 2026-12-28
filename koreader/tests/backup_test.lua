@@ -39,7 +39,7 @@ package.loaded["elzevirmenu"] = {
 package.loaded["elzevirdevice"] = { fields = function() return {} end }
 package.loaded["elzevirlibrary"] = { refresh = nothing, updateCards = nothing }
 package.loaded["elzevirdownload"] = { run = function(job) return job end, cleanUp = nothing }
-package.loaded["elzevirnews"] = { take = function() return { current = "1" } end, store = function() end }
+package.loaded["elzevirnews"] = { due = function() return { current = "1" } end, store = function() end }
 package.loaded["elzevirwindow"] = { refresh = function() end }
 package.loaded["elzevirfonts"] = { register = nothing }
 package.loaded["elzevirtask"] = {

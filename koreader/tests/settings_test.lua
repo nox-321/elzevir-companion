@@ -39,6 +39,24 @@ local gestures = Settings.filter(files["settings/gestures"], {
 check("geste ordinaire gardé", gestures.gesture_reader.a ~= nil)
 check("geste ouvrant un accès écarté", gestures.gesture_reader.b == nil)
 
+-- SimpleUI : recherche de mises à jour, et lanceur de sa prochaine version.
+local simpleui = files["settings/simpleui/sui_settings"]
+local AUTO, ITEMS = "simpleui_updater_auto_check", "simpleui_launcher_items"
+local entry = { type = "action", key = "toggle_night", title = "Mode nuit", glyph = "x" }
+local launcher = Settings.filter(simpleui, { [AUTO] = false, [ITEMS] = { entry }, simpleui_updater_last = 5 })
+check("recherche de mises à jour et lanceur gardés", launcher[AUTO] == false and launcher[ITEMS][1].key == "toggle_night")
+check("état interne de SimpleUI écarté", launcher.simpleui_updater_last == nil)
+check("type inattendu écarté", Settings.filter(simpleui, { [AUTO] = "oui" })[AUTO] == nil)
+for label, item in pairs{ accès = { type = "plugin", key = "SSH", title = "SSH" }, chemin = { type = "action", key = "a", title = "a", icon = "/mnt/x.svg" },
+        secret = { type = "action", key = "a", title = "a", token = "x" } } do
+    check("lanceur, " .. label .. " écarté", Settings.filter(simpleui, { [ITEMS] = { item } })[ITEMS] == nil)
+end
+local here = { [AUTO] = true, [ITEMS] = { entry }, simpleui_streak_mode = "x" }
+Settings.merge(simpleui, here, { simpleui_enabled = true })
+check("absents d'une sauvegarde ancienne : gardés", here[AUTO] == true and here[ITEMS][1] == entry and here.simpleui_streak_mode == nil)
+Settings.merge(simpleui, here, { [AUTO] = false, [ITEMS] = {} })
+check("présents : restaurés", here[AUTO] == false and #here[ITEMS] == 0)
+
 local data = { night_mode = false, language = "en", opds_password = "local" }
 Settings.merge(reader, data, { night_mode = true })
 check("réglage restauré", data.night_mode == true)

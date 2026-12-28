@@ -2,7 +2,7 @@
 Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-companion.
 
 Le menu de KOReader n'a que l'essentiel : « Synchroniser maintenant », « Envoyer des livres au serveur » et « Réglages
-Elzevir… », qui ouvre la fenêtre du module (`elzevirwindow.lua`). Tout le reste y est.
+Elzevir… », qui ouvre la fenêtre du module (`elzevirwindow.lua`). Tout le reste y est. Une nouvelle version s'y ajoute en tête.
 
   · fenêtre des réglages : pages (`elzevirpages.lua`, `elzevirreadingpages.lua`), blocs et dessin (`elzevirblocks.lua`,
     `elzevirdraw.lua`), boîtes de dialogue (`elzevirdialog.lua`) ;
@@ -31,7 +31,8 @@ Elzevir… », qui ouvre la fenêtre du module (`elzevirwindow.lua`). Tout le re
     `elzevirsettings.lua`) ;
   · identifiant et nom de la liseuse, joints aux sauvegardes et à l'inventaire (`elzevirdevice.lua`) ;
   · mise à jour du module depuis GitHub, à la demande, et retour à la version précédente (`elzevirupdate.lua`,
-    `elzevirhttps.lua`) ; annonce d'une nouvelle version (`elzevirnews.lua`) ;
+    `elzevirhttps.lua`) ; recherche d'une nouvelle version (`elzevirnews.lua`), signalée dans le menu
+    et sur l'accueil de SimpleUI (`elzevirnotice.lua`) ;
   · textes dans la langue de KOReader (`elzevirlang.lua`, un fichier par langue dans `elzevirlocales`).
 
 La synchronisation et la barre du haut étaient des patchs utilisateur ; `elzevirpatches.lua` repère ceux qui restent et
@@ -122,7 +123,8 @@ local Fonts = need("elzevirfonts", "sync", "register", "replaceGone")
 local BarItems = need("elzevirbaritems", "text", "share", "fit", "forgetWifi")
 local Bars = need("elzevirbars", "new", "attach", "prepare", "start", "refresh", "detach", "onGesture", "registerAction")
 local Update = need("elzevirupdate", "check", "prepare", "install", "previousVersion", "restore", "cleanUp")
-local News = need("elzevirnews", "take", "run", "store")
+local News = need("elzevirnews", "due", "run", "store", "announced")
+local Notice = need("elzevirnotice", "setSource", "menu", "refresh")
 local Check = need("elzevircheck", "run")
 need("elzevirpair", "start")
 need("elzevirpresets", "apply")
@@ -190,6 +192,8 @@ function Elzevir:init()
     if not Elzevir.state then
         Elzevir.state = LuaSettings:open(DataStorage:getSettingsDir() .. "/elzevir.lua")
     end
+    Notice.setSource(function() return not replaced and News.announced(self.state, self.version) or nil end)
+    News.onChange(Notice.refresh)
     if not cleaned_up then
         cleaned_up = true
         Update.cleanUp(self.path)
@@ -279,11 +283,16 @@ function Elzevir:addToMainMenu(menu_items)
         elzevir_import = { text = t("menu.import"), callback = function() self:importBooks() end },
         elzevir_settings = { text = t("menu.settings"), callback = function() self:openSettings() end },
     }
+    self.notice = Notice.menu(function() self:openSettings("update") end)
+    local update = Notice.version() and self.notice.entry or nil
     if not SimpleMenu.isEnabled() then
-        menu_items.elzevir = { text = "Elzevir", sorting_hint = "tools",
-            sub_item_table = { entries.elzevir_sync, entries.elzevir_import, entries.elzevir_settings } }
+        local list = { entries.elzevir_sync, entries.elzevir_import, entries.elzevir_settings }
+        if update then table.insert(list, 1, update) end
+        self.notice.list = list
+        menu_items.elzevir = { text = "Elzevir", sorting_hint = "tools", sub_item_table = list }
         return
     end
+    entries.elzevir_update = update
     entries.elzevir_full_menus = { text = t("menu.fullMenus"), keep_menu_open = true, callback = function() self:setSimpleMode(false) end }
     entries.elzevir_library = self.ui.document and {
         text = t("menu.library"),
@@ -292,7 +301,7 @@ function Elzevir:addToMainMenu(menu_items)
         end,
     } or nil
     for id, entry in pairs(entries) do menu_items[id] = entry end
-    SimpleMenu.capture(self.ui.document and "reader" or "filemanager", menu_items, self.path)
+    SimpleMenu.capture(self.ui.document and "reader" or "filemanager", menu_items, self.path, self.notice)
 end
 
 --- Ouvre la fenêtre des réglages, à l'accueil ou à la page `id`.
@@ -306,11 +315,16 @@ function Elzevir:onElzevirShowSettings()
     return true
 end
 
---- Ajoute « Réglages Elzevir » à l'accueil de SimpleUI.
-function Elzevir:addToHome() -- luacheck: ignore self
-    local added = Home.add()
+--- Ajoute le bouton « Elzevir » à l'accueil de SimpleUI. `offer_sync` : proposer ensuite de synchroniser.
+function Elzevir:addToHome(offer_sync)
+    local page = Home.add()
     Window.refresh()
-    message(t(added and "home.added" or "home.notAdded"), t("home.action"))
+    local text = page == 1 and t("home.added") or page and t("home.addedOnPage", { page = page }) or t("home.notAdded")
+    if not offer_sync then return message(text, "Elzevir") end
+    Dialog.show{ title = "Elzevir", text = text, buttons = {
+        { label = t("menu.sync"), primary = true, callback = function() self:synchronize() end },
+        { label = t("button.close"), cancel = true },
+    } }
 end
 
 function Elzevir:synchronize()
@@ -743,10 +757,10 @@ end
 --- À l'ouverture des réglages : versions du module et du serveur, une fois par jour, si le réseau est déjà là.
 function Elzevir:lookForNews()
     if Task.isActive() or not require("ui/network/manager"):isConnected() then return end
-    local job, account = News.take(self.state, self.version), self:account()
+    local job, account = News.due(self.state, self.version), self:account()
     if not job then return end
     Task.run(function() return News.run(job, account) end, function(result)
-        News.store(self.state, result)
+        News.store(self.state, result or { tried = os.time() })
         Window.refresh()
     end)
 end
@@ -757,6 +771,7 @@ function Elzevir:installUpdate(version)
         runUpdateStep(t("update.downloading"), function() return Update.prepare(path, version, current) end, function()
             if not Update.install(path) then return updateFailed({ kind = "write" }) end
             replaced = true
+            Notice.refresh()
             Window.refresh()
             Dialog.restart(t("update.done", { previous = current }), t("update.doneTitle", { version = version }))
         end)
@@ -781,6 +796,7 @@ function Elzevir:rollBack(version)
             local done, reason = Update.restore(self.path)
             if not done then return updateFailed({ kind = reason and "package" or "write", detail = reason }) end
             replaced = true
+            Notice.refresh()
             Window.refresh()
             Dialog.restart(t("rollback.done", { version = version }))
         end,

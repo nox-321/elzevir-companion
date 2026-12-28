@@ -26,7 +26,7 @@ The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/n
 - **Settings backup**: saves and restores your KOReader settings, never your passwords.
 - **Status bars**: one at the top and one at the bottom of the page. Choose the items (title, chapter, time, battery, page, progress…), their position, the margin and the size. Tap a bar to open KOReader's menus, or the bottom one to turn the page. Presets and live preview. Off by default.
 - **Simple mode**: shorter menus, the same in the library and while reading. Optional.
-- **Updates**: announces new versions, installs them when you ask, and can go back.
+- **Updates**: announces new versions with a "!" badge, installs them when you ask, and can go back.
 - **Troubleshooting**: connection test, sync history, log viewer.
 
 In English and French.

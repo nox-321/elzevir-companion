@@ -190,7 +190,7 @@ local function work(job)
         UIManager:scheduleIn(SLEEP_DURATION_S, Auto.stop, "interrupted")
     else
         job.deadline = os.time() + LAST_BOOK_S
-        job.news = News.take(plugin.state, plugin.version)
+        job.news = News.due(plugin.state, plugin.version)
         UIManager:scheduleIn(MAX_DURATION_S, Auto.stop)
     end
     run.cancel = Task.run(function() return Download.run(job) end, function(outcome)
