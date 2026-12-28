@@ -12,7 +12,8 @@ COMMENT ÇA MARCHE
   · Les barres de KOReader sont masquées en mémoire, sur le livre ouvert : aucun de ses réglages n'est écrit. Barres
     désactivées, module retiré ou KOReader arrêté brutalement, il les retrouve telles quelles.
   · Les gestes arrivent par `Elzevir:onGesture` : KOReader les propose à ses modules avant ses propres zones
-    tactiles. Un geste dont la barre ne veut pas suit donc son chemin habituel.
+    tactiles. Un geste dont la barre ne veut pas suit donc son chemin habituel ; c'est aussi le cas de celui choisi pour
+    masquer les barres (`elzevirgestures.lua`).
   · Rien n'est posé sur les classes de KOReader, seulement sur les objets du livre ouvert (`override`).
 
 LIMITES
@@ -29,6 +30,7 @@ local Size = require("ui/size")
 local UIManager = require("ui/uimanager")
 local logger = require("logger")
 
+local Gestures = require("elzevirgestures")
 local Items = require("elzevirbaritems")
 local t = require("elzevirlang").t
 local Layout = require("elzevirbarlayout")
@@ -472,6 +474,7 @@ function Bars:onGesture(ges)
     for _i, side in ipairs(SIDES) do
         local dimen = self.bars[side].dimen
         if dimen and dimen:contains(ges.pos) then
+            if Gestures.claims(self.ui, ges) then return end
             local options = self:optionsOf(side)
             if ges.ges == "hold" then
                 if side ~= "bottom" or not options.hold then return end

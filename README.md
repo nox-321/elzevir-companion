@@ -19,12 +19,14 @@ The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/n
 - **Sync**: downloads the books you flagged in Elzevir, then shows a summary.
 - **Automatic sync**: at startup, at wake-up or every few hours, without a window. Off by default. On PocketBook it turns Wi-Fi on, then off again.
 - **Silent Wi-Fi** (PocketBook): saved networks are tried without opening the system's list of networks.
-- **Send books**: uploads the EPUBs and CBZ comics you pick from the e-reader to Elzevir.
+- **Send books**: uploads the EPUBs and CBZ comics you pick from the e-reader to Elzevir, listed by title and author.
 - **Inventory**: shows in Elzevir which books are on the e-reader.
 - **Highlights and reading time**: shows in Elzevir the passages you highlight, your notes, and how much you read. Nothing is changed on the e-reader.
+- **Your corrections**: a title, an author or a series changed on the e-reader is suggested on the Elzevir site, where you accept or ignore it.
+- **Ratings and reviews**: those you give a book in KOReader show up in Elzevir, for you only.
 - **Fonts**: installs the fonts you uploaded to Elzevir, ready to pick in the font menu.
 - **Settings backup**: saves and restores your KOReader settings, never your passwords.
-- **Status bars**: one at the top and one at the bottom of the page. Choose the items (title, chapter, time, battery, page, progress…), their position, the margin and the size. Tap a bar to open KOReader's menus, or the bottom one to turn the page. Presets and live preview. Off by default.
+- **Status bars**: one at the top and one at the bottom of the page. Choose the items (title, chapter, time, battery, page, progress…), their position, the margin and the size. Tap a bar to open KOReader's menus, or the bottom one to turn the page, and choose a gesture to hide them. Presets and live preview. Off by default.
 - **Simple mode**: shorter menus, the same in the library and while reading. Optional.
 - **Updates**: announces new versions with a "!" badge, installs them when you ask, and can go back.
 - **Troubleshooting**: connection test, sync history, log viewer.

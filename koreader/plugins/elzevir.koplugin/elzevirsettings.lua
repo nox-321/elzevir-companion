@@ -202,11 +202,12 @@ end
 
 -- Ni l'identifiant ni le nom de la liseuse (`elzevirdevice.lua`) : ils sont à elle seule.
 local function classifyElzevir(key)
-    if key == "simple_mode" or key == "topbar" or key == "bottombar" or key == "sync_fonts" or key == "sync_summary"
-            or key == "update_notify" or key == "update_backup" then
+    if key == "simple_mode" or key == "topbar" or key == "bottombar" or key == "sync_fonts" or key == "sync_metadata"
+            or key == "sync_summary" or key == "update_notify" or key == "update_backup" then
         return "boolean"
     end
     if key == "bars" or key == "bars_mine" then return "table" end -- valeurs vérifiées à la lecture (`Bars.options`)
+    if key == "bars_gesture" then return "table" end -- contient des actions de geste : `has_actions` ci-dessous
     if key == "auto_sync" then return "map" end
 end
 
@@ -302,7 +303,7 @@ Settings.FILES = {
     { name = Settings.SIMPLEUI, classify = classifySimpleUI, has_actions = true, keeps = isRecentSimpleUI },
     { name = Settings.MENU_ORDER.reader, classify = classifyMenuOrder },
     { name = Settings.MENU_ORDER.filemanager, classify = classifyMenuOrder },
-    { name = Settings.ELZEVIR, classify = classifyElzevir, accepts = isElzevirField },
+    { name = Settings.ELZEVIR, classify = classifyElzevir, accepts = isElzevirField, has_actions = true },
 }
 
 --- Partie sauvegardable de `data`, et nombre de réglages connus mais écartés.

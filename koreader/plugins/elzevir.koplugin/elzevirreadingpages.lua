@@ -1,11 +1,12 @@
 --[[
-Pages « Lecture » de la fenêtre des réglages : barres du haut et du bas, éléments, préréglages. Chaque changement s'applique
+Pages « Lecture » de la fenêtre des réglages : barres du haut et du bas, éléments, préréglages, geste qui masque. Chaque changement s'applique
 aussitôt au livre ouvert (`Bars.apply`), et à l'aperçu.
 ]]
 
 local Bars = require("elzevirbars")
 local Dialog = require("elzevirdialog")
 local Draw = require("elzevirdraw")
+local Gestures = require("elzevirgestures")
 local Items = require("elzevirbaritems")
 local Patches = require("elzevirpatches")
 local Presets = require("elzevirpresets")
@@ -30,6 +31,21 @@ local TAPS = {
     next = { title = "bars.tapNext", sub = "bars.tapNextHelp" },
     none = { title = "bars.tapNone", sub = "bars.tapNoneHelp" },
 }
+local GESTURE_KINDS = { tap = "hide.tap", hold = "hide.hold", swipe = "hide.swipe", two_tap = "hide.twoTap", two_swipe = "hide.twoSwipe" }
+local GESTURES = {
+    tap_top_left_corner = "hide.topLeft", tap_top_right_corner = "hide.topRight",
+    tap_left_bottom_corner = "hide.bottomLeft", tap_right_bottom_corner = "hide.bottomRight",
+    hold_top_left_corner = "hide.topLeft", hold_top_right_corner = "hide.topRight",
+    hold_bottom_left_corner = "hide.bottomLeft", hold_bottom_right_corner = "hide.bottomRight",
+    one_finger_swipe_left_edge_up = "hide.leftUp", one_finger_swipe_left_edge_down = "hide.leftDown",
+    one_finger_swipe_right_edge_up = "hide.rightUp", one_finger_swipe_right_edge_down = "hide.rightDown",
+    one_finger_swipe_top_edge_left = "hide.topLeftward", one_finger_swipe_top_edge_right = "hide.topRightward",
+    one_finger_swipe_bottom_edge_left = "hide.bottomLeftward", one_finger_swipe_bottom_edge_right = "hide.bottomRightward",
+    two_finger_tap_top_left_corner = "hide.topLeft", two_finger_tap_top_right_corner = "hide.topRight",
+    two_finger_tap_bottom_left_corner = "hide.bottomLeft", two_finger_tap_bottom_right_corner = "hide.bottomRight",
+    two_finger_swipe_north = "hide.up", two_finger_swipe_south = "hide.down",
+    two_finger_swipe_west = "hide.left", two_finger_swipe_east = "hide.right",
+}
 local PRESETS = {
     minimal = { title = "presets.minimal", sub = "presets.minimalHelp", confirm = "presets.applyMinimal" },
     full = { title = "presets.full", sub = "presets.fullHelp", confirm = "presets.applyFull" },
@@ -45,6 +61,23 @@ end
 -- Ce que fait un appui sur la barre du bas.
 function Pages.tapName(state)
     return t(TAPS[Bars.options(state, "bottom").tap].title)
+end
+
+-- « Appui long dans un coin : en haut à gauche » ; nil si le geste n'est pas dans la liste.
+local function gestureName(name)
+    for _i, list in ipairs(Gestures.lists()) do
+        for _j, listed in ipairs(list) do
+            if listed == name then return t("hide.gesture", { kind = t(GESTURE_KINDS[list.id]), place = t(GESTURES[name]) }) end
+        end
+    end
+end
+
+--- Geste qui masque les barres, en clair.
+function Pages.hidingGesture(ui)
+    if not Gestures.isAvailable(ui) then return t("hide.unavailable") end
+    local names = {}
+    for _i, name in ipairs(Gestures.current(ui)) do table.insert(names, gestureName(name) or t("hide.other")) end
+    return #names > 0 and table.concat(names, "\n") or t("hide.noGesture")
 end
 
 local function set(win, side, name, value)
@@ -78,7 +111,7 @@ function Pages.reading(win)
         bar("bottom"),
         blocks:row{ title = t("page.presets"), value = t(PRESETS[Presets.current(state)].title), nav = true,
             tap = function() win:go("presets") end },
-        blocks:row{ title = t("bars.hideByGesture"), sub = t("bars.hideByGestureHelp"), nav = true, tap = function() win:go("gestures") end },
+        blocks:row{ title = t("bars.hideByGesture"), sub = Pages.hidingGesture(app.ui), nav = true, tap = function() win:go("hide_gesture") end },
         blocks:row{ title = t("bars.native"), sub = t("bars.nativeHelp"), dim = none, tap = not none and function()
             Dialog.confirm{ title = t("bars.nativeTitle"), text = t("bars.nativeConfirm"), ok = t("button.continue"), on_ok = function()
                 Bars.useNative(state, app.bars)
@@ -131,23 +164,54 @@ local function place(win, side, id, position)
     set(win, side, "items", items)
 end
 
+--- Éléments affichés, et de quoi en ajouter.
 function Pages.items(win, side)
     local options, list = Bars.options(win.app.state, side), {}
     for _i, id in ipairs(Items.ORDER) do
-        table.insert(list, win.blocks:segments{
-            title = t(LABELS[id]),
-            value = options.items[id],
-            choices = {
-                { id = false, label = t("bars.off"), quiet = true },
-                { id = "left", label = t("bars.left") },
-                { id = "center", label = t("bars.center") },
-                { id = "right", label = t("bars.right") },
-            },
-            set = function(position) place(win, side, id, position) end,
-            tap = function() win:go("item", { side, id }) end,
-        })
+        if options.items[id] then
+            table.insert(list, win.blocks:segments{
+                title = t(LABELS[id]),
+                value = options.items[id],
+                choices = {
+                    { id = false, label = t("button.remove") },
+                    { id = "left", label = t("bars.left") },
+                    { id = "center", label = t("bars.center") },
+                    { id = "right", label = t("bars.right") },
+                },
+                set = function(position) place(win, side, id, position) end,
+                tap = function() win:go("item", { side, id }) end,
+            })
+        end
     end
-    return { title = t("page.items"), path = path(t("page.reading"), t(BAR_NAMES[side])), pinned = preview(win, side), blocks = list }
+    local complete = #list == #Items.ORDER
+    if #list == 0 then list = { win.blocks:text(t("bars.noItemHelp")) } end
+    return { title = t("page.items"), path = path(t("page.reading"), t(BAR_NAMES[side])), pinned = preview(win, side), blocks = list,
+        footer = win.blocks:buttons({ { label = t("page.add_item"), tap = not complete and function() win:go("add_item", side) end or nil } },
+            { before = 8, after = 8 }) }
+end
+
+-- Là où va un élément ajouté : la première place vide, sinon à droite. Il se déplace ensuite dans la liste.
+local function freePosition(items)
+    for _i, position in ipairs(Bars.POSITIONS) do
+        local taken = false
+        for _id, used in pairs(items) do taken = taken or used == position end
+        if not taken then return position end
+    end
+    return "right"
+end
+
+--- Éléments qui ne sont pas affichés.
+function Pages.add_item(win, side)
+    local items, list = Bars.options(win.app.state, side).items, {}
+    for _i, id in ipairs(Items.ORDER) do
+        if not items[id] then
+            table.insert(list, win.blocks:row{ title = t(LABELS[id]), sub = t(HELPS[id]), tap = function()
+                place(win, side, id, freePosition(items))
+                win:back()
+            end })
+        end
+    end
+    return { title = t("page.add_item"), path = path(t(BAR_NAMES[side]), t("page.items")), pinned = preview(win, side), blocks = list }
 end
 
 function Pages.item(win, arg)
@@ -196,6 +260,49 @@ function Pages.tap(win)
             tap = function() set(win, "bottom", "tap", id) end })
     end
     return { title = t("page.tap"), path = path(t("page.reading"), t(BAR_NAMES.bottom)), blocks = list }
+end
+
+--- Geste qui masque les barres.
+function Pages.hide_gesture(win)
+    local blocks, ui, state = win.blocks, win.app.ui, win.app.state
+    local page = { title = t("page.hide_gesture"), path = path("Elzevir", t("page.reading")) }
+    if not Gestures.isAvailable(ui) then
+        page.blocks = { blocks:text(t("hide.unavailableHelp")) }
+        return page
+    end
+    local current, chosen = Gestures.current(ui), {}
+    for _i, name in ipairs(current) do chosen[name] = true end
+    local function choose(name)
+        Gestures.choose(ui, state, name)
+        Bars.apply(state, win.app.bars, {}) -- masquées par l'ancien geste, elles ne pourraient plus revenir
+        win:update()
+    end
+    local list = {
+        blocks:text(t("hide.help")),
+        blocks:row{ radio = #current == 0, title = t("hide.none"), sub = t("hide.noneHelp"), tap = function() choose(nil) end },
+    }
+    for _i, name in ipairs(current) do
+        if not gestureName(name) then
+            table.insert(list, blocks:row{ radio = true, title = t("hide.other"), sub = t("hide.otherHelp") })
+        end
+    end
+    for _i, kind in ipairs(Gestures.lists()) do
+        local ignored = kind.id == "hold" and Gestures.ignoresHolds()
+        table.insert(list, blocks:section(t(GESTURE_KINDS[kind.id])))
+        if ignored then table.insert(list, blocks:text(t("hide.holdIgnored"), { small = true, before = 4, after = 6 })) end
+        for _j, name in ipairs(kind) do
+            local used = Gestures.usedFor(ui, name)
+            table.insert(list, blocks:row{ radio = chosen[name] == true, title = t(GESTURES[name]), dim = ignored,
+                sub = used and t("hide.used", { action = used }) or nil, tap = not ignored and function()
+                    if chosen[name] and #current == 1 then return end
+                    if not used then return choose(name) end
+                    Dialog.confirm{ title = t("hide.replaceTitle"), text = t("hide.replace", { gesture = gestureName(name), action = used }),
+                        ok = t("button.replace"), on_ok = function() choose(name) end }
+                end or nil })
+        end
+    end
+    page.blocks = list
+    return page
 end
 
 -- Un préréglage : son nom, et une page qui le montre.

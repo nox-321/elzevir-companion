@@ -56,6 +56,10 @@ package.loaded["elzevirnet"] = {
     end,
 }
 package.loaded["elzevirtask"] = {}
+package.loaded["elzevircorrections"] = {
+    changed = function(_files, states) return states["1"] and {} or { { book = "1" } }, {}, false end,
+    encode = function(book) return '{"book":"' .. book.book .. '"}' end,
+}
 local settings = {}
 G_reader_settings = { readSetting = function(_, key) return settings[key] end } -- luacheck: ignore
 local removed = {}
@@ -185,9 +189,9 @@ check("base vide", #Statistics.changed({}, {}, true) == 0)
 --- Envoi
 
 local account, identity = { address = "https://e", username = "u", password = "p" }, { device_id = "d" }
-local function send(data, id)
+local function send(data, id, corrections)
     requests, saved = {}, {}
-    Reading.send(account, id or identity, { code = 200, data = data, known_files = files }, true)
+    Reading.send(account, id or identity, { code = 200, data = data, known_files = files }, true, corrections)
 end
 rows = { { M1 }, { "2026-03-01" }, { 60 }, { 1 } }
 sidecar(A, 5, { mark("A") })
@@ -199,6 +203,14 @@ send({ annotations = {}, statistics = {} })
 check("un envoi de chaque sorte", #requests == 2 and requests[1].url == "https://e/device/annotations"
     and requests[2].url == "https://e/device/statistics" and requests[1].method == "PUT")
 check("corps", requests[2].body == '{"format":1,"device_id":"d","books":[{"book":"' .. M1 .. '","state":"<[["2026-03-01",60,1]]21>","days":[["2026-03-01",60,1]]}]}')
+local everything = { annotations = {}, statistics = {}, metadata = {} }
+send(everything)
+check("corrections : pas si le réglage est éteint", #requests == 2)
+send({ annotations = {}, statistics = {} }, nil, true)
+check("ni à un serveur antérieur", #requests == 2)
+send(everything, nil, true)
+check("corrections envoyées", #requests == 3 and requests[2].url == "https://e/device/metadata"
+    and requests[2].body == '{"format":1,"device_id":"d","books":[{"book":"1"}]}')
 answer = 403
 send({ annotations = {}, statistics = {} })
 check("refus : s'arrêter là", #requests == 1)
@@ -215,6 +227,62 @@ send({ annotations = {}, statistics = {} })
 local largest = 0
 for _, request in ipairs(requests) do largest = math.max(largest, #request.body) end
 check("envois d'un mégaoctet au plus", #requests == 4 and largest < 1100000)
+
+--- Notes et avis
+
+local Reviews = require("elzevirreviews")
+package.loaded["json"].encode = function(value) return type(value) == "string" and '"' .. value .. '"' or "{}" end
+local function given(summary)
+    local picked = Reviews.pick(summary)
+    return tostring(picked.rating) .. "|" .. tostring(picked.review)
+end
+check("note et avis", given{ rating = 4, note = "Très bien", status = "complete" } == "4|Très bien")
+check("ce qui n'est pas donné", given{ rating = 0, note = " " } == "nil|nil" and given(nil) == "nil|nil" and given{} == "nil|nil")
+check("notes impossibles", given{ rating = 6 } == "nil|nil" and given{ rating = 2.5 } == "nil|nil" and given{ rating = "3" } == "nil|nil"
+    and given{ rating = 0 / 0 } == "nil|nil")
+
+local function review(path, date, summary)
+    attributes[path] = { mode = "file", size = 10, modification = date }
+    sidecars[path] = summary and { summary = summary, doc_pages = 3 } or {}
+end
+files = { { path = "/l/a.epub", md5 = "1", id = "10" }, { path = "/l/b.epub", md5 = "2", id = "20" }, { path = "/l/jamais.epub", md5 = "3", id = "30" },
+    { path = "/l/copie.epub", md5 = "1", id = "10" } }
+review(A, 11, { rating = 4, note = "Bien" })
+review(B, 11, { status = "reading" })
+review("/l/copie.sdr/metadata.epub.lua", 11, { status = "abandoned" })
+requests, saved, answer = {}, {}, 200
+local function sync(data)
+    requests = {}
+    Reading.send(account, identity, { code = 200, data = data or { annotations = {}, statistics = {}, metadata = { ["1"] = "x" } }, known_files = files }, true, true)
+    for _, request in ipairs(requests) do
+        if request.url:find("/device/reviews", 1, true) then return request.body end
+    end
+end
+local FULL = '{"format":1,"device_id":"d","books":[{"partial_md5":"1","rating":4,"review":"Bien"}]}'
+check("serveur antérieur : pas de notes", sync({ annotations = {}, statistics = {} }) == nil)
+check("livre noté seulement, une fois par empreinte", sync() == FULL)
+opened = {}
+check("renvoyé à chaque fois, sans relire les fiches", sync() == FULL and not table.concat(opened):find(B, 1, true))
+review(A, 12, { rating = 4 })
+check("avis effacé", sync() == '{"format":1,"device_id":"d","books":[{"partial_md5":"1","rating":4,"review":null}]}')
+review(A, 13, { status = "reading" })
+answer = function(count) return requests[count].url:find("reviews") and 503 or 200 end
+local EMPTY = '{"format":1,"device_id":"d","books":[{"partial_md5":"1","rating":null,"review":null}]}'
+check("tout effacé : envoyé vide", sync() == EMPTY)
+check("tant que le serveur ne l'a pas reçu", sync() == EMPTY)
+answer = 200
+check("puis une dernière fois", sync() == EMPTY and sync() == nil)
+review(B, 14, { rating = 2 })
+check("autre livre noté", sync():find('"2","rating":2', 1, true) ~= nil)
+review(B, 15, nil)
+check("fiche illisible : ne dit rien", sync() == nil)
+attributes[B] = nil
+check("fiche disparue : ne dit rien", sync() == nil)
+package.loaded["apps/reader/readerui"] = { instance = { document = { file = "/lien/b.epub" }, doc_settings = { data = { summary = { rating = 5 } } } } }
+check("livre ouvert : lu en mémoire", sync():find('"2","rating":5', 1, true) ~= nil)
+package.loaded["apps/reader/readerui"] = nil
+answer = 404
+check("route absente : sans erreur", pcall(sync))
 
 print(failures == 0 and "surlignages et temps de lecture : OK" or (failures .. " échec(s)"))
 os.exit(failures == 0 and 0 or 1)

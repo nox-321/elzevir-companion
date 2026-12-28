@@ -2,6 +2,24 @@
 
 The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text.
 
+## 1.6.0
+
+When you correct a book's details on the e-reader ("Book information": title, authors, series, volume, language, summary), the next sync sends the change to Elzevir. The site shows the current value and yours, and you accept or ignore each one. Nothing is replaced without your consent, on the site or on the e-reader.
+
+Corrections you made before this version are suggested too, at the first sync.
+
+To send nothing, turn off "Send my corrections" on the Sync page.
+
+The rating and review you give a book in KOReader ("Book status") are sent at each sync, and stay private to your account. Clearing them on the e-reader never erases what you typed on the site.
+
+Choose the gesture that hides the reading bars in the Elzevir settings, "Reading" page: a corner, an edge or two fingers. If the gesture already does something, you are asked first, and it gets its action back when you choose another one.
+
+"Items shown" only lists what is on the bar. "Add an item" shows the rest.
+
+"Send books to the server" shows titles and authors instead of file names, and has "Check all".
+
+Corrections, ratings and reviews need Elzevir server 1.6.0. With an older one, everything else works as before.
+
 ## 1.5.2
 
 When a new version is out, you now see it without opening the settings: "Update to vX.Y.Z" comes first in the Elzevir menu, with a "!" badge. The badge is also on the Elzevir tab of simple mode, and on the Elzevir button of SimpleUI. A black banner says the same at the top of the settings. Each leads to the Update page: nothing is installed without your consent.

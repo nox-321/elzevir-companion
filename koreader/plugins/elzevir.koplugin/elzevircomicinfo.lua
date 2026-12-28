@@ -5,12 +5,8 @@ Fiche contenue dans un CBZ : lecture de son `ComicInfo.xml`, que KOReader ignore
 COMMENT ÇA MARCHE
   · Seuls la fin de l'archive (liste des fichiers) et `ComicInfo.xml` sont lus, jamais les images.
   · Le fichier peut venir de n'importe où : tout est borné avant d'être lu. Au moindre doute, il n'y a pas de fiche.
-  · KOReader ne donne accès qu'à `uncompress` de zlib, qui attend un en-tête et une somme de contrôle absents d'un ZIP.
-    L'en-tête est ajouté ; la somme manque, mais les données sont alors déjà écrites, et le CRC du ZIP les vérifie.
 ]]
 
-local bit = require("bit")
-local ffi = require("ffi")
 local util = require("util")
 
 local Zip = require("elzevirzip")
@@ -20,8 +16,6 @@ local MAX_TITLE, MAX_NAME, MAX_NAMES, MAX_DESCRIPTION = 500, 200, 2000, 20000 --
 local MAX_AUTHORS = 30
 local MAX_VOLUME = 1000 -- au-delà, `Volume` est l'année de la série
 local MAX_DEPTH = 32
-
-local HEADER_SIZE = 30
 
 local ComicInfo = {}
 
@@ -42,41 +36,15 @@ local function findEntry(entries)
     return found
 end
 
-local function inflate(data, size)
-    require("ffi/zlib_h")
-    local zlib = ffi.loadlib("z", 1)
-    local output, length = ffi.new("uint8_t[?]", size), ffi.new("unsigned long[1]", size)
-    local input = "\120\1" .. data .. "\0\0\0\0"
-    zlib.uncompress(output, length, input, #input)
-    return tonumber(length[0]) == size and ffi.string(output, size) or nil
-end
-
-local function crc32(data)
-    require("ffi/zlib_h")
-    return tonumber(ffi.loadlib("z", 1).crc32(0, data, #data))
-end
-
 --- Contenu du `ComicInfo.xml` d'une archive ; nil s'il est absent, abîmé ou démesuré.
 function ComicInfo.read(path)
     local file = io.open(path, "rb")
     if not file then return end
     local entries = Zip.entries(file)
     local entry = entries and findEntry(entries)
-    local data
-    if entry and bit.band(entry.flags, 1) == 0 and entry.size > 0 and entry.size <= MAX_XML and entry.packed <= 2 * MAX_XML then
-        local header = Zip.readAt(file, entry.offset, HEADER_SIZE)
-        if header and header:sub(1, 4) == "PK\3\4" then
-            data = Zip.readAt(file, entry.offset + HEADER_SIZE + Zip.u16(header, 26) + Zip.u16(header, 28), entry.packed)
-        end
-    end
+    local data = entry and Zip.extract(file, entry, MAX_XML)
     file:close()
-    if not data then return end
-    if entry.method == 8 then
-        data = inflate(data, entry.size)
-    elseif entry.method ~= 0 then
-        return
-    end
-    return data and #data == entry.size and crc32(data) == entry.crc and data or nil
+    return data
 end
 
 --- XML
@@ -112,8 +80,8 @@ local function fromUtf16(data, big_endian)
     return table.concat(out)
 end
 
--- Texte en UTF-8. Ni UTF-8 ni UTF-16 : lu comme du latin-1.
-local function decode(data)
+--- Texte en UTF-8. Ni UTF-8 ni UTF-16 : lu comme du latin-1.
+function ComicInfo.decode(data)
     local mark = data:sub(1, 2)
     if mark == "\255\254" or mark == "\254\255" then return fromUtf16(data, mark == "\254\255") end
     data = data:gsub("^\239\187\191", "")
@@ -209,18 +177,21 @@ local function number(text)
     return value and value < 100000 and value or nil
 end
 
+--- Texte d'un élément XML, lisible, d'au plus `max` caractères ; nil s'il est vide. Sur une ligne, sauf si `lines`.
+function ComicInfo.clean(text, max, lines)
+    text = decodeEntities(cut(text or "", max * 2))
+    text = text:gsub("[%z\1-\8\11-\31\127]", "")
+    if not lines then text = text:gsub("%s+", " ") end
+    text = util.trim(cut(util.trim(text), max))
+    return text ~= "" and text or nil
+end
+
 --- Fiche d'un `ComicInfo.xml`, sous les noms de KOReader : { title, authors, series, series_index, language, description },
 --- sans les champs absents. Nil s'il est illisible.
 function ComicInfo.parse(data)
-    local values = readElements(decode(data))
+    local values = readElements(ComicInfo.decode(data))
     if not values then return end
-    local function field(name, max)
-        local text = decodeEntities(cut(values[name] or "", max * 2))
-        text = text:gsub("[%z\1-\8\11-\31\127]", "")
-        if name ~= "Summary" then text = text:gsub("%s+", " ") end
-        text = util.trim(cut(util.trim(text), max))
-        return text ~= "" and text or nil
-    end
+    local function field(name, max) return ComicInfo.clean(values[name], max, name == "Summary") end
     local authors, seen = {}, {}
     for _i, role in ipairs({ "Writer", "Penciller" }) do
         for name in (field(role, MAX_NAMES) or ""):gmatch("[^,;]+") do

@@ -215,6 +215,7 @@ local function start(plugin, opds)
         identity = Identity.fields(state),
         open_file = openFile(),
         fonts = state:nilOrTrue("sync_fonts"),
+        corrections = state:nilOrTrue("sync_metadata"),
         progress = progressPath(),
         news = News.due(state, plugin.version),
     }

@@ -37,6 +37,8 @@ local clock = "10:00"
 stub("datetime", { secondsToHour = function() return clock end })
 local patch_running = false
 stub("elzevirpatches", { isRunning = function() return patch_running end })
+local claimed = false
+stub("elzevirgestures", { claims = function() return claimed end })
 stub("elzevirlang", { t = function(key, params) return key .. ":" .. tostring((params or {}).percent) end })
 G_reader_settings = { isTrue = function() return false end }
 
@@ -256,6 +258,9 @@ check("appui long en bas : survol", taken and event == "ShowSkimtoDialog")
 check("appui long en haut : laissé à KOReader", not press("hold", 10))
 check("hors des barres : laissé à KOReader", not press("tap", 700) and not press("tap", 40))
 check("autre geste : laissé à KOReader", not press("swipe", 10))
+claimed = true
+check("geste choisi pour masquer les barres : laissé à KOReader", not press("tap", 10) and not press("tap", 1395) and not press("hold", 1395))
+claimed = false
 bars:toggleHidden()
 bars:paintTo({}, 0, 0)
 check("barres masquées par le geste : plus de zone, place gardée", not press("tap", 10) and ui.calls.margins == "10,55,10,55")

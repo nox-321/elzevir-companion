@@ -1,13 +1,20 @@
 --[[
 Liste des fichiers d'une archive ZIP (EPUB, CBZ). Seule la fin de l'archive est lue. Elle peut venir de n'importe où :
-tout est borné avant d'être lu ; au moindre doute, il n'y a pas de liste.
+tout est borné avant d'être lu ; au moindre doute, il n'y a pas de liste, ou pas de contenu.
+
+KOReader ne donne accès qu'à `uncompress` de zlib, qui attend un en-tête et une somme de contrôle absents d'un ZIP. L'en-tête
+est ajouté ; la somme manque, mais les données sont alors déjà écrites, et le CRC du ZIP les vérifie.
 ]]
+
+local bit = require("bit")
+local ffi = require("ffi")
 
 local MAX_LISTING = 2 * 1024 * 1024
 local MAX_ENTRIES = 5000
 
 local END_SIZE, MAX_COMMENT = 22, 65535
 local ENTRY_SIZE = 46
+local HEADER_SIZE = 30
 
 local Zip = {}
 
@@ -62,6 +69,34 @@ function Zip.entries(file)
         at = at + ENTRY_SIZE + name_size + u16(listing, at + 30) + u16(listing, at + 32)
     end
     return entries
+end
+
+local function inflate(data, size)
+    require("ffi/zlib_h")
+    local zlib = ffi.loadlib("z", 1)
+    local output, length = ffi.new("uint8_t[?]", size), ffi.new("unsigned long[1]", size)
+    local input = "\120\1" .. data .. "\0\0\0\0"
+    zlib.uncompress(output, length, input, #input)
+    return tonumber(length[0]) == size and ffi.string(output, size) or nil
+end
+
+local function crc32(data)
+    require("ffi/zlib_h")
+    return tonumber(ffi.loadlib("z", 1).crc32(0, data, #data))
+end
+
+--- Contenu de `entry`, d'au plus `max` octets ; nil s'il est chiffré, vide, abîmé ou plus gros.
+function Zip.extract(file, entry, max)
+    if bit.band(entry.flags, 1) ~= 0 or entry.size == 0 or entry.size > max or entry.packed > 2 * max then return end
+    local header = Zip.readAt(file, entry.offset, HEADER_SIZE)
+    if not header or header:sub(1, 4) ~= "PK\3\4" then return end
+    local data = Zip.readAt(file, entry.offset + HEADER_SIZE + u16(header, 26) + u16(header, 28), entry.packed)
+    if data and entry.method == 8 then
+        data = inflate(data, entry.size)
+    elseif entry.method ~= 0 then
+        return
+    end
+    return data and #data == entry.size and crc32(data) == entry.crc and data or nil
 end
 
 return Zip

@@ -51,6 +51,8 @@ La barre du haut du plugin Elzevir n'a pas ces limites (§ 2).
 - **Synchroniser** : télécharge les livres marqués « Envoyer à la liseuse », depuis le menu ou un onglet de SimpleUI, puis affiche un résumé.
 - **Inventaire** : signale à Elzevir les livres réellement présents sur la liseuse.
 - **Surlignages et temps de lecture** : les passages surlignés, les notes et le temps lu, à retrouver dans Elzevir.
+- **Corrections faites sur la liseuse** : un titre, un auteur ou une série modifiés dans KOReader sont proposés sur le site d'Elzevir.
+- **Notes et avis** : ceux donnés à un livre dans KOReader se retrouvent dans Elzevir, pour toi seul.
 - **Envoyer des livres au serveur** : ajoute à Elzevir les EPUB et les CBZ choisis dans une liste.
 - **Nom de la liseuse** : distingue plusieurs liseuses dans Elzevir, même du même modèle.
 - **Polices** : installe celles déposées dans Elzevir.
@@ -127,7 +129,8 @@ s'applique aussitôt au livre ouvert. Un aperçu en haut de la page montre le r�
   taille du texte, ni les gestes.
 - **Éléments affichés**, au choix dans les deux barres, à gauche, au centre ou à droite : titre du livre, titre du chapitre,
   auteur, heure, icône Wi-Fi (seulement s'il est activé), batterie, page, avancement en %, pages restantes dans le chapitre, temps
-  restant (chapitre ou livre). Un texte trop long est coupé avec `…` ; s'il manque encore de la place, les derniers éléments ne
+  restant (chapitre ou livre). La page ne montre que les éléments de la barre : **Ajouter un élément** propose les autres,
+  **Retirer** en enlève un. Un texte trop long est coupé avec `…` ; s'il manque encore de la place, les derniers éléments ne
   sont pas affichés.
 - **Marge** depuis le bord de l'écran, de 0 à 100 pixels, **taille du texte**, **trait de séparation** ; en bas, **ligne de
   progression** avec un repère par chapitre.
@@ -135,9 +138,12 @@ s'applique aussitôt au livre ouvert. Un aperçu en haut de la page montre le r�
   suivante (toujours vers la suite du livre, même lu de droite à gauche) ;
   appui long en bas, « Feuilleter le document ». Sur la bande occupée par la barre, ils passent avant les gestes de coin.
   ![Choix de l'appui sur la barre du bas](../captures/menu-appui-barre-du-bas.png)
-- **Masquer ou afficher les barres** par un geste : l'action « Elzevir : afficher ou masquer les barres » se choisit dans les
-  réglages de gestes de KOReader. La place reste réservée, le texte ne bouge pas. Éviter l'appui dans le coin bas gauche : avec son
-  action par défaut, la barre du bas l'occupe et ouvre les réglages de lecture (sauf si son appui est réglé sur « Geste de KOReader »).
+- **Masquer ou afficher les barres** par un geste : **Lecture** → **Masquer les barres d'un geste**. Au choix, un coin (appui ou
+  appui long), un glissement le long d'un bord ou deux doigts ; **Aucun** le retire. La place reste réservée, le texte ne bouge pas.
+  - Un geste qui sert déjà n'est remplacé qu'après confirmation. Il retrouve son action si vous en choisissez un autre ensuite.
+  - Un coin choisi ici fonctionne même là où passe une barre.
+  - Les autres gestes (plusieurs directions) se choisissent toujours dans les réglages de gestes de KOReader, « Elzevir : afficher
+    ou masquer les barres ».
 - **Revenir aux barres de KOReader** : elles sont seulement masquées, leurs réglages ne sont jamais modifiés.
 - **PDF et bandes dessinées** : seulement si « Afficher aussi sur ces livres » est activé. La barre du haut recouvre
   alors le haut de l'image ; celle du bas prend la place de celle de KOReader.
@@ -271,6 +277,28 @@ même pour un livre partagé. L'envoi va dans un seul sens : le module lit les f
 - Remettre les statistiques à zéro sur la liseuse n'efface pas celles d'Elzevir.
 - Il faut un serveur Elzevir à jour ; avec un plus ancien, rien ne part.
 
+### Corrections faites sur la liseuse
+
+Le titre, les auteurs, la série, le tome, la langue et le résumé modifiés dans « Informations sur le livre » partent après
+l'inventaire. Le site d'Elzevir les propose, champ par champ, avec la valeur actuelle : **Accepter** ou **Ignorer**.
+
+- Rien n'est remplacé sans ton accord, ni dans Elzevir, ni sur la liseuse. Une valeur ignorée n'est pas reproposée.
+- Rétablir la valeur d'origine sur la liseuse retire la proposition.
+- Les corrections faites avant la 1.6.0 partent à la première synchro.
+- La couverture et les mots-clés ne sont pas concernés. Un texte trop long pour Elzevir n'est pas envoyé.
+- Pour ne rien envoyer : réglages, **Synchronisation** → **Remonter mes corrections**.
+- Il faut un serveur Elzevir 1.6.0 ; avec un plus ancien, rien ne part.
+
+### Notes et avis
+
+Les étoiles et le commentaire de « État du livre » partent à chaque synchronisation, pour les livres connus d'Elzevir. Ils restent
+privés, même pour un livre partagé.
+
+- La dernière valeur saisie l'emporte, sur la liseuse ou sur le site.
+- Effacer une note ou un avis sur la liseuse ne retire que ce qu'elle avait envoyé, jamais ce qui a été saisi sur le site.
+- Rien ne revient vers la liseuse. Un avis de plus de 20 000 caractères n'est pas envoyé en entier.
+- Il faut un serveur Elzevir 1.6.0 ; avec un plus ancien, rien ne part.
+
 ### Polices
 
 Celles déposées dans Elzevir (Réglages → Liseuse → Polices) sont installées après les livres, à chaque synchronisation, manuelle ou
@@ -291,7 +319,9 @@ polices reçues, chacune dans son dessin, et celles refusées.
 Outils → Elzevir → **Envoyer des livres au serveur**. Le plugin envoie
 l'inventaire, puis liste les EPUB et les CBZ du dossier de synchronisation qu'Elzevir ne connaît pas.
 
-- Rien n'est coché d'avance : cocher les livres, puis **Envoyer (n)**. Seuls les livres cochés partent, avec leur nom de
+- Chaque livre est présenté par son titre et ses auteurs, lus dans la fiche de KOReader ou dans le livre ; à défaut, par son nom
+  de fichier.
+- Rien n'est coché d'avance : cocher les livres, ou **Tout cocher**, puis **Envoyer (n)**. Seuls les livres cochés partent, avec leur nom de
   fichier.
 - **Toujours ignorer** ne propose plus les livres cochés, même renommés. La liste reste sur la liseuse ; **Réafficher les
   livres ignorés** la vide.
@@ -482,6 +512,9 @@ restent configurés ; l'onglet Synchroniser et les barres de lecture disparaisse
 | Réglages reçus | JSON décodé, jamais exécuté ; noms de fichiers d'une liste fixe ; écrits à la fermeture, après le dernier enregistrement de KOReader. |
 | Inventaire | Parcours, empreintes et envoi dans un sous-processus, sans `Trapper` : un appui n'importe où l'annulerait. Empreintes gardées dans `settings/elzevir-inventaire.lua` (supprimable). Une liste vide passe par `json.util.InitArray`, sinon elle est écrite `{}`. |
 | Surlignages et temps de lecture | `elzevirreading.lua`, [`SPEC-1.2.1-NOUVEAUTES.md`](SPEC-1.2.1-NOUVEAUTES.md) §3 et §4. La réponse à l'inventaire donne l'état de chaque livre chez Elzevir ; seuls ceux qui diffèrent partent. États gardés dans `settings/elzevir-lectures.lua` (supprimable). |
+| Corrections | `elzevircorrections.lua`, [`SPEC-METADONNEES.md`](SPEC-METADONNEES.md) §1. Lit `custom_metadata.lua` sans le modifier. Pour un CBZ, ce que le module y a écrit lui-même (`elzevircards.lua`) ne compte pas. États dans `settings/elzevir-lectures.lua`, comme les surlignages. |
+| Notes et avis | `elzevirreviews.lua`, [`SPEC-LOT-1.6.0.md`](SPEC-LOT-1.6.0.md) §5. Lit `summary` dans la fiche du livre. Tout part à chaque fois ; le serveur ne retient que ce qui change. |
+| Geste des barres | `elzevirgestures.lua` écrit dans les données du module « Gestes », en lecture seulement. Ses méthodes `on…` sont des tables appelables, pas des fonctions (`pluginloader.lua`). |
 | Polices | `elzevirfonts.lua`, [`SPEC-POLICES.md`](SPEC-POLICES.md). Journal dans le dossier lui-même, `fonts/elzevir/elzevir.lua` : le supprimer fait oublier au module les polices déjà retirées du compte, qui restent alors sur la liseuse. |
 | **⚠ Police abîmée** | KOReader ouvre au démarrage tout `.ttf` ou `.otf` de `fonts/`, dossiers cachés compris, et crengine à l'ouverture d'un livre, dans le processus principal. Sur 460 fichiers abîmés exprès, aucun n'a empêché le démarrage, mais un a figé KOReader dès qu'un livre l'a utilisé. D'où l'essai dans un sous-processus, sous un nom en `.part`, avec une minuterie du système (`alarm`) : un minuteur de Lua ne passerait jamais. |
 | **⚠ Police disparue** | crengine prend la plus ressemblante, pas la police par défaut, et ne sait pas en oublier une sans redémarrer. Le livre est corrigé dans `onReadSettings`, après `ReaderFont` et avant la mise en page. |

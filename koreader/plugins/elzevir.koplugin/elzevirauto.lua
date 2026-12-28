@@ -216,6 +216,7 @@ local function prepare(inventory_only)
         open_file = ui.document and ui.document.file,
         inventory_only = inventory_only,
         fonts = plugin.state:nilOrTrue("sync_fonts"),
+        corrections = plugin.state:nilOrTrue("sync_metadata"),
     }
 end
 

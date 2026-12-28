@@ -22,10 +22,13 @@ Elzevir… », qui ouvre la fenêtre du module (`elzevirwindow.lua`). Tout le re
     (`elzevirinventory.lua`) ;
   · surlignages, notes et temps de lecture, envoyés après l'inventaire (`elzevirreading.lua`, `elzevirhighlights.lua`,
     `elzevirstatistics.lua`) ;
+  · corrections faites dans « Informations sur le livre », proposées sur le site d'Elzevir (`elzevircorrections.lua`) ;
+  · notes et avis donnés aux livres dans KOReader, envoyés avec le reste (`elzevirreviews.lua`) ;
   · envoi à Elzevir des livres absents de sa bibliothèque, choisis dans une liste (`elzevirimport.lua`,
-    `elzevirupload.lua`, `elzevirignored.lua`) ;
+    `elzevirtitles.lua`, `elzevirupload.lua`, `elzevirignored.lua`) ;
   · barres d'état en lecture, en haut et en bas (`elzevirbars.lua`, `elzevirbaritems.lua`, `elzevirbarlayout.lua`), leur
-    aperçu (`elzevirpreview.lua`) et leurs préréglages (`elzevirpresets.lua`) ;
+    aperçu (`elzevirpreview.lua`) et leurs préréglages (`elzevirpresets.lua`), et le geste qui les masque
+    (`elzevirgestures.lua`) ;
   · mode simple : des menus courts, les mêmes dans la bibliothèque et en lecture (`elzevirmenu.lua`) ;
   · sauvegarde et restauration des réglages sur Elzevir (`elzevirbackup.lua`, et la liste de ce qui peut voyager dans
     `elzevirsettings.lua`) ;
@@ -103,6 +106,7 @@ local History = need("elzevirhistory", "add", "setInventory")
 local Home = need("elzevirhome", "registerGesture", "register", "state", "add")
 local Ignored = need("elzevirignored", "split", "count")
 local Import = need("elzevirimport", "page", "send")
+local Titles = need("elzevirtitles", "read", "apply")
 local Patches = need("elzevirpatches", "list", "isRunning", "retire")
 local Library = need("elzevirlibrary", "install", "refresh", "updateCards")
 local Setup = need("elzevirsetup", "findAccount", "withPassword", "withAccess")
@@ -116,10 +120,13 @@ need("elzevircards", "update", "forget")
 need("elzevirreceipt", "add", "send")
 need("elzevirpartial", "new", "watch", "prune")
 need("elzevirhighlights", "changed", "encode")
+need("elzevircorrections", "changed", "encode")
+need("elzevirreviews", "list", "encode", "received")
 need("elzevirstatistics", "changed", "encode")
 local Reading = need("elzevirreading", "start", "cancel")
 need("elzevirplace", "new", "put", "isOpen")
 local Fonts = need("elzevirfonts", "sync", "register", "replaceGone")
+need("elzevirgestures", "current", "choose", "claims")
 local BarItems = need("elzevirbaritems", "text", "share", "fit", "forgetWifi")
 local Bars = need("elzevirbars", "new", "attach", "prepare", "start", "refresh", "detach", "onGesture", "registerAction")
 local Update = need("elzevirupdate", "check", "prepare", "install", "previousVersion", "restore", "cleanUp")
@@ -642,7 +649,7 @@ function Elzevir:sendInventoryQuietly()
     if not account then return end
     local identity = Identity.fields(self.state)
     Inventory.start(self:syncFolder(), account, identity, function(result)
-        Reading.start(account, identity, result)
+        Reading.start(account, identity, result, self.state:nilOrTrue("sync_metadata"))
         self:noteInventory(result)
         if result.code ~= 200 then
             logger.info("elzevir: inventaire non envoyé :", result.failure or result.code or "pas de réponse")
@@ -668,7 +675,7 @@ function Elzevir:withInventory(callback)
         local identity = Identity.fields(self.state)
         cancel = Inventory.start(self:syncFolder(), account, identity, function(result)
             dialog:close()
-            Reading.start(account, identity, result)
+            Reading.start(account, identity, result, self.state:nilOrTrue("sync_metadata"))
             self:noteInventory(result)
             local code, data = result.code, result.data
             if result.failure == "folder" then
@@ -684,19 +691,41 @@ function Elzevir:withInventory(callback)
     end)
 end
 
+-- Lit les titres et les auteurs, avec un avancement qu'on peut interrompre. Un échec laisse les noms de fichier.
+function Elzevir:withTitles(files, removed, callback) -- luacheck: ignore self
+    if #files + #removed == 0 then return callback() end
+    local cancel
+    local dialog = Dialog.show{ text = t("import.reading"), dismissable = false, buttons = { { label = t("button.cancel"),
+        callback = function() if cancel then cancel() end end } } }
+    cancel = Task.run(function()
+        local all = {}
+        for _i, list in ipairs{ files, removed } do
+            for _j, file in ipairs(list) do table.insert(all, file) end
+        end
+        return Titles.read(all)
+    end, function(found)
+        dialog:close()
+        Titles.apply(files, found or {})
+        Titles.apply(removed, found or {})
+        callback()
+    end)
+end
+
 --- Envoi des livres choisis parmi ceux que l'inventaire signale inconnus ou supprimés, puis nouvel inventaire.
 function Elzevir:importBooks()
     self:withInventory(function(account, result)
         if not result.unknown_files then return message(t("import.unsupported")) end
-        self:openSettings("send", { files = result.unknown_files, removed = result.removed_files or {}, checked = {},
-            on_send = function(files, force)
+        local files, removed = result.unknown_files, result.removed_files or {}
+        self:withTitles(files, removed, function()
+            self:openSettings("send", { files = files, removed = removed, checked = {}, on_send = function(list, force)
                 Auto.yield()
-                Import.send(files, account, function(report)
+                Import.send(list, account, function(report)
                     -- Serveur injoignable ou identifiants refusés : l'inventaire échouerait aussi.
                     local code = report.result and report.result.code
                     if not report.stopped or code and code ~= 401 then self:sendInventoryQuietly() end
                 end, force)
             end })
+        end)
     end)
 end
 

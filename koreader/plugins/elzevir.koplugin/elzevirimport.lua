@@ -4,6 +4,7 @@
 
   · Aucun livre n'est coché d'avance : le dossier peut contenir des documents personnels.
   · Les livres supprimés d'Elzevir ont leur propre page : les remettre se demande et se confirme.
+  · Les titres et auteurs sont lus avant d'ouvrir la page (`elzevirtitles.lua`).
   · Les livres ignorés sont retenus sur la liseuse (`elzevirignored.lua`).
 ]]
 
@@ -14,6 +15,7 @@ local Formats = require("elzevirformats")
 local History = require("elzevirhistory")
 local Ignored = require("elzevirignored")
 local Net = require("elzevirnet")
+local Titles = require("elzevirtitles")
 local Upload = require("elzevirupload")
 local t = require("elzevirlang").t
 
@@ -21,10 +23,17 @@ local MAX_FAILURES = 6 -- au-delà, le bilan serait trop long
 
 local Import = {}
 
--- Titre d'après le nom du fichier, et son sous-dossier s'il en a un.
-local function describe(file)
-    local folder, name = file.name:match("^(.*)/([^/]+)$")
-    return ((name or file.name):gsub("%.[^.]*$", "")), folder
+-- Titre ; à défaut, le nom du fichier.
+local function titleOf(file)
+    return file.title or Titles.fromName(file)
+end
+
+-- Auteurs ; pour un livre sans titre, son sous-dossier. `twin` : un autre a les mêmes titre et auteurs, montrer le fichier.
+local function detailOf(file, twin)
+    local folder = file.name:match("^(.*)/[^/]+$")
+    local detail = file.authors or not file.title and folder or nil
+    if not twin then return detail end
+    return detail and detail .. "\n" .. file.name or file.name
 end
 
 local function isTooLarge(file)
@@ -44,15 +53,30 @@ local function selected(files, checked)
 end
 
 local function addFiles(win, blocks, files, checked)
+    local sendable, all, count = {}, true, {}
+    local function cardOf(file) return titleOf(file) .. "\n" .. (file.authors or "") end
     for _i, file in ipairs(files) do
-        local title, folder = describe(file)
+        count[cardOf(file)] = (count[cardOf(file)] or 0) + 1
+        if not isTooLarge(file) then
+            table.insert(sendable, file)
+            all = all and checked[file.md5] == true
+        end
+    end
+    if #sendable > 1 then
+        table.insert(blocks, win.blocks:row{ check = all, title = t(all and "import.uncheckAll" or "import.checkAll"), value = tostring(#sendable),
+            tap = function()
+                for _i, file in ipairs(sendable) do checked[file.md5] = not all or nil end
+                win:update()
+            end })
+    end
+    for _i, file in ipairs(files) do
         local too_large = isTooLarge(file)
         table.insert(blocks, win.blocks:row{
             check = too_large and "no" or checked[file.md5] == true,
             dim = too_large,
-            title = title,
+            title = titleOf(file),
             title_lines = 2,
-            sub = too_large and t("import.tooLarge", { max = Formats.of(file.name).max_mb }) or folder,
+            sub = too_large and t("import.tooLarge", { max = Formats.of(file.name).max_mb }) or detailOf(file, count[cardOf(file)] > 1),
             value = util.getFriendlySize(file.size),
             tap = not too_large and function()
                 checked[file.md5] = not checked[file.md5] or nil
@@ -155,7 +179,7 @@ function Import.summary(report)
             table.insert(failures, t("list.more", { count = #report.failed - MAX_FAILURES }))
             break
         end
-        table.insert(failures, "• " .. describe(failure.file) .. "\n" .. failureReason(failure.result))
+        table.insert(failures, "• " .. titleOf(failure.file) .. "\n" .. failureReason(failure.result))
     end
     if #failures > 0 then options.after = table.concat(failures, "\n") end
     return options
@@ -167,7 +191,7 @@ function Import.send(files, account, on_done, force)
     cancel = Upload.start(files, account, function(i, file)
         local options = {
             title = t("import.running", { number = i, total = #files }),
-            text = describe(file) .. "\n" .. util.getFriendlySize(file.size),
+            text = titleOf(file) .. "\n" .. util.getFriendlySize(file.size),
             progress = (i - 1) / #files,
         }
         if dialog then return dialog:change(options) end

@@ -159,4 +159,11 @@ old.files["settings/elzevir"].auto_sync = nil
 restore(old, { auto_sync = { hours = 12, since = 42 } })
 assert(data.auto_sync.hours == 12 and data.auto_sync.since == 42)
 
+-- Geste des barres : ce qu'il faisait avant suit la sauvegarde ; celle d'une version antérieure n'y touche pas.
+local gesture = { name = "tap_top_left_corner", previous = { toggle_bookmark = true } }
+restore(backup({ bars_gesture = gesture }), {})
+assert(data.bars_gesture.name == gesture.name and data.bars_gesture.previous.toggle_bookmark == true)
+restore(document, { bars_gesture = gesture })
+assert(data.bars_gesture.name == gesture.name)
+
 print("sauvegarde et restauration : OK")

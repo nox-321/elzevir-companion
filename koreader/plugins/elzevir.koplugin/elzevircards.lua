@@ -24,10 +24,10 @@ local ComicInfo = require("elzevircomicinfo")
 local Formats = require("elzevirformats")
 local Inventory = require("elzevirinventory")
 
-local FIELDS = { "title", "authors", "series", "series_index", "language", "description" }
-local MARK = "elzevir"
-
-local Cards = {}
+local Cards = {
+    FIELDS = { "title", "authors", "series", "series_index", "language", "description" },
+    MARK = "elzevir",
+}
 
 local function journalPath()
     return DataStorage:getSettingsDir() .. "/elzevir-fiches.lua"
@@ -53,7 +53,7 @@ end
 --- Vrai si `card` a changé.
 function Cards.merge(card, written, found)
     local changed = false
-    for _i, field in ipairs(FIELDS) do
+    for _i, field in ipairs(Cards.FIELDS) do
         if card[field] == written[field] then
             changed = changed or card[field] ~= found[field]
             card[field], written[field] = found[field], found[field]
@@ -79,17 +79,17 @@ local function fill(path, written)
     if file and not next(settings.data) then return written end -- fiche abîmée : ne pas l'écraser
     local card = settings:readSetting("custom_props") or {}
     -- Une copie : en cas d'échec, le journal doit rester tel quel.
-    written = util.tableDeepCopy(settings:readSetting(MARK) or written or {})
+    written = util.tableDeepCopy(settings:readSetting(Cards.MARK) or written or {})
     if not Cards.merge(card, written, found) then return written end
 
     if settings:hasNot("doc_props") then settings:saveSetting("doc_props", originalCard(path)) end
     settings:saveSetting("custom_props", card)
-    settings:saveSetting(MARK, written)
+    settings:saveSetting(Cards.MARK, written)
     if not settings:flushCustomMetadata(path) then error("fiche non enregistrée") end
 
     local shown, original = {}, settings:readSetting("doc_props")
     -- `false` : champ à vider.
-    for _i, field in ipairs(FIELDS) do shown[field] = card[field] or original[field] or false end
+    for _i, field in ipairs(Cards.FIELDS) do shown[field] = card[field] or original[field] or false end
     return written, shown
 end
 

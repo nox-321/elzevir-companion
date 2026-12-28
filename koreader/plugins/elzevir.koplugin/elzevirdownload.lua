@@ -224,7 +224,7 @@ function Download.run(job)
     -- Refusé : chaque demande de plus compterait comme un essai refusé. Sans réponse : inutile d'insister.
     if sent.code == 401 or not sent.code and not sent.failure then return result end
     -- À la mise en veille, le temps manque pour attendre KOReader.
-    local ok, problem = pcall(Reading.send, account, job.identity, sent, not job.inventory_only)
+    local ok, problem = pcall(Reading.send, account, job.identity, sent, not job.inventory_only, job.corrections)
     if not ok then logger.warn("elzevir: journal de lecture non envoyé", problem) end
     if job.fonts and not job.inventory_only then
         local synced, fonts = pcall(Fonts.sync, account, job.deadline)

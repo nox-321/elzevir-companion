@@ -19,6 +19,7 @@ package.loaded["elzevirupload"] = { start = function(files, _account, on_file, o
     uploads = { files = files, on_file = on_file, on_done = on_done, force = force }
     return function() uploads.cancelled = true end
 end }
+package.loaded["elzevirtitles"] = { fromName = function(file) return ((file.name:match("([^/]+)$")):gsub("%.[^.]*$", "")) end }
 local Import = require("elzevirimport")
 
 local data = {}
@@ -66,6 +67,30 @@ row("b").tap()
 assert(row("Phare").check and not row("b").check and page.footer[2].label == "import.send:2")
 page.footer[2].tap()
 assert(#sent.list == 2 and sent.list[1].md5 == "a" and not sent.force and #win.stack == 2 and not asked)
+
+-- Titres et auteurs ; à défaut, le nom du fichier et son dossier. Fiches identiques : le fichier en plus.
+local function card(md5, name, title, authors)
+    local file = book(md5, name)
+    file.title, file.authors = title, authors
+    return file
+end
+open({ card("a", "x/1.epub", "Le Phare", "Ana Un"), card("b", "2.epub", "Seul"), card("c", "x/3.epub"),
+    card("d", "4.epub", "Double", "Bob"), card("e", "y/4.cbz", "Double", "Bob") }, {})
+assert(row("Le Phare").sub == "Ana Un" and row("Seul").sub == nil and row("3").sub == "x" and row("Double").sub == "Bob\n4.epub")
+
+-- Tout cocher, sauf ce qui est trop gros ; puis tout décocher.
+open({ book("a"), book("b"), book("e", "e.epub", 101 * MB) }, {})
+assert(row("import.checkAll").value == "2" and row("import.checkAll").check == false)
+row("a").tap()
+row("import.checkAll").tap()
+assert(page.footer[2].label == "import.send:2" and not selection.checked.e and row("import.uncheckAll").check == true)
+row("b").tap()
+assert(row("import.checkAll"), "un livre décoché : il en reste à cocher")
+row("import.checkAll").tap()
+row("import.uncheckAll").tap()
+assert(page.footer[2].label == "import.send:0" and next(selection.checked) == nil)
+open({ book("a") }, {})
+assert(not row("import.checkAll"), "un seul livre : inutile")
 
 -- Ignorer, puis réafficher.
 data.inventory_last = { received = 3, absent = 2 }

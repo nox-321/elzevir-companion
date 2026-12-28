@@ -63,6 +63,12 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
 - **Surlignages et temps de lecture** (1.2.1) : un passage surligné, une note, puis « Synchroniser maintenant » livre ouvert et livre
   fermé. Durée du premier envoi avec tout l'historique ; pages tournées normalement pendant l'envoi ; temps du jour identique à
   celui des statistiques de KOReader.
+- **Corrections et identifiant** (1.6.0) : un titre et une série modifiés dans « Informations sur le livre », puis une synchro : proposés
+  sur le site. Après « Marquer la bibliothèque », une synchro ne télécharge rien, et livres, page et surlignages ne changent pas.
+- **Notes et avis** (1.6.0) : une note et un avis donnés dans « État du livre », puis une synchro : présents sur le site.
+- **Geste des barres** (1.6.0) : un coin choisi dans « Lecture », barres affichées puis masquées ; un coin déjà pris, refusé puis
+  accepté ; les gestes à deux doigts, impossibles à essayer sur l'émulateur.
+- **Envoi des livres** (1.6.0) : durée de « Lecture des titres… » avec toute la bibliothèque absente d'Elzevir (20 s au plus).
 - **Wi-Fi qui ne se connecte pas** (1.5.0). Dans l'ordre, avec WifiIndicator puis sans, le Wi-Fi de la liseuse éteint au départ :
   1. **Box éteinte**, « Synchroniser maintenant » puis « Rechercher une mise à jour » : la liste des réseaux du système ne s'ouvre pas,
      l'écran répond pendant l'attente, un seul message après 30 s environ, Wi-Fi éteint ensuite.

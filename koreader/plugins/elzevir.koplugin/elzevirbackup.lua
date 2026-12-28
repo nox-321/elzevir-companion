@@ -119,7 +119,8 @@ end
 
 -- Réglages du module sauvegardés avec le mode simple.
 local KEPT_BY_ELZEVIR = {
-    "topbar", "bottombar", "bars", "bars_mine", "sync_fonts", "sync_summary", "update_notify", "update_backup",
+    "topbar", "bottombar", "bars", "bars_mine", "bars_gesture", "sync_fonts", "sync_metadata", "sync_summary",
+    "update_notify", "update_backup",
 }
 
 -- Contenu à sauvegarder d'un fichier ; nil s'il n'existe pas.

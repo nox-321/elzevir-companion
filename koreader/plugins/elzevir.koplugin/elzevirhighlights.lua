@@ -83,8 +83,8 @@ function Highlights.stateOf(picked)
     return sha2.md5(table.concat(parts, "\n"))
 end
 
--- Fiche la plus récente d'un livre et ses attributs ; nil s'il n'a jamais été ouvert.
-local function findSidecar(path)
+--- Fiche la plus récente d'un livre et ses attributs ; nil s'il n'a jamais été ouvert.
+function Highlights.findSidecar(path)
     local locations = { "doc", "dir" }
     if DocSettings.isHashLocationEnabled() then table.insert(locations, "hash") end
     local found, found_attr
@@ -127,7 +127,7 @@ function Highlights.changed(files, states, known)
             local ok, picked = pcall(Highlights.pick, open_annotations)
             state, read = ok and Highlights.stateOf(picked), function() return picked end
         else
-            local sidecar, attr = findSidecar(file.path)
+            local sidecar, attr = Highlights.findSidecar(file.path)
             if sidecar then
                 local entry = known[sidecar]
                 if type(entry) ~= "table" or entry.size ~= attr.size or entry.date ~= attr.modification then

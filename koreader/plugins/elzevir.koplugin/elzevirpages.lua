@@ -41,7 +41,7 @@ local RESULTS = {
 
 local Pages = { send = Import.page, removed = Import.removedPage }
 for name, page in pairs(ReadingPages) do Pages[name] = page end
-Pages.tapName = nil
+Pages.tapName, Pages.hidingGesture = nil, nil
 
 local function goTo(win, id, arg)
     return function() win:go(id, arg) end
@@ -154,6 +154,7 @@ function Pages.sync(win)
     local app, blocks, state = win.app, win.blocks, win.app.state
     local settings, last, inventory = Auto.settings(), lastSync(state), History.inventory(state)
     local summary, flipSummary = defaultOn(win, "sync_summary")
+    local corrections, flipCorrections = defaultOn(win, "sync_metadata")
     local function toggle(name, title, sub)
         return blocks:row{ title = t(title), sub = t(sub), toggle = settings[name] or false, tap = function()
             Auto.change(name, not settings[name])
@@ -178,6 +179,7 @@ function Pages.sync(win)
         blocks:section(t("sync.content")),
         blocks:row{ title = t("page.folder"), sub = app:syncFolder() or t("folder.unset"), nav = true, tap = goTo(win, "folder") },
         blocks:row{ title = t("page.fonts"), value = t(fonts and "fonts.on" or "fonts.off"), nav = true, tap = goTo(win, "fonts") },
+        blocks:row{ title = t("sync.corrections"), sub = t("sync.correctionsHelp"), toggle = corrections, tap = flipCorrections },
         blocks:text(t("sync.help"), { small = true }),
     } }
 end
@@ -716,7 +718,7 @@ function Pages.gestures(win)
         blocks:text(t("gestures.help")),
         blocks:section(t("gestures.koreader")),
         blocks:row{ title = t("home.action"), sub = t("gestures.settingsHelp") },
-        blocks:row{ title = t("bars.toggle"), sub = t("gestures.toggleHelp") },
+        blocks:row{ title = t("page.hide_gesture"), sub = ReadingPages.hidingGesture(win.app.ui), nav = true, tap = goTo(win, "hide_gesture") },
         blocks:row{ title = t("library.refresh"), sub = t("gestures.refreshHelp") },
         blocks:section(t("gestures.simpleui")),
         blocks:row{ title = t("sync.action"), sub = t("gestures.syncHelp") },
