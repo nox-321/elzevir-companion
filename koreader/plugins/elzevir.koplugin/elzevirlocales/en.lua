@@ -334,6 +334,15 @@ return {
     ["import.ignoredTitle"] = "Ignored books",
     ["import.confirmTitle"] = "Put back in Elzevir?",
 
+    -- SimpleUI home screen
+    ["home.simpleui"] = "SimpleUI home screen",
+    ["home.action"] = "Elzevir settings",
+    ["home.add"] = "Add to the home screen",
+    ["home.addHelp"] = "A button on the home screen that opens this window",
+    ["home.placed"] = "Already on the home screen. To move or remove it: SimpleUI's settings.",
+    ["home.added"] = "The button is on SimpleUI's home screen. To move or remove it: SimpleUI's settings.",
+    ["home.notAdded"] = "The home screen could not be changed. The “Elzevir” action is still available in SimpleUI's settings.",
+
     -- Account and server responses
     ["account.notConfigured"] = "Elzevir is not set up on this e-reader.",
     ["account.noCatalog"] = "No Elzevir catalog with a username and password on this e-reader.",
@@ -644,10 +653,11 @@ return {
     ["journal.help"] = "The full log is KOReader's crash.log file. Passwords and keys are hidden here.",
 
     -- Gestures and shortcuts
-    ["gestures.help"] = "These actions are chosen in KOReader's gestures or in SimpleUI's bar.",
+    ["gestures.help"] = "These actions are chosen in KOReader's gestures or in SimpleUI's bar and quick actions.",
     ["gestures.koreader"] = "KOReader's gestures",
-    ["gestures.simpleui"] = "SimpleUI's bar",
+    ["gestures.simpleui"] = "SimpleUI's bar and home screen",
     ["gestures.bars"] = "On the reading bars",
+    ["gestures.settingsHelp"] = "Anywhere. Called “Elzevir” in SimpleUI's bar and quick actions.",
     ["gestures.toggleHelp"] = "While reading. The space stays reserved: the text does not move.",
     ["gestures.refreshHelp"] = "In the library, if SimpleUI is installed.",
     ["gestures.syncHelp"] = "A tab or a quick action starts the sync.",

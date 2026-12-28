@@ -115,7 +115,8 @@ end
 --- `name` : fichier du dossier `icons`.
 function Draw.icon(bb, name, x, middle, size)
     size = Draw.px(size)
-    local image = ImageWidget:new{ file = FOLDER .. "/icons/" .. name .. ".svg", width = size, height = size, alpha = true }
+    local image = ImageWidget:new{ file = FOLDER .. "/icons/" .. name .. ".svg", width = size, height = size, alpha = true,
+        original_in_nightmode = false } -- mode nuit : l'icône s'inverse avec l'écran
     image:paintTo(bb, math.floor(x), math.floor(middle - size / 2))
     image:free()
 end

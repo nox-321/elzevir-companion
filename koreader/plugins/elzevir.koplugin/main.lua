@@ -14,6 +14,7 @@ Elzevir… », qui ouvre la fenêtre du module (`elzevirwindow.lua`). Tout le re
   · un livre corrigé puis renvoyé remplace l'ancien, sans doublon (`elzevirplace.lua`) ;
   · un CBZ dont le téléchargement a été coupé reprend où il en était (`elzevirpartial.lua`) ;
   · accusés de réception : un livre n'est démarqué dans Elzevir qu'une fois arrivé (`elzevirreceipt.lua`) ;
+  · action « Réglages Elzevir », pour un geste ou l'accueil de SimpleUI (`elzevirhome.lua`) ;
   · rafraîchissement de la bibliothèque de SimpleUI après un téléchargement (`elzevirlibrary.lua`) ;
   · fiche des bandes dessinées, lue dans leur `ComicInfo.xml` (`elzevircards.lua`, `elzevircomicinfo.lua`) ;
   · polices déposées dans Elzevir, installées dans KOReader après les livres (`elzevirfonts.lua`) ;
@@ -98,6 +99,7 @@ local Backup = need("elzevirbackup", "create", "apply")
 local Identity = need("elzevirdevice", "fields", "send")
 local Inventory = need("elzevirinventory", "start")
 local History = need("elzevirhistory", "add", "setInventory")
+local Home = need("elzevirhome", "registerGesture", "register", "state", "add")
 local Ignored = need("elzevirignored", "split", "count")
 local Import = need("elzevirimport", "page", "send")
 local Patches = need("elzevirpatches", "list", "isRunning", "retire")
@@ -202,6 +204,7 @@ function Elzevir:init()
         self.bars:attach()
     end
     Bars.registerAction()
+    Home.registerGesture()
 
     Auto.attach(self)
     self.ui.menu:registerToMainMenu(self)
@@ -295,6 +298,19 @@ end
 --- Ouvre la fenêtre des réglages, à l'accueil ou à la page `id`.
 function Elzevir:openSettings(id, arg)
     Window.open(self, Pages, id or "home", arg)
+end
+
+-- Geste « Réglages Elzevir ».
+function Elzevir:onElzevirShowSettings()
+    self:openSettings()
+    return true
+end
+
+--- Ajoute « Réglages Elzevir » à l'accueil de SimpleUI.
+function Elzevir:addToHome() -- luacheck: ignore self
+    local added = Home.add()
+    Window.refresh()
+    message(t(added and "home.added" or "home.notAdded"), t("home.action"))
 end
 
 function Elzevir:synchronize()

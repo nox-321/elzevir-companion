@@ -162,6 +162,8 @@ function Window:paintHeader(bb, touch)
     if #self.stack > 1 then
         Draw.icon(bb, "gauche", px(MARGIN - 14), middle, 68)
         touch(0, 0, px(200), height, function() self:back() end)
+    elseif self:top().id == "home" then
+        Draw.icon(bb, "elzevir", px(MARGIN), middle, 84)
     end
     Draw.icon(bb, "fermer", width - px(MARGIN) - px(60), middle, 62)
     touch(width - px(200), 0, px(200), height, function() UIManager:close(self) end)

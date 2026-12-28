@@ -334,6 +334,15 @@ return {
     ["import.ignoredTitle"] = "Livres ignorés",
     ["import.confirmTitle"] = "Remettre dans Elzevir ?",
 
+    -- Accueil de SimpleUI
+    ["home.simpleui"] = "Accueil de SimpleUI",
+    ["home.action"] = "Réglages Elzevir",
+    ["home.add"] = "Ajouter à l'accueil",
+    ["home.addHelp"] = "Un bouton sur l'accueil, pour ouvrir cette fenêtre",
+    ["home.placed"] = "Déjà sur l'accueil. Pour le déplacer ou le retirer : réglages de SimpleUI.",
+    ["home.added"] = "Le bouton est sur l'accueil de SimpleUI. Pour le déplacer ou le retirer : réglages de SimpleUI.",
+    ["home.notAdded"] = "L'accueil n'a pas pu être modifié. L'action « Elzevir » reste disponible dans les réglages de SimpleUI.",
+
     -- Compte et réponses du serveur
     ["account.notConfigured"] = "Elzevir n'est pas configuré sur cette liseuse.",
     ["account.noCatalog"] = "Aucun catalogue Elzevir avec identifiant et mot de passe sur cette liseuse.",
@@ -644,10 +653,11 @@ return {
     ["journal.help"] = "Le journal complet est le fichier crash.log de KOReader. Mots de passe et clés sont masqués ici.",
 
     -- Gestes et raccourcis
-    ["gestures.help"] = "Ces actions se choisissent dans les gestes de KOReader ou dans la barre de SimpleUI.",
+    ["gestures.help"] = "Ces actions se choisissent dans les gestes de KOReader ou dans la barre et les actions rapides de SimpleUI.",
     ["gestures.koreader"] = "Gestes de KOReader",
-    ["gestures.simpleui"] = "Barre de SimpleUI",
+    ["gestures.simpleui"] = "Barre et accueil de SimpleUI",
     ["gestures.bars"] = "Sur les barres de lecture",
+    ["gestures.settingsHelp"] = "Partout. Nommée « Elzevir » dans la barre et les actions rapides de SimpleUI.",
     ["gestures.toggleHelp"] = "En lecture. La place reste réservée : le texte ne bouge pas.",
     ["gestures.refreshHelp"] = "Dans la bibliothèque, si SimpleUI est installé.",
     ["gestures.syncHelp"] = "Un onglet ou une action rapide lance la synchronisation.",

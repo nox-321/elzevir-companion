@@ -1,3 +1,5 @@
+<p align="center"><img src="icon.svg" alt="Elzevir" width="128" height="128"></p>
+
 # Guide de la liseuse (Vivlio + KOReader)
 
 Ce qui se règle **sur la liseuse**, pas dans l'application [Elzevir](https://github.com/nox-321/elzevir-server). Présentation du projet, en anglais :
@@ -7,10 +9,10 @@ Ce qui se règle **sur la liseuse**, pas dans l'application [Elzevir](https://gi
 
 ![Aperçu en lecture](../captures/apercu-lecture.png)
 
-- **Haut** : chapitre à gauche, titre du livre centré, heure à droite
-- **Bas** : page, pages restantes dans le chapitre, avancement, et une ligne de progression
+- **Haut** : chapitre à gauche, titre du livre centré ; heure, Wi-Fi et batterie à droite
+- **Bas** : page, pages restantes dans le chapitre, avancement, temps restant, et une ligne de progression
 
-Ce sont les [barres de lecture](#barres-de-lecture) du plugin, telles qu'on les règle.
+Ce sont les [barres de lecture](#barres-de-lecture) du plugin, avec le préréglage « Complet ».
 
 ## 1. Sans les barres du plugin : réglages de KOReader
 
@@ -44,7 +46,7 @@ La barre du haut du plugin Elzevir n'a pas ces limites (§ 2).
 
 ## 2. Le plugin « Elzevir »
 
-- **Réglages Elzevir** : une fenêtre plein écran où tout se règle, avec ou sans SimpleUI.
+- **Réglages Elzevir** : une fenêtre plein écran où tout se règle, avec ou sans SimpleUI. Un geste ou [un bouton sur l'accueil de SimpleUI](#ouvrir-les-réglages) l'ouvrent aussi.
 - **Association par un code** : catalogue OPDS et progression configurés sans saisir de mot de passe.
 - **Synchroniser** : télécharge les livres marqués « Envoyer à la liseuse », depuis le menu ou un onglet de SimpleUI, puis affiche un résumé.
 - **Inventaire** : signale à Elzevir les livres réellement présents sur la liseuse.
@@ -56,6 +58,7 @@ La barre du haut du plugin Elzevir n'a pas ces limites (§ 2).
 - **Mode simple** : des menus courts, les mêmes dans la bibliothèque et en lecture.
 - **Sauvegarde des réglages** de KOReader et de SimpleUI sur Elzevir, et restauration.
 - **Mise à jour du module** depuis GitHub : signalée, installée à la demande, avec retour à la version précédente.
+- **Wi-Fi silencieux** (Vivlio et PocketBook) : les réseaux enregistrés sont essayés sans ouvrir la liste du système.
 - **Dépannage** : test de connexion, historique des synchronisations, journal.
 
 ### Installation
@@ -81,6 +84,21 @@ ou une nouvelle version, y apparaît en noir : un appui mène à la bonne page. 
 
 Le plugin suit la langue de KOReader : français ou anglais, et anglais pour les autres langues. En ajouter une :
 [`TRANSLATING.md`](TRANSLATING.md).
+
+### Ouvrir les réglages
+
+![Accueil de SimpleUI avec le bouton Elzevir](../captures/accueil.png)
+
+En plus du menu de KOReader :
+
+- **Sur l'accueil de SimpleUI** : Réglages Elzevir → **Liseuse et compte** → **Ajouter à l'accueil**. Le bouton rejoint la première
+  rangée d'actions rapides de l'accueil qui a de la place ; sinon, une rangée est ajoutée au bas de la première page. Rien d'autre
+  ne change sur l'accueil, et recommencer n'ajoute rien. Pour le déplacer ou le retirer : réglages de SimpleUI.
+- **Par un geste** : réglages des gestes de KOReader → Général → « Réglages Elzevir ». Vaut dans la bibliothèque et en lecture.
+- **Ailleurs dans SimpleUI** (barre de navigation, actions rapides) : l'action « Elzevir » se choisit dans ses réglages.
+
+Le bouton fait partie de la [sauvegarde des réglages](#sauvegarder-et-restaurer-les-réglages), comme le reste de l'accueil.
+Restaurer une sauvegarde faite avant son ajout le retire : l'ajouter de nouveau. Si le plugin est supprimé, SimpleUI le masque.
 
 ### Venir des anciens patchs
 
@@ -312,6 +330,8 @@ serveur Elzevir qui les accepte ; un plus ancien les refuse et le bilan le dit, 
   bandes dessinées marquées sont sautées sans message.
 
 ### Associer la liseuse avec un code
+
+![Le code à saisir sur le site](../captures/association.png)
 
 Il faut un serveur Elzevir 1.5.0, en HTTPS.
 

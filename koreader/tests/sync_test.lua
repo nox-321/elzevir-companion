@@ -27,6 +27,7 @@ package.loaded["elzevirauto"] = { yield = nothing, hold = function() log("auto r
     forgetRefusal = function() log("refus oublié") end }
 package.loaded["elzevirlibrary"] = { refresh = function() log("bibliothèque") end, updateCards = function() log("fiches") end }
 package.loaded["elzevirinventory"] = { cancel = function() log("inventaire annulé") end }
+package.loaded["elzevirhome"] = {}
 package.loaded["elzevirreading"] = { cancel = function() log("journal annulé") end }
 package.loaded["elzevirdevice"] = { fields = function() return {} end }
 package.loaded["elzevirfonts"] = { register = function() return true end }

@@ -36,6 +36,7 @@ local Dialog = require("elzevirdialog")
 local Download = require("elzevirdownload")
 local Fonts = require("elzevirfonts")
 local History = require("elzevirhistory")
+local Home = require("elzevirhome")
 local Identity = require("elzevirdevice")
 local Ignored = require("elzevirignored")
 local Inventory = require("elzevirinventory")
@@ -349,6 +350,10 @@ local function register()
         kind = "toggle",   -- s'exécute sur place, sans changer d'onglet
         execute = function() Sync.execute() end,
     }
+    Home.register(QA, function()
+        local ui = currentUI()
+        if ui and ui.elzevir then ui.elzevir:openSettings() end
+    end)
 end
 
 --- À appeler pendant le chargement des plugins : l'action sera enregistrée juste après.

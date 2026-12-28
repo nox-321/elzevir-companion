@@ -2,6 +2,16 @@
 
 The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text.
 
+## 1.5.1
+
+New Elzevir icon, in the menu and in the settings window: three books and an "e". The two arrows now only mean "sync".
+
+With SimpleUI, a button on the home screen can open the Elzevir settings: E-reader and account, "Add to the home screen". It takes a free place in your quick actions, or a new row at the bottom of the first page. The rest of your home screen does not change.
+
+"Elzevir settings" is also a new action for KOReader's gestures, with or without SimpleUI.
+
+Icons in the settings window are now displayed properly in night mode.
+
 ## 1.5.0
 
 All of Elzevir's settings are now in one full-screen window. KOReader's menu keeps three entries: "Sync now", "Send books to the server" and "Elzevir settings…". Your settings, gestures and backups are kept.

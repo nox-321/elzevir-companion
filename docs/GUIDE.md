@@ -4,7 +4,7 @@ Everything the [README](../README.md) leaves out. Using the plugin day to day is
 
 ## Features in detail
 
-- **Elzevir settings**: a full-screen window, opened from Tools → **Elzevir** → **Elzevir settings…**. It works with or without SimpleUI. KOReader's menu only keeps **Sync now**, **Send books to the server** and this window.
+- **Elzevir settings**: a full-screen window, opened from Tools → **Elzevir** → **Elzevir settings…**. It works with or without SimpleUI. KOReader's menu only keeps **Sync now**, **Send books to the server** and this window. It also opens with a gesture, or from SimpleUI: see [below](#opening-the-settings).
 - **Setup**: with a [code](#pairing-with-a-code), or with the address, username and password. The plugin adds the OPDS catalog and turns on progress sync.
 - **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin). The SimpleUI library then shows the new books, also after a download from KOReader's own OPDS catalog. A window shows the progress and can be interrupted; once the books are there, it can be hidden. A summary follows; without it (Sync → **Summary after a sync**), one line is enough when all is well.
 - **History**: the last 20 syncs, manual or automatic. The home page of the settings points out a failure.
@@ -31,7 +31,19 @@ The plugin follows KOReader's language: French, or English for every other langu
 
 Developed for a Vivlio InkPad 4 (PocketBook) and tested on the Linux x86_64 emulator. The current version **has not yet been validated on the e-reader itself**; see the log in [`VERSIONS.md`](../VERSIONS.md) (French).
 
+## Opening the settings
+
+Besides KOReader's menu:
+
+- **With a gesture**: KOReader's gesture settings → General → "Elzevir settings". It works in the library and while reading.
+- **From the SimpleUI home screen**: Elzevir settings → **E-reader and account** → **Add to the home screen**. The button joins the first quick actions row of the home screen that has room; without one, a new row is added at the bottom of the first page. Nothing else on the home screen changes, and doing it again adds nothing. Move or remove it in SimpleUI's own settings.
+- **Anywhere SimpleUI offers its actions** (navigation bar, quick actions, action list): choose "Elzevir".
+
+The button is part of the [settings backup](#features-in-detail), like the rest of the home screen. Restoring a backup made before it was added removes it; add it again. If the plugin is removed, SimpleUI hides it.
+
 ## Pairing with a code
+
+![The code to type in the web app](../captures/pairing.png)
 
 Needs Elzevir server 1.5.0, over HTTPS.
 
@@ -244,6 +256,7 @@ luajit tests/connect_test.lua
 luajit tests/device_test.lua
 luajit tests/download_test.lua
 luajit tests/fonts_test.lua
+luajit tests/home_test.lua
 luajit tests/i18n_test.lua
 luajit tests/import_test.lua
 luajit tests/inventory_test.lua

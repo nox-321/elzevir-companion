@@ -1,16 +1,24 @@
+<p align="center"><img src="docs/icon.svg" alt="Elzevir" width="128" height="128"></p>
+
 # Elzevir companion
 
 The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/nox-321/elzevir-server), a self-hosted library of EPUB books and CBZ comics. Set it up once, and your e-reader gets its books and keeps its reading progress in sync.
 
-| Home, with the Sync tab | Elzevir settings | Status bar presets | Status bars while reading |
-|---|---|---|---|
-| ![SimpleUI home screen with a Sync tab](captures/home.png) | ![Home page of the Elzevir settings](captures/menu.png) | ![Minimal, Full and My settings, each with a preview](captures/presets.png) | ![Page with a status bar at the top and another at the bottom](captures/reading.png) |
+| Home screen, with the Elzevir button | Elzevir settings | Pairing with a code |
+|---|---|---|
+| ![SimpleUI home screen with an Elzevir button](captures/home.png) | ![Home page of the Elzevir settings](captures/menu.png) | ![The code to type in the web app](captures/pairing.png) |
+
+| Status bars while reading | Status bar presets | Status bar settings |
+|---|---|---|
+| ![Page with a status bar at the top and another at the bottom](captures/reading.png) | ![Minimal, Full and My settings, each with a preview](captures/presets.png) | ![Settings of the bottom bar, with a live preview](captures/status-bar.png) |
 
 ## What it does
 
+- **One settings window**: everything is set there, with or without SimpleUI. Open it from the menu, with a gesture, or with a button on the SimpleUI home screen.
 - **Set up with a code**: type the code shown by the e-reader in the Elzevir web app; the catalog and progress sync are configured for you. Address and password also work.
 - **Sync**: downloads the books you flagged in Elzevir, then shows a summary.
 - **Automatic sync**: at startup, at wake-up or every few hours, without a window. Off by default. On PocketBook it turns Wi-Fi on, then off again.
+- **Silent Wi-Fi** (PocketBook): saved networks are tried without opening the system's list of networks.
 - **Send books**: uploads the EPUBs and CBZ comics you pick from the e-reader to Elzevir.
 - **Inventory**: shows in Elzevir which books are on the e-reader.
 - **Highlights and reading time**: shows in Elzevir the passages you highlight, your notes, and how much you read. Nothing is changed on the e-reader.
@@ -27,7 +35,7 @@ In English and French.
 
 - An Elzevir server reachable over HTTPS.
 - KOReader v2026.07.1. The plugin is developed for a Vivlio InkPad 4 (PocketBook), and has so far been tested mostly on the emulator.
-- **[SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) strongly recommended**: it provides the home screen and the Sync tab shown above. The plugin also works without it.
+- **[SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) strongly recommended**: it provides the home screen shown above, where Elzevir can add a button and a Sync tab. The plugin also works without it.
 - [WifiIndicator](https://github.com/asxelot/wifiindicator.koplugin) recommended: it replaces KOReader's Wi-Fi connection popups with a small icon. Its non-blocking connection targets Kobo and Kindle.
 
 ## Installation

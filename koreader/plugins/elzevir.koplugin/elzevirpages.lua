@@ -16,6 +16,7 @@ local Dialog = require("elzevirdialog")
 local Draw = require("elzevirdraw")
 local Fonts = require("elzevirfonts")
 local History = require("elzevirhistory")
+local Home = require("elzevirhome")
 local Identity = require("elzevirdevice")
 local Import = require("elzevirimport")
 local Inventory = require("elzevirinventory")
@@ -128,7 +129,7 @@ function Pages.home(win)
     local function row(icon, title, sub, id)
         table.insert(list, blocks:row{ icon = icon, title = t(title), sub = sub, nav = true, tap = goTo(win, id) })
     end
-    if account then row("elzevir", "page.sync", autoLabel(), "sync") end
+    if account then row("synchro", "page.sync", autoLabel(), "sync") end
     row("livre", "page.reading", t("home.reading"), "reading")
     if account then
         local families = Fonts.list()
@@ -267,8 +268,16 @@ function Pages.account(win)
         blocks:row{ title = t("name.title"), value = Identity.name(state), nav = true, tap = function() app:rename() end },
         blocks:row{ title = t("page.simple"), sub = t("simpleMode.sub"), value = t(SimpleMenu.isEnabled() and "simpleMode.on" or "simpleMode.off"),
             nav = true, tap = goTo(win, "simple") },
-        blocks:section(t("account.title")),
     }
+    local home = Home.state() -- nil sans SimpleUI
+    if home then
+        table.insert(list, blocks:section(t("home.simpleui")))
+        table.insert(list, blocks:row{ icon = "elzevir", title = t("home.action"), sub = t(home == "present" and "home.placed" or "home.addHelp") })
+        if home == "absent" then
+            table.insert(list, blocks:buttons({ { label = t("home.add"), tap = function() app:addToHome() end } }, { before = 8, after = 10 }))
+        end
+    end
+    table.insert(list, blocks:section(t("account.title")))
     if account then
         local synced = progress and progress.userkey and progress.auto_sync
         table.insert(list, blocks:card{ lines = {
@@ -701,6 +710,7 @@ function Pages.gestures(win)
     return { title = t("page.gestures"), path = "Elzevir", blocks = {
         blocks:text(t("gestures.help")),
         blocks:section(t("gestures.koreader")),
+        blocks:row{ title = t("home.action"), sub = t("gestures.settingsHelp") },
         blocks:row{ title = t("bars.toggle"), sub = t("gestures.toggleHelp") },
         blocks:row{ title = t("library.refresh"), sub = t("gestures.refreshHelp") },
         blocks:section(t("gestures.simpleui")),
