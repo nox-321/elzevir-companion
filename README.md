@@ -2,23 +2,24 @@
 
 The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/nox-321/elzevir-server), a self-hosted library of EPUB books and CBZ comics. Set it up once, and your e-reader gets its books and keeps its reading progress in sync.
 
-| Home, with the Sync tab | Elzevir menu | Missing books | Status bars while reading |
+| Home, with the Sync tab | Elzevir settings | Status bar presets | Status bars while reading |
 |---|---|---|---|
-| ![SimpleUI home screen with a Sync tab](captures/home.png) | ![Elzevir menu](captures/menu.png) | ![List of books missing from Elzevir](captures/missing-books.png) | ![Page with a status bar at the top and another at the bottom](captures/reading.png) |
+| ![SimpleUI home screen with a Sync tab](captures/home.png) | ![Home page of the Elzevir settings](captures/menu.png) | ![Minimal, Full and My settings, each with a preview](captures/presets.png) | ![Page with a status bar at the top and another at the bottom](captures/reading.png) |
 
 ## What it does
 
-- **One-step setup**: address, username and password; catalog and progress sync are configured for you.
-- **Sync**: downloads the books you flagged in Elzevir.
+- **Set up with a code**: type the code shown by the e-reader in the Elzevir web app; the catalog and progress sync are configured for you. Address and password also work.
+- **Sync**: downloads the books you flagged in Elzevir, then shows a summary.
 - **Automatic sync**: at startup, at wake-up or every few hours, without a window. Off by default. On PocketBook it turns Wi-Fi on, then off again.
-- **Send missing books**: uploads the EPUBs and CBZ comics you pick from the e-reader to Elzevir.
+- **Send books**: uploads the EPUBs and CBZ comics you pick from the e-reader to Elzevir.
 - **Inventory**: shows in Elzevir which books are on the e-reader.
 - **Highlights and reading time**: shows in Elzevir the passages you highlight, your notes, and how much you read. Nothing is changed on the e-reader.
 - **Fonts**: installs the fonts you uploaded to Elzevir, ready to pick in the font menu.
 - **Settings backup**: saves and restores your KOReader settings, never your passwords.
-- **Status bars**: one at the top and one at the bottom of the page. Choose the items (title, chapter, time, battery, page, progress…), their position, the margin and the size. Tap a bar to open KOReader's menus, or the bottom one to turn the page. Off by default.
+- **Status bars**: one at the top and one at the bottom of the page. Choose the items (title, chapter, time, battery, page, progress…), their position, the margin and the size. Tap a bar to open KOReader's menus, or the bottom one to turn the page. Presets and live preview. Off by default.
 - **Simple mode**: shorter menus, the same in the library and while reading. Optional.
-- **Updates**: installs new versions from the menu, and can go back.
+- **Updates**: announces new versions, installs them when you ask, and can go back.
+- **Troubleshooting**: connection test, sync history, log viewer.
 
 In English and French.
 
@@ -33,9 +34,10 @@ In English and French.
 
 1. Download `elzevir-koplugin-X.Y.Z.zip` from the [latest release](https://github.com/nox-321/elzevir-companion/releases/latest) and unzip it.
 2. Over USB, copy the `elzevir.koplugin` folder into KOReader's `plugins` folder: `applications/koreader/plugins/` on PocketBook and Vivlio, `.adds/koreader/plugins/` on Kobo.
-3. Restart KOReader, then open Tools → **Elzevir** → **Set up Elzevir**.
+3. Restart KOReader, then open Tools → **Elzevir** → **Elzevir settings…** → **Pair with a code**.
+4. In the Elzevir web app, open Settings → E-reader → **Pair an e-reader** and type the code.
 
-Setup replaces the account's sync key: any other e-reader on that account has to be set up again.
+Pairing needs Elzevir server 1.5.0. With an older one, choose **Address and password** instead: it replaces the account's sync key, so any other e-reader on that account has to be set up again.
 
 ## More
 

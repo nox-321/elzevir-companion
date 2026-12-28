@@ -255,9 +255,6 @@ check("ouvert, sous son ancien nom", place:isOpen(item(5, "Neuf.epub")) and not 
 local name, kept = receive(5, "Neuf.epub", epub(1, 2))
 check("ouvert entre-temps : pas remplacé", name == nil and kept and read(dir .. "/A.epub") == epub(1, 1))
 package.loaded["ffi/util"].realpath = realpath
-check("rien à dire", not Place.takeOpen())
-Place.noteOpen()
-check("dit une fois", Place.takeOpen() and not Place.takeOpen())
 
 --- Accusés en attente
 

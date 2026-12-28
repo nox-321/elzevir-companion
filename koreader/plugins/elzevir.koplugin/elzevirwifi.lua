@@ -1,5 +1,6 @@
 --[[
-Wi-Fi d'une synchronisation automatique : l'allumer sans fenêtre, puis l'éteindre si c'est elle qui l'a allumé.
+Wi-Fi du module sur PocketBook : l'allumer sans la fenêtre des réseaux du système. Une synchronisation automatique
+l'éteint ensuite si c'est elle qui l'a allumé ; une action de l'utilisateur (`elzevirconnect.lua`) le laisse allumé.
 
 `NetworkMgr` ne convient pas sur PocketBook : son `turnOnWifi` appelle `NetConnect`, qui fige KOReader et ouvre la
 liste des réseaux du système si aucun n'est connu ; son `turnOffWifi` coupe la connexion mais peut laisser la radio
@@ -12,8 +13,10 @@ COMMENT ÇA MARCHE
   · Tous les appels au système se font dans un sous-processus : `WiFiPower(0)` peut durer 20 secondes.
   · Ne jamais lire la sortie de `netagent` : il peut rester actif, et la lecture ne finirait pas.
   · `NetworkConnected` n'est pas annoncé : kosync pourrait alors ouvrir une fenêtre.
-  · Une action qui demande le réseau passe par `NetworkMgr` : le Wi-Fi n'est alors plus à nous, et reste allumé.
-    Pendant la connexion ou l'extinction, elle attend son tour : deux connexions à la fois se bloqueraient.
+  · Une action qui demande le réseau garde le Wi-Fi allumé : il n'est plus à nous. Pendant la connexion ou
+    l'extinction, elle attend son tour : deux connexions à la fois se bloqueraient.
+  · Une action de l'utilisateur qui échoue éteint toujours la radio : sur InkPad 4, un second `connect_silent` sans
+    l'avoir éteinte n'aboutit jamais.
 
 Ailleurs que sur PocketBook, le Wi-Fi n'est jamais allumé : seul un Wi-Fi déjà connecté sert.
 ]]
@@ -46,6 +49,9 @@ local owned      -- ce que nous avons allumé : "radio", ou "link" si la radio l
 local claimed    -- quelqu'un d'autre se sert du réseau : ne plus l'éteindre
 local waiting = {} -- actions arrivées pendant la connexion ou l'extinction
 local waiting_info
+local listeners = {} -- actions du module qui attendent la connexion en cours
+local queue = {}     -- à faire après l'extinction en cours
+local kept       -- connexion laissée à l'utilisateur : la garder en vie, comme KOReader
 local poll
 local off_pid    -- extinction en cours
 
@@ -104,7 +110,9 @@ local function schedulePoll(func)
 end
 
 local function ping()
-    if phase ~= "open" then return end
+    UIManager:unschedule(ping)
+    if kept and not Wifi.isConnected() then kept = nil end
+    if phase ~= "open" and not kept then return end
     pcall(function() inkview().NetMgrPing() end) -- absente des vieux systèmes
     UIManager:scheduleIn(PING_INTERVAL_S, ping)
 end
@@ -117,6 +125,15 @@ local function resumeWaiting()
     local callbacks = waiting
     waiting = {}
     for _i, callback in ipairs(callbacks) do NetworkMgr:runWhenConnected(callback) end
+    local actions = queue
+    queue = {}
+    for _i, action in ipairs(actions) do action() end
+end
+
+local function notify(connected)
+    local actions = listeners
+    listeners = {}
+    for _i, listener in ipairs(actions) do listener(connected) end
 end
 
 --- Actions de l'utilisateur et des autres modules
@@ -226,6 +243,7 @@ function Wifi.release(callback)
     if phase ~= "open" then return callback(true) end
     if not claimed then return close(callback) end
     phase, owned, claimed = nil, nil, nil
+    kept = true
     callback(true)
 end
 
@@ -247,7 +265,15 @@ function Wifi.connect(callback)
     NetworkMgr.pending_connection = true
     local radio_was_on = radioOn()
     owned = not radio_was_on and "radio" or nil
-    local waited, pid, ended_at = 0, nil, nil
+    local waited, pid, started_at, ended_at = 0, nil, 0, nil
+
+    -- Les actions sont prévenues tout de suite : l'extinction peut durer 20 secondes.
+    local function fail()
+        if pid and not ended_at then collect(pid) end
+        if owned and #listeners > 0 then owned = "radio" end
+        notify(false)
+        close(function(off) callback(false, off) end)
+    end
 
     local function check()
         if Wifi.isConnected() then
@@ -258,27 +284,25 @@ function Wifi.connect(callback)
             logger.info("elzevir: Wi-Fi connecté en", waited, "s")
             if claimed then UIManager:broadcastEvent(Event:new("NetworkConnected")) end
             callback(true)
-            return resumeWaiting()
+            resumeWaiting()
+            return notify(true)
         end
         if not pid and not ended_at and (not radio_was_on or waited >= OWN_RETURN_S) then
             owned = owned or "link"
-            pid = run(connectSilently)
+            pid, started_at = run(connectSilently), waited
             if not pid then ended_at = waited end
         elseif pid and not ended_at and ffiUtil.isSubProcessDone(pid) then
             ended_at = waited
         end
-        if waited >= CONNECT_TIMEOUT_S or ended_at and waited - ended_at >= LATE_LINK_S then
-            if pid and not ended_at then collect(pid) end
+        if waited - started_at >= CONNECT_TIMEOUT_S or ended_at and waited - ended_at >= LATE_LINK_S then
             logger.info("elzevir: pas de connexion après", waited, "s")
-            return close(function(off) callback(false, off) end)
+            return fail()
         end
         waited = waited + POLL_S
         schedulePoll(check)
     end
     Wifi.abort = function()
-        if phase ~= "connecting" then return end
-        if pid and not ended_at then collect(pid) end
-        close(function(off) callback(false, off) end)
+        if phase == "connecting" then fail() end
     end
     check()
 end
@@ -286,9 +310,29 @@ end
 --- Abandonne une connexion en cours ; le `callback` de `Wifi.connect` est appelé.
 function Wifi.abort() end
 
+--- Pour une action de l'utilisateur : `listener` reçoit vrai une fois connecté, et le Wi-Fi reste allumé ; sinon faux.
+--- Se joint à la connexion en cours si c'est la nôtre. À appeler par `whenIdle`.
+function Wifi.request(listener)
+    table.insert(listeners, listener)
+    if phase ~= "connecting" then
+        Wifi.connect(function(connected)
+            if not connected then return end
+            Wifi.release(function() end)
+            kept = true
+            ping()
+        end)
+    end
+    Wifi.claim()
+end
+
+--- Appelle `action` maintenant, ou après l'extinction en cours.
+function Wifi.whenIdle(action)
+    if phase == "closing" then table.insert(queue, action) else action() end
+end
+
 --- KOReader se ferme : plus de boucle, attendre l'extinction quelques secondes au plus.
 function Wifi.closeOnExit()
-    if not owned or claimed then return end
+    if not owned or claimed and phase ~= "connecting" then return end
     local pid = off_pid or run(powerOff)
     phase = "closing"
     for _i = 1, OFF_HOLD_S * 10 do

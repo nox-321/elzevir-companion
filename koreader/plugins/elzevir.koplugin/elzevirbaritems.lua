@@ -110,6 +110,34 @@ local TEXTS = {
     end,
 }
 
+-- Livre inventé des aperçus.
+local SAMPLES = {
+    title = function() return t("sample.title") end,
+    author = function() return t("sample.author") end,
+    chapter = function() return t("sample.chapter") end,
+    clock = TEXTS.clock,
+    wifi = function() return WIFI_ICON end,
+    battery = TEXTS.battery,
+    page = function() return "87 / 214" end,
+    percent = function() return t("bars.percent", { percent = 41 }) end,
+    chapter_pages = function() return t("bars.pagesLeft", { count = 12 }) end,
+    time_left = function(options)
+        local format = G_reader_settings:readSetting("duration_format", "classic")
+        local seconds = options.time_scope == "chapter" and 9 * 60 or 194 * 60
+        return t("bars.timeLeft", { duration = datetime.secondsToClockDuration(format, seconds, true) })
+    end,
+}
+
+--- Texte d'un élément dans un aperçu, sans livre ouvert.
+function Items.sample(id, options)
+    return SAMPLES[id](options)
+end
+
+--- Part lue et repères des chapitres d'un aperçu.
+function Items.sampleProgress()
+    return 0.41, { 0, 0.11, 0.2, 0.33, 0.45, 0.57, 0.66, 0.8, 0.91 }
+end
+
 --- Texte d'un élément pour la page affichée ; nil s'il n'y a rien à montrer.
 function Items.text(id, ui, options)
     local text = TEXTS[id](ui, options)

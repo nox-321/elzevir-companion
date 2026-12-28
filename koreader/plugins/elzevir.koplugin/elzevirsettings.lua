@@ -194,8 +194,25 @@ end
 
 -- Ni l'identifiant ni le nom de la liseuse (`elzevirdevice.lua`) : ils sont à elle seule.
 local function classifyElzevir(key)
-    if key == "simple_mode" or key == "topbar" or key == "bottombar" or key == "sync_fonts" then return "boolean" end
-    if key == "bars" then return "table" end -- valeurs vérifiées à la lecture (`Bars.options`)
+    if key == "simple_mode" or key == "topbar" or key == "bottombar" or key == "sync_fonts" or key == "sync_summary"
+            or key == "update_notify" or key == "update_backup" then
+        return "boolean"
+    end
+    if key == "bars" or key == "bars_mine" then return "table" end -- valeurs vérifiées à la lecture (`Bars.options`)
+    if key == "auto_sync" then return "map" end
+end
+
+-- Intervalles proposés, en heures ; 0 : jamais.
+local SYNC_HOURS = { 0, 1, 3, 6, 12, 24 }
+
+-- Les choix de la page « Synchronisation », et rien d'autre : `since` est propre à la liseuse.
+local function isElzevirField(_key, name, value)
+    if name == "start" or name == "stop" then return type(value) == "boolean" end
+    if name ~= "hours" then return false end
+    for _i, hours in ipairs(SYNC_HOURS) do
+        if value == hours then return true end
+    end
+    return false
 end
 
 --- Examen des valeurs
@@ -264,10 +281,12 @@ local Settings = {
     READER = "settings.reader",
     SIMPLEUI = "settings/simpleui/sui_settings",
     ELZEVIR = "settings/elzevir",
+    SYNC_HOURS = SYNC_HOURS,
     MENU_ORDER = { reader = "settings/reader_menu_order", filemanager = "settings/filemanager_menu_order" },
 }
 
 --- Fichiers connus, dans l'ordre de restauration. Aucun autre nom n'est lu ni écrit.
+--- `accepts` : examen supplémentaire des champs d'une table « map ».
 Settings.FILES = {
     { name = Settings.READER, classify = classifyReader },
     { name = "settings/gestures", classify = classifyGestures, has_actions = true },
@@ -275,7 +294,7 @@ Settings.FILES = {
     { name = Settings.SIMPLEUI, classify = classifySimpleUI, has_actions = true },
     { name = Settings.MENU_ORDER.reader, classify = classifyMenuOrder },
     { name = Settings.MENU_ORDER.filemanager, classify = classifyMenuOrder },
-    { name = Settings.ELZEVIR, classify = classifyElzevir },
+    { name = Settings.ELZEVIR, classify = classifyElzevir, accepts = isElzevirField },
 }
 
 --- Partie sauvegardable de `data`, et nombre de réglages connus mais écartés.
@@ -286,7 +305,11 @@ function Settings.filter(file, data)
         if kind == "map" and type(value) == "table" then
             local map = {}
             for k, v in pairs(value) do
-                if isSafe({ [k] = v }, file.has_actions, 1) then map[k] = v else refused = refused + 1 end
+                if isSafe({ [k] = v }, file.has_actions, 1) and (not file.accepts or file.accepts(key, k, v)) then
+                    map[k] = v
+                else
+                    refused = refused + 1
+                end
             end
             kept[key] = map
         elseif kind and kind ~= "map" and isAcceptable(key, value, kind, file.has_actions) then

@@ -38,24 +38,14 @@ local function openJournal()
     return journal, journal:readSetting("books") or {}
 end
 
-local function take(key)
-    local journal = openJournal()
-    local value = journal:readSetting(key)
-    if value ~= nil then
-        journal:delSetting(key)
-        journal:flush()
-    end
-    return value
-end
-
 --- Fichiers remplacés depuis le dernier appel : liste de chemins.
 function Place.takeReplaced()
-    return take("replaced") or {}
-end
-
---- Vrai si, depuis le dernier appel, un livre ouvert n'a pas été remplacé (`Place.noteOpen`).
-function Place.takeOpen()
-    return take("open") == true
+    local journal = openJournal()
+    local replaced = journal:readSetting("replaced")
+    if not replaced then return {} end
+    journal:delSetting("replaced")
+    journal:flush()
+    return replaced
 end
 
 --- Contenu
@@ -200,13 +190,6 @@ function Place:isOpen(item)
         if isOpen(self, path) then return true end
     end
     return false
-end
-
---- Retient, pour l'écran, qu'un livre ouvert n'a pas été remplacé.
-function Place.noteOpen()
-    local journal = openJournal()
-    journal:saveSetting("open", true)
-    journal:flush()
 end
 
 -- Nom libre ? Ni fichier, ni livre du même nom dans l'autre format (KOReader leur donne le même `.sdr`), ni progression d'un

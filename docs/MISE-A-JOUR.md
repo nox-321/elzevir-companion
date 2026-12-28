@@ -81,7 +81,7 @@ KOReader v2026.07.1, LuaSec 1.3.2, LibreSSL 4.3.2. Faux GitHub local sur le port
 
 ### À prouver sur la Vivlio, avant d'annoncer la fonction
 
-1. **Le vrai GitHub est accepté** : « Mettre à jour Elzevir » répond « à jour ». L'émulateur n'a pas pu le joindre directement.
+1. **Le vrai GitHub est accepté** : « Rechercher une mise à jour » répond « Elzevir est à jour ». L'émulateur n'a pas pu le joindre directement.
 2. **Un faux certificat est refusé** : sur un Wi-Fi dont le DNS envoie `api.github.com` vers un serveur au certificat autosigné, le message « L'identité de GitHub n'a pas pu être vérifiée » s'affiche. Essai plus simple, mais partiel : régler la date de la liseuse en 2040.
 3. Mise à jour vers une version d'essai, redémarrage, retour, redémarrage. La mémoire (FAT) et la libc diffèrent de l'émulateur.
 

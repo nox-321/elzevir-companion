@@ -1,6 +1,7 @@
 --[[
 Synchronisation automatique : quand elle part, quand elle s'arrête. Le Wi-Fi est dans `elzevirwifi.lua`, le
-travail dans `elzevirdownload.lua`. Rien n'est affiché : le résultat se lit dans « Configurer la synchronisation ».
+travail dans `elzevirdownload.lua`. Rien n'est affiché : le résultat se lit dans les réglages du module (historique et
+accueil).
 
 COMMENT ÇA MARCHE
   · Réglages et résultat dans `settings/elzevir.lua` : `auto_sync` ({ start, stop, hours, since }), `auto_last`
@@ -10,6 +11,8 @@ COMMENT ÇA MARCHE
     système peut figer KOReader aussitôt. À ce moment, le Wi-Fi n'est donc pas allumé et aucun livre n'est
     téléchargé. Seuls l'inventaire et les accusés de réception en attente partent, si le Wi-Fi est déjà connecté ; le
     reste est fait au réveil.
+  · Identifiants refusés : un essai par jour au plus, jusqu'à la prochaine configuration ou synchronisation manuelle réussie
+    (`auto_refused`). Des essais répétés feraient bloquer le réseau par le serveur.
   · Une action manuelle du module interrompt la synchronisation automatique et garde le Wi-Fi.
 ]]
 
@@ -20,10 +23,15 @@ local logger = require("logger")
 
 local Download = require("elzevirdownload")
 local Fonts = require("elzevirfonts")
+local History = require("elzevirhistory")
 local Identity = require("elzevirdevice")
+local Ignored = require("elzevirignored")
 local Library = require("elzevirlibrary")
+local News = require("elzevirnews")
+local Settings = require("elzevirsettings")
 local Task = require("elzevirtask")
 local Wifi = require("elzevirwifi")
+local Window = require("elzevirwindow")
 
 local MIN_GAP_S = 10 * 60      -- entre deux synchronisations automatiques
 local START_DELAY_S = 10       -- laisser s'ouvrir l'accueil ou le livre
@@ -31,15 +39,21 @@ local WAKE_DELAY_S = 5         -- kosync se connecte une seconde après le réve
 local RETRY_S = 20             -- autre travail en cours
 local LAST_BOOK_S = 15 * 60    -- au-delà, plus de nouveau livre ; celui en cours se termine
 local MAX_DURATION_S = 60 * 60 -- 300 Mo à 0,7 Mbit/s, comme l'accepte le serveur pour un envoi
+local REFUSED_S = 24 * 60 * 60 -- après des identifiants refusés
 local SLEEP_DURATION_S = 4     -- mise en veille retardée d'autant au plus
 
-local Auto = { HOURS = { 0, 1, 3, 6, 12, 24 } }
+local Auto = { HOURS = Settings.SYNC_HOURS }
 
 local plugin         -- module de l'écran courant
-local run            -- synchronisation en cours : { inventory_only, cancel, yielded, dir }
+local run            -- synchronisation en cours : { inventory_only, how, cancel, yielded, dir }
 local suspended = false
 local manual = 0     -- synchronisations manuelles en cours
 local started = false
+
+--- Module de l'écran courant : bibliothèque ou lecteur.
+function Auto.app()
+    return plugin
+end
 
 --- Réglages
 
@@ -77,6 +91,18 @@ local function isTooSoon()
     return last ~= nil and since(last.time) < MIN_GAP_S
 end
 
+-- Identifiants refusés il y a peu : attendre.
+local function untilRefusalEnds()
+    return math.max(0, REFUSED_S - since(plugin.state:readSetting("auto_refused")))
+end
+
+--- Le compte vient de changer, ou d'être accepté : ne plus attendre.
+function Auto.forgetRefusal()
+    if plugin.state:hasNot("auto_refused") then return end
+    plugin.state:delSetting("auto_refused")
+    plugin.state:flush()
+end
+
 -- Secondes avant la prochaine échéance de l'intervalle (0 : dépassée) ; nil s'il n'y en a pas.
 local function untilInterval()
     local settings, last = Auto.settings(), Auto.last()
@@ -100,17 +126,28 @@ local function schedule(delay)
             delay = math.min(delay or math.huge, math.max(0, MIN_GAP_S - since(last and last.time)))
         end
     end
+    if delay then delay = math.max(delay, untilRefusalEnds()) end
     if delay then UIManager:scheduleIn(math.max(1, math.min(delay, MIN_GAP_S)), check) end
 end
 
 --- Déroulement
 
--- Notre Wi-Fi est resté allumé malgré nous : le dire dans la fenêtre de configuration.
+-- Notre Wi-Fi est resté allumé malgré nous : le dire dans les réglages.
 local function noteWifi(off)
     if off ~= false then return end
+    History.noteWifi(plugin.state)
     local last = Auto.last() or {}
     last.wifi_on = true
     save("auto_last", last)
+end
+
+-- Garde le résultat de `finished`, une synchronisation automatique.
+local function record(finished, result, details)
+    local last = Auto.last() or {}
+    last.result, last.books, last.left = result, details.books, details.left
+    save("auto_last", last)
+    History.add(plugin.state, { time = last.time, how = finished.how, hours = finished.how == "hours" and Auto.settings().hours or nil,
+        result = result, books = details.books, left = details.left })
 end
 
 -- `result` : « done », ou la cause de l'échec (clé « auto.… »).
@@ -120,17 +157,23 @@ local function finish(result, details)
     run = nil
     UIManager:unschedule(Auto.stop)
     details = details or {}
-    local last = Auto.last() or {}
-    last.result, last.books, last.left = result, details.books, details.left
     -- Fin réussie : plus rien à rattraper, sauf des livres laissés pour le réveil.
     local complete = result == "done" and not (finished.inventory_only and (details.left or 0) > 0)
     logger.info("elzevir: synchronisation automatique :", result, details.books or 0, "livre(s)")
-    save("auto_last", last)
+    record(finished, result, details)
+    if result == "refused" then
+        save("auto_refused", os.time())
+    elseif result == "done" then
+        Auto.forgetRefusal()
+    end
+    if details.inventory then History.setInventory(plugin.state, details.inventory, Ignored.count(plugin.state, details.unknown)) end
+    News.store(plugin.state, details.news)
     if complete then setDue(false) elseif finished.inventory_only or suspended then setDue(true) end
     if details.fonts then Fonts.register(details.fonts.added) end
     if (details.books or 0) > 0 then Library.refresh() elseif complete then Library.updateCards() end
     Wifi.release(noteWifi)
     schedule()
+    Window.refresh()
 end
 
 --- Interrompt la synchronisation en cours.
@@ -141,28 +184,19 @@ function Auto.stop(result)
     finish(result or "timeout")
 end
 
-local function resultOf(outcome)
-    if not outcome then return "crashed" end
-    if outcome.catalog and outcome.received and not outcome.cut and not outcome.late then return "done" end
-    if outcome.failure == "folder" then return "noFolder" end
-    if outcome.code == 401 then return "refused" end
-    if not outcome.code and not outcome.failure and not outcome.catalog then return "unreachable" end
-    if outcome.late and outcome.received and not outcome.cut then return "timeout" end
-    return "incomplete"
-end
-
 local function work(job)
     local current = run
     if run.inventory_only then
         UIManager:scheduleIn(SLEEP_DURATION_S, Auto.stop, "interrupted")
     else
         job.deadline = os.time() + LAST_BOOK_S
+        job.news = News.take(plugin.state, plugin.version)
         UIManager:scheduleIn(MAX_DURATION_S, Auto.stop)
     end
     run.cancel = Task.run(function() return Download.run(job) end, function(outcome)
         if run ~= current then return end
         run.cancel = nil
-        finish(resultOf(outcome), outcome)
+        finish(History.resultOf(outcome), outcome)
     end)
 end
 
@@ -175,7 +209,7 @@ local function prepare(inventory_only)
         return nil, "noFolder"
     end
     return {
-        server = account.server,
+        servers = { account.server },
         settings = settings,
         account = account,
         identity = Identity.fields(plugin.state),
@@ -185,9 +219,10 @@ local function prepare(inventory_only)
     }
 end
 
-local function begin(inventory_only)
+-- `how` : « start », « stop » ou « hours », pour l'historique.
+local function begin(inventory_only, how)
     local job, problem = prepare(inventory_only)
-    run = { inventory_only = inventory_only, dir = job and job.settings.sync_dir }
+    run = { inventory_only = inventory_only, how = how, dir = job and job.settings.sync_dir }
     save("auto_last", { time = os.time() }) -- avant tout : un plantage ne doit pas la relancer sans fin
     -- Un échec n'est pas retenté toutes les dix minutes, mais au prochain déclencheur.
     if not inventory_only then setDue(false) end
@@ -220,8 +255,8 @@ check = function(at_wake)
         setDue(true)
         return schedule(RETRY_S)
     end
-    if isTooSoon() then return schedule() end
-    begin(false)
+    if isTooSoon() or untilRefusalEnds() > 0 then return schedule() end
+    begin(false, not at_wake and untilInterval() == 0 and "hours" or "start")
 end
 
 local function wake()
@@ -235,6 +270,8 @@ function Auto.attach(elzevir)
     plugin = elzevir
     if started then return end
     started = true
+    local last = Auto.last()
+    if last and not last.result then record({ how = "start" }, "interrupted", {}) end -- KOReader arrêté pendant qu'elle avait lieu
     local exit = Device.exit
     Device.exit = function(...)
         local ok, problem = pcall(Auto.onExit)
@@ -259,12 +296,12 @@ function Auto.onSuspend()
         end
         return
     end
-    if not Auto.settings().stop or isTooSoon() then return end
+    if not Auto.settings().stop or isTooSoon() or untilRefusalEnds() > 0 then return end
     setDue(true)
     UIManager:nextTick(function() -- après les autres modules
         if suspended and not run and manual == 0 and not Task.isActive() and not Wifi.isBusy()
                 and Wifi.isConnected() then
-            begin(true)
+            begin(true, "stop")
         end
     end)
 end
@@ -287,22 +324,30 @@ function Auto.onExit()
     if run then
         if run.cancel then run.cancel() end
         Download.cleanUp(run.dir)
-        local last = Auto.last()
-        last.result = "interrupted"
-        save("auto_last", last)
-        setDue(true)
+        record(run, "interrupted", {})
+        if isEnabled() then setDue(true) end -- une restauration vient peut-être de tout désactiver
     end
     Wifi.closeOnExit()
 end
 
---- Un réglage vient de changer.
-function Auto.change(name, value)
+--- Des réglages viennent de changer : `values`, parmi `start`, `stop` et `hours`.
+function Auto.apply(values)
     local settings = Auto.settings()
-    settings[name] = value
-    if name == "hours" then settings.since = os.time() end -- le premier délai part de maintenant
+    for name, value in pairs(values) do settings[name] = value end
+    if values.hours then settings.since = os.time() end -- le premier délai part de maintenant
     save("auto_sync", settings)
     if not isEnabled() then setDue(false) end
     if not run then schedule() end
+end
+
+function Auto.change(name, value)
+    Auto.apply({ [name] = value })
+end
+
+--- Réglages à sauvegarder, options désactivées comprises : les restaurer désactive aussi.
+function Auto.choices()
+    local settings = Auto.settings()
+    return { start = settings.start or false, stop = settings.stop or false, hours = settings.hours or 0 }
 end
 
 --- Avant une action manuelle du module : elle passe devant, et le Wi-Fi reste allumé.

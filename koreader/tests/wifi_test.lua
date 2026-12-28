@@ -139,4 +139,34 @@ local before = Clock.now
 Wifi.closeOnExit()
 assert(Clock.now - before < 5, "la fermeture attend quelques secondes au plus")
 
+-- Action de l'utilisateur
+local answer, waited_off
+local function request() answer = nil; Wifi.whenIdle(function() Wifi.request(function(ok) answer = ok end) end) end
+start{ known = true }
+request(); Clock.run(5)
+assert(answer == true and link and radio, "action : connectée, le Wi-Fi reste")
+Clock.run(100); assert(link)
+link = false; Clock.run(40)
+idle()
+
+start{ off_duration = 20 }
+request(); Clock.run(35)
+assert(answer == false and radio, "prévenue sans attendre l'extinction")
+Wifi.whenIdle(function() waited_off = not radio end)
+assert(waited_off == nil)
+Clock.run(25)
+assert(waited_off and not radio, "la suite attend l'extinction")
+idle()
+
+start{ radio = true }
+request(); Clock.run(60)
+assert(answer == false and not radio, "action échouée : radio éteinte, pour que l'essai suivant puisse aboutir")
+idle()
+
+start{ known = true }
+connect(); Clock.run(1); request(); Clock.run(5)
+assert(answer == true and result[1] == true, "se joint à la connexion automatique")
+Wifi.release(function(is_off) off = is_off end); Clock.run(20)
+assert(link and radio, "et garde le Wi-Fi")
+
 print("Wi-Fi : OK")

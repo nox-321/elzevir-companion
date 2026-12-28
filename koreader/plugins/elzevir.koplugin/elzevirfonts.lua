@@ -27,7 +27,6 @@ local logger = require("logger")
 local sha2 = require("ffi/sha2")
 
 local Net = require("elzevirnet")
-local Task = require("elzevirtask")
 
 local FORMAT = 1
 local PATH = "/device/fonts"
@@ -63,6 +62,7 @@ local function openJournal(dir)
     return journal, {
         files = journal:readSetting("files") or {},     -- nom → { sha256, size, family }
         refused = journal:readSetting("refused") or {}, -- empreinte → version de KOReader qui n'en a pas voulu
+        refused_names = journal:readSetting("refused_names") or {}, -- empreinte → nom, pour l'écran
         gone = journal:readSetting("gone") or {},       -- familles retirées
     }
 end
@@ -261,7 +261,7 @@ function Fonts.sync(account, deadline)
     local listed = {}
     for _name, entry in pairs(wanted) do listed[entry.sha256] = true end
     for sha256 in pairs(state.refused) do
-        if not listed[sha256] then state.refused[sha256] = nil end
+        if not listed[sha256] then state.refused[sha256], state.refused_names[sha256] = nil, nil end
     end
     save(journal, state)
 
@@ -292,7 +292,7 @@ function Fonts.sync(account, deadline)
                     result.failed = result.failed + 1
                 else
                     logger.warn("elzevir: police refusée :", name, problem)
-                    state.refused[entry.sha256] = version
+                    state.refused[entry.sha256], state.refused_names[entry.sha256] = version, entry.name
                     table.insert(result.refused, entry.name)
                 end
                 save(journal, state)
@@ -346,16 +346,34 @@ function Fonts.replaceGone(ui)
     end
 end
 
-local running = false
+-- Style annoncé par un nom de fichier : le romain d'abord.
+local function rank(name)
+    name = name:lower()
+    if name:find("regular", 1, true) then return 0 end
+    return (name:find("bold", 1, true) and 2 or 0) + (name:find("ital", 1, true) and 1 or 0) + 1
+end
 
---- Synchronise les polices sans attendre ni rien afficher ; `callback` reçoit le résultat de `Fonts.sync`, s'il y en a un.
-function Fonts.start(account, callback)
-    if running then return end
-    running = true
-    Task.run(function() return Fonts.sync(account) or {} end, function(result)
-        running = false
-        if result and result.added then callback(result) end
-    end)
+--- Polices rangées par le module : liste de { family, styles = nombre de fichiers, file = chemin que comprend `Font` }, par
+--- ordre alphabétique ; puis les noms des polices refusées. Lit seulement le journal.
+function Fonts.list()
+    local families, refused = {}, {}
+    if mode(directory() .. "/" .. JOURNAL) ~= "file" then return families, refused end
+    local _journal, state = openJournal(directory())
+    local known = {}
+    for name, entry in pairs(state.files) do
+        local family = known[entry.family]
+        if not family then
+            family = { family = entry.family, styles = 0 }
+            known[entry.family] = family
+            table.insert(families, family)
+        end
+        family.styles = family.styles + 1
+        if not family.name or rank(name) < rank(family.name) then family.name, family.file = name, FOLDER .. "/" .. name end
+    end
+    table.sort(families, function(a, b) return a.family:lower() < b.family:lower() end)
+    for sha256 in pairs(state.refused) do table.insert(refused, state.refused_names[sha256] or "?") end
+    table.sort(refused)
+    return families, refused
 end
 
 return Fonts

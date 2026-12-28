@@ -4,18 +4,22 @@ Everything the [README](../README.md) leaves out. Using the plugin day to day is
 
 ## Features in detail
 
-- **Set up Elzevir**: enter the address, username and password once. The plugin adds the OPDS catalog, generates the sync key and turns on progress sync.
-- **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin). The SimpleUI library then shows the new books, also after a download from KOReader's own OPDS catalog.
-- **Automatic sync**: Sync → **Configure sync**. See [below](#automatic-sync).
-- **Inventory**: after each sync, or from the menu, tells Elzevir which books (EPUB and CBZ) are in the sync folder. Only fingerprints are sent, never titles or file names.
+- **Elzevir settings**: a full-screen window, opened from Tools → **Elzevir** → **Elzevir settings…**. It works with or without SimpleUI. KOReader's menu only keeps **Sync now**, **Send books to the server** and this window.
+- **Setup**: with a [code](#pairing-with-a-code), or with the address, username and password. The plugin adds the OPDS catalog and turns on progress sync.
+- **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin). The SimpleUI library then shows the new books, also after a download from KOReader's own OPDS catalog. A window shows the progress and can be interrupted; once the books are there, it can be hidden. A summary follows; without it (Sync → **Summary after a sync**), one line is enough when all is well.
+- **History**: the last 20 syncs, manual or automatic. The home page of the settings points out a failure.
+- **Automatic sync**: in Elzevir settings → **Sync**. See [below](#automatic-sync).
+- **Inventory**: after each sync, tells Elzevir which books (EPUB and CBZ) are in the sync folder. Only fingerprints are sent, never titles or file names.
 - **Highlights and reading time**: after the inventory, sends the highlights and notes of the books Elzevir has, and the time KOReader's reading statistics recorded per book and per day. Only what changed is sent, without a window. KOReader's files are only read. Plain bookmarks are ignored, and nothing is sent about reading time if the statistics are disabled. Highlights made with a very old KOReader are sent once the book has been opened again.
 - **Fonts**: after the books, installs the fonts uploaded in Elzevir. See [below](#fonts).
-- **Send missing books**: lists the books (EPUB and CBZ) in the sync folder that Elzevir does not have and uploads the ones you tick. Books deleted from Elzevir are listed separately, and only put back if you ask. Never automatic; nothing on the e-reader is changed or deleted.
+- **Send books to the server**: lists the books (EPUB and CBZ) in the sync folder that Elzevir does not have and uploads the ones you tick. Books deleted from Elzevir are listed separately, and only put back if you ask. Never automatic; nothing on the e-reader is changed or deleted.
 - **Status bars while reading**: one at the top, one at the bottom, each with the items you choose. Off by default. See [below](#status-bars).
 - **Simple mode**: short menus, the same in the library and while reading. Reversible, and nothing is disabled.
-- **Settings backup**: saves the KOReader and SimpleUI settings to Elzevir and restores them. Passwords, keys, Wi-Fi networks, server addresses and folders are never sent. Before restoring, the plugin names the e-reader the backup comes from; if it is another model, or an unknown one, the screen density and front light are left alone.
-- **E-reader name**: tells several e-readers apart in Elzevir, even of the same model. Set it during setup, change it from the menu.
-- **Updates**: checks GitHub for a new version when you ask, installs it, and can go back to the previous one ([details](#from-the-plugin)).
+- **Settings backup**: saves the KOReader and SimpleUI settings, and the plugin's own (status bars and presets, font sync, automatic sync, sync summary, updates), to Elzevir and restores them. The list shows the name and the pin given to a backup in the web app. Passwords, keys, Wi-Fi networks, server addresses and folders are never sent. Before restoring, the plugin names the e-reader the backup comes from; if it is another model, or an unknown one, the screen density and front light are left alone.
+- **E-reader name**: tells several e-readers apart in Elzevir, even of the same model. Change it in **E-reader and account**.
+- **Book folder**: where the synced books go, in **Sync**. Books already there are not moved.
+- **Updates**: announces a new version, installs it when you ask, and can go back to the previous one ([details](#from-the-plugin)).
+- **About and troubleshooting**: versions, [connection test and log](#troubleshooting), library refresh, removal of the old patches, gestures.
 
 The plugin follows KOReader's language: French, or English for every other language ([add one](TRANSLATING.md)).
 
@@ -27,6 +31,19 @@ The plugin follows KOReader's language: French, or English for every other langu
 
 Developed for a Vivlio InkPad 4 (PocketBook) and tested on the Linux x86_64 emulator. The current version **has not yet been validated on the e-reader itself**; see the log in [`VERSIONS.md`](../VERSIONS.md) (French).
 
+## Pairing with a code
+
+Needs Elzevir server 1.5.0, over HTTPS.
+
+1. On the e-reader: Elzevir settings → **Pair with a code** (or **E-reader and account** → **Pair with a code**). Check the address: a code appears, valid for 10 minutes.
+2. On a computer or phone, in the Elzevir web app: Settings → E-reader → **Pair an e-reader**. Type the code, check the name of the e-reader, and confirm.
+3. The e-reader configures itself within a few seconds.
+
+- The e-reader gets **an access of its own**, limited to the catalog, the e-reader routes and progress sync. Your password never reaches it, and other e-readers keep working.
+- Revoking the access in the web app, or changing the password, cuts the e-reader off. "Sync now" then says so and offers to pair it again. Automatic sync tries once a day at most, because repeated refusals would block your whole network for a while.
+- Pairing an e-reader already set up with a password replaces that password by the new access.
+- With an older server, use **Address and password**. This replaces the account's sync key: any other e-reader set up with a password has to be set up again.
+
 ## Automatic sync
 
 Off by default. Three triggers, alone or combined, at least 10 minutes apart:
@@ -37,7 +54,7 @@ Off by default. Three triggers, alone or combined, at least 10 minutes apart:
 | When turning off | the e-reader goes to sleep, or KOReader closes |
 | Every 1, 3, 6, 12 or 24 h | while awake; a missed deadline is caught up at wake-up |
 
-It downloads the flagged books and sends the inventory, in the background. It never shows a window: the date and result of the last one are in **Configure sync**, and failures in `crash.log`.
+It downloads the flagged books and sends the inventory, in the background. It never shows a window: the date and result of the last one are in **Sync** → **History**, and failures also in `crash.log`.
 
 - **Wi-Fi.** On PocketBook, if Wi-Fi is off, the plugin turns it on, tries the saved networks for 30 seconds at most, and turns it off afterwards. Wi-Fi that was already on stays on, and so does Wi-Fi you start using in the meantime. On other devices, the plugin never turns Wi-Fi on: it only syncs if already connected.
 - **When turning off.** Wi-Fi is not turned on and no book is downloaded, because the system may freeze KOReader at any moment. If Wi-Fi is already connected, the inventory is sent, in 4 seconds at most. The rest is done at the next wake-up or start.
@@ -47,9 +64,11 @@ It downloads the flagged books and sends the inventory, in the background. It ne
 
 ⚠ Turning Wi-Fi on silently uses an undocumented PocketBook command (`netagent connect_silent`), [reported to work](https://github.com/szymonnogiec/koreader-pocketbook-wifi) on InkPad 4 and Verse, but not on InkPad Color 3. It has not been tested on the Vivlio InkPad 4 with this plugin. If it fails, the sync gives up without a message.
 
+An action you start yourself (sync, backup, update…) uses the same command: the system's list of networks no longer opens by itself. If no saved network answers within 30 seconds, a message says so, and its **Choose a network** button opens that list. KOReader's own menus and progress sync are not changed.
+
 ## Fonts
 
-Fonts uploaded in Elzevir (Settings → E-reader → Fonts) are installed at each sync, manual or automatic, in `fonts/elzevir/` inside KOReader's folder. To stop, uncheck Sync → **Sync fonts**: the fonts already installed stay.
+Fonts uploaded in Elzevir (Settings → E-reader → Fonts) are installed at each sync, manual or automatic, in `fonts/elzevir/` inside KOReader's folder. To stop, turn off **Fonts** → **Sync fonts**: the fonts already installed stay. That page also shows the fonts received, each in its own typeface, and those refused.
 
 - A new font can be used without restarting. The font menu lists it from the next book you open.
 - A font deleted from Elzevir is removed from the e-reader, only if the plugin installed it and the file has not changed since. KOReader keeps it in its menus until it restarts, which **Sync now** offers to do. Automatic sync says nothing.
@@ -62,14 +81,16 @@ Fonts uploaded in Elzevir (Settings → E-reader → Fonts) are installed at eac
 
 ![Bottom status bar settings](../captures/status-bar.png)
 
-Elzevir → **Top status bar** and **Bottom status bar**. Each is turned on separately, and every setting applies at once to the open book.
+Elzevir settings → **Reading** → **Top bar** and **Bottom bar**. Each is turned on separately, and every setting applies at once to the open book. A preview at the top of the page shows the result.
+
+- **Presets**: **Minimal** (page and percentage), **Full**, and **My settings**, where your own choices are kept when you apply another preset. A preset replaces the items, the separator and the progress line; margins, text size and gestures do not change.
 
 - **Items**, available in both bars, on the left, in the center or on the right: book title, chapter title, author, time, Wi-Fi icon (only while Wi-Fi is on), battery, page, progress in %, pages left in the chapter, time left in the chapter or the book. By default: title and time at the top, page and progress at the bottom. Text that is too long is cut with "…"; if there is still no room, the last items are left out.
 - **Look**: margin from the edge of the screen (0 to 100 pixels), text size, separator line and, at the bottom, a progress line with chapter marks.
 - **Gestures**, on the bar only, each of which can be turned off: a tap at the top opens KOReader's top menu; a tap at the bottom opens the reading settings or goes to the next page, whichever you choose (always forward in the book, also when read from right to left); a long-press at the bottom opens "Skim document". They come before KOReader's own corner gestures, but only on the strip taken by the bar.
 - **Hide or show the bars** with a gesture: KOReader's gesture settings → Reader → "Elzevir: show or hide the bars". The space stays reserved, so the text does not move.
 - **KOReader's own bars** are hidden while the matching Elzevir bar is on. Their settings are never changed: **Back to KOReader's bars**, or removing the plugin, brings them back as they were.
-- **PDFs and comics**: off unless you check "Also on PDFs and comics". The top bar then covers the top of the picture; the bottom one takes the place of KOReader's.
+- **PDFs and comics**: off unless you turn on "Also show on these books". The top bar then covers the top of the picture; the bottom one takes the place of KOReader's.
 - **Continuous scrolling** of EPUBs: KOReader's bars come back, because there is no margin to use and lines would be hidden.
 - Time left comes from KOReader's reading statistics: nothing shows if they are turned off.
 - The screen is refreshed for the time only when the minute changes. If a bar fails, it is removed, KOReader's comes back, and `crash.log` says why.
@@ -116,9 +137,7 @@ For an e-reader that already runs KOReader:
    | Kobo | `.adds/koreader/plugins/` |
 
 3. Eject it and restart KOReader.
-4. Open Tools → **Elzevir** (second page of the menu) → **Set up Elzevir**.
-
-Setting up replaces the account's sync key: any other e-reader on that account has to be set up again. The plugin asks before doing it.
+4. Open Tools → **Elzevir** (second page of the menu) → **Elzevir settings…** → [**Pair with a code**](#pairing-with-a-code).
 
 ### KOReader, SimpleUI and the plugin
 
@@ -140,16 +159,16 @@ If the submodule is missing, run `git submodule update --init --recursive`. To d
 
 ### From the plugin
 
-Tools → Elzevir → **Update Elzevir** (**Advanced** tab in simple mode). It never happens by itself.
+Elzevir settings → **Update**. Nothing is ever installed by itself.
 
-1. The plugin reads the latest release of this repository on GitHub and shows its version and notes.
-2. If you accept, it downloads the archive, checks its SHA-256 and its contents, then replaces the plugin and offers to restart KOReader.
+1. The plugin reads the latest release of this repository on GitHub and shows its version and notes. It also does this by itself, once a day at most, after a sync or when you open the settings, only if the e-reader is already connected: Wi-Fi is never turned on for it. Turn off **Announce new versions** to stop.
+2. If you accept, it first backs up your settings to Elzevir (**Back up before installing**; if that fails, you decide), then downloads the archive, checks its SHA-256 and its contents, then replaces the plugin and offers to restart KOReader.
 
-The previous version is kept: **Go back to Elzevir X.Y.Z** swaps the two, in either direction. Settings are not touched. If any step fails, the installed plugin stays as it is.
+The previous version is kept: **Go back to version X.Y.Z** swaps the two, in either direction. Settings are not touched. If any step fails, the installed plugin stays as it is.
 
 The plugin checks GitHub's HTTPS certificate, which KOReader does not do by itself. If it cannot, it refuses to update: check the e-reader's date first. Updating through an HTTP proxy is not supported. Details, in French: [`MISE-A-JOUR.md`](MISE-A-JOUR.md).
 
-If Wi-Fi is already connecting, or does not connect, a message says so and nothing is started: try again. This is true of every action you start yourself, not of automatic sync, which stays silent.
+If Wi-Fi does not connect, a message says so and nothing is started. This is true of every action you start yourself, not of automatic sync, which stays silent.
 
 Only the plugin is updated this way, not KOReader or SimpleUI.
 
@@ -168,23 +187,34 @@ If you used the former user patches `2-elzevir-sync.lua` and `2-elzevir-topbar.l
 
 To move to another version of KOReader or SimpleUI, follow the procedure in `VERSIONS.md` §4.
 
+## Troubleshooting
+
+Elzevir settings → **About and troubleshooting**:
+
+- **Test the connection** checks, one after the other: Wi-Fi, server, credentials, catalog, book folder and free space, reading progress. It changes nothing. A failed step says what to do.
+- **View the log** shows the plugin's latest messages from KOReader's `crash.log`. Passwords, keys and access tokens are hidden. Messages are in French.
+- **Refresh the library**, if a book does not appear in SimpleUI.
+
 ## What the plugin expects from the server
 
 | Route | Authentication | Used for |
 |---|---|---|
-| `POST /api/auth/login` | username and password (JSON) | setup; returns the `elzevir_session` cookie |
+| `POST /device/pair`, `POST /device/pair/poll` | none | pairing with a code |
+| `GET /device/info` | HTTP Basic | server version, connection test |
+| `GET /api/health` | none | connection test |
+| `POST /api/auth/login` | username and password (JSON) | setup with a password; returns the `elzevir_session` cookie |
 | `POST /api/auth/sync-key` | session cookie, and the password again | setup; returns `sync_key` and invalidates the previous key |
 | `POST /api/auth/logout` | session cookie | end of setup |
 | `GET /opds/recent`, and the downloads it links to | HTTP Basic | **Sync now**, listed by KOReader's OPDS plugin, and automatic sync |
 | `GET /users/auth`, `PUT /syncs/progress`, `GET /syncs/progress/:document` | `x-auth-user`, `x-auth-key` (MD5 of the sync key) | progress, through KOReader's "Progress sync" plugin |
 | `POST /device/backups`, `GET /device/backups`, `GET /device/backups/:id` | HTTP Basic | settings backup and restore |
 | `POST /device/received` | HTTP Basic | confirming the books that arrived, after a sync and before the next one |
-| `PUT /device/inventory` | HTTP Basic | inventory, after a sync or from the menu |
+| `PUT /device/inventory` | HTTP Basic | inventory, after a sync and before sending books |
 | `PUT /device/annotations`, `PUT /device/statistics` | HTTP Basic | highlights, notes and reading time, after the inventory |
 | `POST /device/books` | HTTP Basic | sending the books missing from the server |
 | `GET /device/fonts`, `GET /device/fonts/:id` | HTTP Basic | fonts, after the books |
 
-- **Version.** Elzevir has no numbered releases yet. Use the current [elzevir-server](https://github.com/nox-321/elzevir-server). On an older server without `/device/backups`, setup and sync work, but backups do not. The inventory needs a server that has `PUT /device/inventory`; without it, syncing works as before. Sending books needs `POST /device/books`; on an older server, the plugin says so. Putting back deleted books needs a server that lists them (`removed_books`); otherwise the button is not shown.
+- **Version.** Pairing and the server version need Elzevir 1.5.0; everything else works as before with an older one. HTTP Basic uses the account password, or the access received by pairing. On a server without `/device/backups`, setup and sync work, but backups do not. The inventory needs a server that has `PUT /device/inventory`; without it, syncing works as before. Sending books needs `POST /device/books`; on an older server, the plugin says so. Putting back deleted books needs a server that lists them (`removed_books`); otherwise the button is not shown.
 - **E-reader identity.** Backups and inventories carry `device_id`, `name` and `model`: see [`SPEC-LISEUSES.md`](SPEC-LISEUSES.md) §3 (French), kept in both repositories. An older server answers 400; the plugin then sends the request again without them, and that server tells e-readers apart by model only.
 - **HTTPS.** Elzevir refuses the catalog, the backups, the inventory, the highlights, the reading time, the books sent and the fonts over plain HTTP unless `OPDS_ALLOW_HTTP=true`, which is meant for local tests.
 - **Temporary password.** An account created or reset by an administrator must first choose its own password in the web app. Until then, the server refuses the sync key, the catalog, the backups, the inventory and the books sent.
@@ -199,7 +229,7 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 
 - The e-reader's identifier is random and only used to group its data. It is sent to your Elzevir server, never backed up nor restored.
 - KOReader **does not verify HTTPS certificates**, whichever plugin is used: the connection is encrypted, but a fake server would go unnoticed. Avoid public Wi-Fi. The plugin's own update is the exception: it verifies the certificate and refuses to continue otherwise.
-- The password is stored unencrypted in KOReader's `settings/opds.lua`, as when a catalog is added by hand.
+- The password, or the access received by pairing, is stored unencrypted in KOReader's `settings/opds.lua`, as when a catalog is added by hand. The access is safer: it does not open the web app, and can be revoked alone.
 - Before a restore, the current settings are copied to `settings/elzevir-avant-restauration/` on the e-reader. These copies may contain passwords and are never deleted.
 
 ## Development
@@ -207,18 +237,23 @@ To move to another version of KOReader or SimpleUI, follow the procedure in `VER
 ```sh
 cd koreader
 luajit tests/auto_test.lua
+luajit tests/backup_test.lua
 luajit tests/bars_test.lua
 luajit tests/cards_test.lua
 luajit tests/connect_test.lua
 luajit tests/device_test.lua
 luajit tests/download_test.lua
+luajit tests/fonts_test.lua
 luajit tests/i18n_test.lua
 luajit tests/import_test.lua
 luajit tests/inventory_test.lua
 luajit tests/library_test.lua
 luajit tests/net_test.lua
+luajit tests/news_test.lua
+luajit tests/pair_test.lua
 luajit tests/partial_test.lua
 luajit tests/place_test.lua
+luajit tests/presets_test.lua
 luajit tests/reading_test.lua
 luajit tests/receipt_test.lua
 luajit tests/settings_test.lua
@@ -246,4 +281,4 @@ luajit tests/wifi_test.lua
 - [`TRANSLATING.md`](TRANSLATING.md): how to translate the plugin.
 - [`MISE-A-JOUR.md`](MISE-A-JOUR.md): publishing a release, and how updates are secured (French).
 - [`NOTES.md`](NOTES.md): open issues and KOReader pitfalls (French).
-- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md), [confirming received books](SPEC-ACCUSE-RECEPTION.md), [corrected books](SPEC-DOUBLON.md), [comics](SPEC-CBZ.md), [new in 1.2.1](SPEC-1.2.1-NOUVEAUTES.md), [fonts](SPEC-POLICES.md), [status bars](SPEC-BARRES.md).
+- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md), [confirming received books](SPEC-ACCUSE-RECEPTION.md), [corrected books](SPEC-DOUBLON.md), [comics](SPEC-CBZ.md), [new in 1.2.1](SPEC-1.2.1-NOUVEAUTES.md), [fonts](SPEC-POLICES.md), [status bars](SPEC-BARRES.md), [settings window](SPEC-FENETRE.md), [pairing](SPEC-APPAIRAGE.md).

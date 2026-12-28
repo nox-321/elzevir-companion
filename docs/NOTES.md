@@ -16,7 +16,7 @@ inaccessible du plugin OPDS et ne sont pas suivis d'un rafraîchissement ; le ge
 
 ## 2. Configuration manuelle de KOReader
 
-« Configurer Elzevir » fait les trois premières lignes. Adresse d'exemple : `https://elzevir.example`.
+L'association par un code, ou « Adresse et mot de passe », fait les trois premières lignes. Adresse d'exemple : `https://elzevir.example`.
 
 - **Catalogue OPDS** : `https://elzevir.example/opds/recent`, **et non la racine `/opds/`**. La synchro de KOReader
   (`getSyncDownloadList`) exige un flux **d'acquisition** ; sur un flux de navigation, elle retourne une liste vide
@@ -43,7 +43,7 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
 ## 4. À valider sur la Vivlio
 
 - **Synchronisation automatique**, jamais essayée sur l'appareil. Dans l'ordre, un livre marqué à chaque fois et le résultat lu
-  dans « Configurer la synchronisation » et `crash.log` (lignes `elzevir:`) :
+  dans « Synchronisation » → « Historique » et `crash.log` (lignes `elzevir:`) :
   1. « À l'allumage », Wi-Fi éteint, réseau connu à portée, sans livre ouvert : le livre arrive, aucune fenêtre du système, le
      Wi-Fi est éteint ensuite. C'est la preuve de `netagent connect_silent` et des appels système depuis un sous-processus.
   2. Même essai, réseau hors de portée : rien ne s'affiche, l'écran répond, Wi-Fi éteint après 30 s, et une connexion à la main
@@ -63,8 +63,12 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
 - **Surlignages et temps de lecture** (1.2.1) : un passage surligné, une note, puis « Synchroniser maintenant » livre ouvert et livre
   fermé. Durée du premier envoi avec tout l'historique ; pages tournées normalement pendant l'envoi ; temps du jour identique à
   celui des statistiques de KOReader.
-- **Wi-Fi qui ne se connecte pas** (1.2.1) : hors de portée du réseau, « Mettre à jour Elzevir » et « Synchroniser maintenant »,
-  avec WifiIndicator. Un message, un seul, le dit.
+- **Wi-Fi qui ne se connecte pas** (1.5.0). Dans l'ordre, avec WifiIndicator puis sans, le Wi-Fi de la liseuse éteint au départ :
+  1. **Box éteinte**, « Synchroniser maintenant » puis « Rechercher une mise à jour » : la liste des réseaux du système ne s'ouvre pas,
+     l'écran répond pendant l'attente, un seul message après 30 s environ, Wi-Fi éteint ensuite.
+  2. Sur ce message, « Choisir un réseau » : la liste du système s'ouvre ; la fermer sans rien choisir ne bloque rien.
+  3. Box rallumée, même action : elle aboutit, sans fenêtre du système, et le Wi-Fi reste allumé.
+  4. Couvercle fermé pendant l'attente : rien de bloqué au réveil, et le message attend.
 - **Polices** (1.4.2), livre EPUB ouvert, avec une police de 100 Ko et une de près de 10 Mo :
   1. Les déposer dans Elzevir, « Synchroniser maintenant » : durée de l'essai de chaque police, pages tournées normalement pendant ce
      temps, message « Polices ajoutées : 2 ». Fichiers dans `applications/koreader/fonts/elzevir/`.
@@ -82,12 +86,28 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
   5. Laisser la page ouverte quelques minutes : l'heure change sans clignotement de la page. Veille et réveil : heure juste.
   6. Rotation, puis « Revenir aux barres de KOReader » : tout est comme avant.
   7. Une bande dessinée avec « Aussi sur les PDF et les bandes dessinées ».
+- **Fenêtre de réglages** (1.5.0) :
+  1. Outils → Elzevir, puis chaque page de l'accueil : lisible, aucun texte coupé, retour et croix faciles à atteindre. Temps
+     d'ouverture d'une page ; traces de l'écran précédent (rémanence) après quelques pages.
+  2. Livre ouvert : interrupteurs, positions, « + » et « − » appuyés vite, préréglages. L'aperçu et le livre suivent sans clignoter trop.
+  3. Clavier : nom de la liseuse, adresse, mot de passe.
+  4. Paysage, puis fenêtre ouverte pendant une veille.
+  5. Gestes déjà associés avant la mise à jour : barres, rafraîchissement ; onglet « Synchroniser » de SimpleUI.
+- **Association par un code** (1.5.0), en HTTPS, serveur 1.5.0 : code affiché, saisi sur le site, confirmé ; la liseuse se configure seule.
+  Puis « Synchroniser maintenant », et la progression d'un livre. Une autre liseuse déjà configurée fonctionne toujours. Couper le Wi-Fi
+  pendant l'attente ; laisser expirer un code ; retirer l'accès sur le site, puis associer de nouveau.
+- **Synchronisation manuelle** (1.5.0) : avancement et « Interrompre » pendant un gros CBZ, « Masquer » une fois les livres arrivés, résumé,
+  historique, écran qui ne se met pas en veille.
+- **Mise à jour signalée** (1.5.0) : Wi-Fi éteint, ouvrir les réglages ne l'allume pas ; connecté, une seule demande par jour. Mise à jour
+  réelle avec sauvegarde préalable.
+- **Test de connexion et journal** (1.5.0) : place libre exacte sur la Vivlio, emplacement de `crash.log`, aucun mot de passe visible.
+- **Sauvegardes nommées et épinglées** (1.5.0) sur le site : visibles dans « Restaurer les réglages ».
 - **CBZ** (1.2.0), avec un fichier d'environ 300 Mo :
   1. « Synchroniser maintenant » : durée, écran qui se met en veille ou non pendant l'attente, Wi-Fi qui tient.
   2. Synchronisation automatique du même fichier, en lisant un autre livre : les pages se tournent normalement.
   3. Ouverture et temps de tourne ; couverture dans la bibliothèque ; mémoire (`crash.log`).
   4. Progression : quitter à une page, la retrouver dans Elzevir, puis l'inverse depuis une autre liseuse.
-  5. « Envoyer les livres absents du serveur », en HTTPS à travers le proxy : au-delà de 60 secondes.
+  5. « Envoyer des livres au serveur », en HTTPS à travers le proxy : au-delà de 60 secondes.
   6. Fiches : titre, auteur, série et tome d'un CBZ dans la bibliothèque et l'accueil de SimpleUI, sans redémarrer ; CBZ déjà
      présents, quelques secondes après la mise à jour ; un titre modifié à la main reste après un nouvel envoi.
 - Le reste est listé dans [`README.fr.md`](README.fr.md), « Limites connues », et dans le journal de

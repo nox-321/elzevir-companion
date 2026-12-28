@@ -23,15 +23,15 @@ LIMITES
 
 local Blitbuffer = require("ffi/blitbuffer")
 local Event = require("ui/event")
-local Font = require("ui/font")
 local Geom = require("ui/geometry")
 local Screen = require("device").screen
 local Size = require("ui/size")
-local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local logger = require("logger")
 
 local Items = require("elzevirbaritems")
+local t = require("elzevirlang").t
+local Layout = require("elzevirbarlayout")
 local Patches = require("elzevirpatches")
 
 local MODULE = "elzevir_bars"
@@ -42,7 +42,9 @@ local ENABLED_KEY = { top = "topbar", bottom = "bottombar" }
 -- Appui sur la barre du bas : réglages de lecture, page suivante, ou ce que KOReader prévoit à cet endroit.
 local BOTTOM_TAPS = { "settings", "next", "none" }
 
-local Bars = { MAX_MARGIN = 100, MIN_SIZE = 8, MAX_SIZE = 30, POSITIONS = POSITIONS, BOTTOM_TAPS = BOTTOM_TAPS }
+local DEFAULT_SIZE = 14
+
+local Bars = { MAX_MARGIN = 100, MIN_SIZE = 8, MAX_SIZE = 30, DEFAULT_SIZE = DEFAULT_SIZE, SIDES = SIDES, POSITIONS = POSITIONS, BOTTOM_TAPS = BOTTOM_TAPS }
 Bars.__index = Bars
 
 local hidden = false -- masquées par le geste, jusqu'au prochain démarrage ou réglage
@@ -83,8 +85,8 @@ function Bars.options(state, side)
     end
     return {
         items = items,
-        margin = number(saved.margin, Size.padding.small, 0, Bars.MAX_MARGIN),
-        size = number(saved.size, 14, Bars.MIN_SIZE, Bars.MAX_SIZE),
+        margin = number(saved.margin, Bars.defaultMargin(), 0, Bars.MAX_MARGIN),
+        size = number(saved.size, DEFAULT_SIZE, Bars.MIN_SIZE, Bars.MAX_SIZE),
         separator = boolean(saved.separator, false),
         progress = side == "bottom" and boolean(saved.progress, false),
         tap = side == "bottom" and bottomTap(saved.tap) or side == "top" and boolean(saved.tap, true),
@@ -94,27 +96,16 @@ function Bars.options(state, side)
     }
 end
 
+--- Marge d'une barre qui n'a pas été réglée.
+function Bars.defaultMargin()
+    return Size.padding.small
+end
+
 function Bars.isEnabled(state, side)
     return state:isTrue(ENABLED_KEY[side])
 end
 
 --- Pose et retrait
-
--- `barHeight` et la peinture partent des mêmes mesures.
-local function measure(options)
-    local gap = Size.padding.small
-    local height, has_text = options.margin, false
-    for _i, id in ipairs(Items.ORDER) do has_text = has_text or options.items[id] end
-    local text = 0
-    if has_text then
-        local sample = TextWidget:new{ text = "0", face = Font:getFace("cfont", options.size), bold = true }
-        text = sample:getSize().h
-        sample:free()
-    end
-    local separator = options.separator and Size.line.medium + gap or 0
-    local progress = options.progress and Screen:scaleBySize(5) + gap or 0
-    return { height = height + text + separator + progress, text = text, progress = progress, gap = gap }
-end
 
 --- Barres du livre ouvert dans `ui`.
 function Bars.new(ui, state)
@@ -129,7 +120,7 @@ end
 
 function Bars:measuresOf(side)
     local bar = self.bars[side]
-    bar.measures = bar.measures or measure(self:optionsOf(side))
+    bar.measures = bar.measures or Layout.measure(self:optionsOf(side))
     return bar.measures
 end
 
@@ -313,16 +304,22 @@ function Bars:refresh()
     self:schedule()
 end
 
---- Change un réglage : `name` vaut « enabled » ou un champ de `Bars.options`. `bars` : celles du livre ouvert.
-function Bars.set(state, bars, side, name, value)
-    if name == "enabled" then
-        state:saveSetting(ENABLED_KEY[side], value)
-    else
-        local all = {}
-        for _i, each in ipairs(SIDES) do all[each] = Bars.options(state, each) end
-        all[side][name] = value
-        state:saveSetting("bars", all)
+--- Applique `changes` ({ top = { nom = valeur }, bottom = … }) d'un coup : un seul nouveau calcul de la page. Un nom vaut
+--- « enabled » ou un champ de `Bars.options`. `bars` : celles du livre ouvert, ou nil.
+function Bars.apply(state, bars, changes)
+    local all, detailed = {}, false
+    for _i, side in ipairs(SIDES) do
+        all[side] = Bars.options(state, side)
+        for name, value in pairs(changes[side] or {}) do
+            if name == "enabled" then
+                state:saveSetting(ENABLED_KEY[side], value)
+            else
+                all[side][name] = value
+                detailed = true
+            end
+        end
     end
+    if detailed then state:saveSetting("bars", all) end
     state:flush()
     hidden = false
     if bars then
@@ -331,11 +328,14 @@ function Bars.set(state, bars, side, name, value)
     end
 end
 
---- Désactive les deux barres d'un coup : un seul nouveau calcul de la page. Leurs réglages restent.
+--- Change un réglage d'une barre.
+function Bars.set(state, bars, side, name, value)
+    Bars.apply(state, bars, { [side] = { [name] = value } })
+end
+
+--- Désactive les deux barres. Leurs réglages restent.
 function Bars.useNative(state, bars)
-    for _i, side in ipairs(SIDES) do state:saveSetting(ENABLED_KEY[side], false) end
-    state:flush()
-    if bars then bars:refresh() end
+    Bars.apply(state, bars, { top = { enabled = false }, bottom = { enabled = false } })
 end
 
 --- Geste « Afficher ou masquer les barres ». La place reste réservée : le texte ne bouge pas.
@@ -371,91 +371,35 @@ function Bars:contents(side)
     return groups, table.concat(key, "\n")
 end
 
--- Coupe et place les textes : { widget, x }.
-local function arrange(groups, options)
-    local face = Font:getFace("cfont", options.size)
-    local side_margin = Size.padding.small + Screen:scaleBySize(5)
-    local spacing = Screen:scaleBySize(8)
-    local total = Screen:getWidth() - 2 * side_margin
-    local widths = {}
-    for place, items in pairs(groups) do
-        widths[place] = 0
-        for i, item in ipairs(items) do
-            item.widget = TextWidget:new{ text = item.text, face = face, bold = item.id == "title" }
-            item.width = item.widget:getSize().w
-            widths[place] = widths[place] + item.width + (i > 1 and spacing or 0)
-        end
-    end
-    local max = {}
-    max.left, max.center, max.right = Items.share(widths.left, widths.center, widths.right, total, 2 * spacing)
-    local placed = {}
-    for place, items in pairs(groups) do
-        local group, width = {}, 0
-        for i, item_width in ipairs(Items.fit(items, max[place], spacing)) do
-            local widget = items[i].widget
-            if item_width > 0 then
-                if item_width < items[i].width then widget:setMaxWidth(item_width) end
-                if #group > 0 then width = width + spacing end
-                table.insert(group, { widget = widget, x = width, left = place == "left" })
-                width = width + widget:getSize().w
-            else
-                widget:free()
-            end
-        end
-        local x = side_margin
-        if place == "center" then x = math.floor((Screen:getWidth() - width) / 2) end
-        if place == "right" then x = Screen:getWidth() - side_margin - width end
-        for _i, item in ipairs(group) do
-            item.x = item.x + x
-            table.insert(placed, item)
-        end
-    end
-    return placed, side_margin
-end
-
 -- Icône d'état que KOReader dessine dans le coin, en haut à gauche.
 local function hasCornerIcon(ui)
     return ui.highlight and (ui.highlight.select_mode or ui.highlight.long_hold_reached)
         or ui.rolling and ui.rolling.rendering_state or ui.paging and ui.view.flipping_visible
 end
 
-local function paintProgress(ui, bb, x, y, width)
-    local height = Screen:scaleBySize(5)
-    local middle = y + math.floor(height / 2)
-    bb:paintRect(x, middle, width, Size.line.medium, Blitbuffer.COLOR_DARK_GRAY)
-    local thick = Screen:scaleBySize(2)
-    bb:paintRect(x, y + math.floor((height - thick) / 2), math.floor(width * Items.progress(ui)), thick, Blitbuffer.COLOR_BLACK)
-    for _i, mark in ipairs(Items.chapterMarks(ui)) do
-        bb:paintRect(x + math.floor((width - Size.line.medium) * mark), y, Size.line.medium, height, Blitbuffer.COLOR_BLACK)
-    end
-end
-
 function Bars:paintBar(side, bb, x, y)
     local bar = self.bars[side]
     local options, measures = self:optionsOf(side), self:measuresOf(side)
     local groups, key = self:contents(side)
+    local width, height = Screen:getWidth(), measures.height
     if key ~= bar.key then
         for _i, item in ipairs(bar.placed or {}) do item.widget:free() end
-        bar.placed, bar.side_margin = arrange(groups, options)
+        bar.placed, bar.side_margin = Layout.arrange(groups, options, width)
         bar.key = key
     end
-    local width, height, gap = Screen:getWidth(), measures.height, measures.gap
     local top = side == "top" and y or y + Screen:getHeight() - height
     bar.dimen = Geom:new{ x = x, y = top, w = width, h = height }
     -- Sur un EPUB, la marge est déjà vide ; ailleurs, la barre recouvre l'image.
     if self.ui.paging then bb:paintRect(x, top, width, height, Blitbuffer.COLOR_WHITE) end
-
-    local inner_x, inner_width = x + bar.side_margin, width - 2 * bar.side_margin
-    local text_y = side == "top" and top + options.margin or top + height - options.margin - measures.text
-    if options.separator then
-        local line_y = side == "top" and top + height - Size.line.medium or top
-        bb:paintRect(inner_x, line_y, inner_width, Size.line.medium, Blitbuffer.COLOR_DARK_GRAY)
-    end
-    if options.progress then paintProgress(self.ui, bb, inner_x, text_y - measures.progress, inner_width) end
-    local corner = side == "top" and hasCornerIcon(self.ui)
-    for _i, item in ipairs(bar.placed) do
-        if not (corner and item.left) then item.widget:paintTo(bb, x + item.x, text_y) end
-    end
+    Layout.paint(bb, x, top, width, {
+        side = side,
+        options = options,
+        measures = measures,
+        placed = bar.placed,
+        side_margin = bar.side_margin,
+        progress = function() return Items.progress(self.ui), Items.chapterMarks(self.ui) end,
+        skip_left = side == "top" and hasCornerIcon(self.ui),
+    })
 end
 
 --- Appelée par ReaderView, après la page.
@@ -558,6 +502,17 @@ for _i, name in ipairs{ "attach", "prepare", "start", "refresh", "check", "resum
         pcall(self.detach, self)
         if self.ui.view then pcall(self.ui.view.footer.applyFooterMode, self.ui.view.footer) end
     end
+end
+
+--- Geste ou touche « Afficher ou masquer les barres de lecture ». L'identifiant et l'événement sont enregistrés dans les
+--- gestes des utilisateurs : ne pas les changer.
+function Bars.registerAction()
+    require("dispatcher"):registerAction("elzevir_toggle_bars", {
+        category = "none",
+        event = "ElzevirToggleBars",
+        title = t("bars.toggle"),
+        reader = true,
+    })
 end
 
 return Bars

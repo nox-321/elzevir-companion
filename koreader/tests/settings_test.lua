@@ -58,6 +58,20 @@ check("synchronisation des polices sauvegardée", elzevir.sync_fonts == false)
 check("état propre à la liseuse écarté", elzevir.keep_patches == nil and elzevir.last_backup == nil)
 check("identifiant et nom de la liseuse écartés", elzevir.device_id == nil and elzevir.device_name == nil)
 
+-- Synchronisation automatique : seuls les choix de l'utilisateur, avec leurs types et leurs bornes.
+local function sync(value) return Settings.filter(files["settings/elzevir"], { auto_sync = value }).auto_sync end
+local choices = sync({ start = true, stop = false, hours = 6, since = 123, other = "x" })
+check("choix de synchronisation gardés", choices.start == true and choices.stop == false and choices.hours == 6)
+check("champs internes ou inconnus écartés", choices.since == nil and choices.other == nil)
+for _, hours in ipairs{ -1, 2, 0.5, 25, 1e9, math.huge, 0 / 0, "6", true, { 6 } } do
+    check("intervalle refusé : " .. tostring(hours), sync({ hours = hours }).hours == nil)
+end
+for _, hours in ipairs(Settings.SYNC_HOURS) do check("intervalle accepté", sync({ hours = hours }).hours == hours) end
+check("options d'un autre type écartées", next(sync({ start = "true", stop = 1 })) == nil)
+check("synchronisation illisible écartée", sync("6") == nil and sync(true) == nil)
+local internal = Settings.filter(files["settings/elzevir"], { auto_due = true, auto_last = { time = 1 } })
+check("état interne écarté", next(internal) == nil)
+
 -- Sauvegarde d'un autre modèle : écran et éclairage gardés, le reste appliqué.
 local function display()
     return { screen_dpi = 300, custom_screen_dpi = 310, frontlight_intensity = 5, is_frontlight_on = true, night_mode = true }

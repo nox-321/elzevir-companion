@@ -40,7 +40,14 @@ package.loaded["elzevirfonts"] = { sync = function(_account, deadline)
     if fonts == 0 then error("panne") end
     return { added = {} }
 end }
-package.loaded["elzevirinventory"] = { send = function() return { code = 200, data = { received = 1 } } end }
+local inventory = { code = 200, data = { received = 3, matched = 1, unknown = 2 }, unknown_files = { { md5 = "x" }, { md5 = "y" } } }
+package.loaded["elzevirinventory"] = { send = function() return inventory end }
+local asked_news
+package.loaded["elzevirnews"] = { run = function(job, account)
+    asked_news = job
+    assert(account)
+    return { server = "1.5.0" }
+end }
 local journal -- vrai si l'envoi peut attendre KOReader
 package.loaded["elzevirreading"] = { send = function(_, _, sent, patient)
     assert(sent.code == 200)
@@ -100,7 +107,8 @@ package.loaded["socket.http"] = {
     end,
 }
 
-local flagged
+local OURS, OTHER = { url = "http://x/opds/recent", title = "Elzevir" }, { url = "http://autre/opds", title = "Autre" }
+local flagged, foreign
 local Browser = {}
 Browser.__index = Browser
 function Browser:extend(options) return setmetatable(options, self) end
@@ -108,15 +116,25 @@ function Browser.fetchFeed() return flagged and {} or nil end
 function Browser:fillPendingSyncs(server)
     table.insert(events, "liste")
     self:fetchFeed(server.url)
-    for _, name in ipairs(flagged or {}) do
-        table.insert(self.pending_syncs, { file = dir .. "/" .. name, url = "http://x/" .. name })
+    for _, name in ipairs(server == OURS and flagged or server == OTHER and foreign or {}) do
+        table.insert(self.pending_syncs, { file = dir .. "/" .. name, url = "http://x/" .. name, catalog = server.url })
     end
+    server.last_download = "dernier"
+end
+local native -- ce que répond le téléchargement du plugin OPDS
+function Browser.downloadFile(_, path)
+    if native then
+        local file = io.open(path, "wb")
+        file:write(native)
+        file:close()
+    end
+    return native ~= nil
 end
 package.loaded["opdsbrowser"] = Browser
 
 local Download = require("elzevirdownload")
 local function run(options)
-    local job = { server = {}, settings = { sync_dir = dir }, account = {} }
+    local job = { servers = { OURS }, settings = { sync_dir = dir }, account = { server = OURS } }
     for key, value in pairs(options or {}) do job[key] = value end
     return Download.run(job)
 end
@@ -191,6 +209,61 @@ assert(not run{ fonts = true, inventory_only = true }.fonts and not fonts)
 result = run{ fonts = true, deadline = 0 }
 assert(fonts == 0 and not result.fonts and result.received)
 
-for _, name in ipairs{ "a.epub", "c.epub" } do os.remove(dir .. "/" .. name) end
+-- Plus de réponse, ou accès refusé : les polices et le reste ne sont pas demandés.
+inventory, fonts = { code = 401 }, nil
+assert(run{ fonts = true, news = {} }.code == 401 and not fonts and not asked_news)
+inventory = {}
+run{ fonts = true, news = {} }
+assert(not fonts and not asked_news)
+inventory = { code = 200, data = { received = 3, matched = 1, unknown = 2 }, unknown_files = { { md5 = "x" }, { md5 = "y" } } }
+result = run{ news = { current = "1" } }
+assert(result.news.server == "1.5.0" and asked_news.current == "1")
+assert(result.inventory.unknown == 2 and table.concat(result.unknown, ",") == "x,y")
+
+-- Synchronisation manuelle : les autres catalogues passent par le plugin OPDS, et l'avancement est noté.
+local PROGRESS = dir .. "/avancement"
+flagged, foreign, native, answer = { "a.epub" }, { "z.epub" }, "étranger", { 200, "encore", 6 }
+result = run{ servers = { OURS, OTHER }, progress = PROGRESS }
+assert(result.books == 2 and #result.pending == 0 and read(dir .. "/z.epub") == "étranger")
+assert(result.last_downloads[OTHER.url] == "dernier")
+local progress = Download.readProgress(PROGRESS)
+assert(progress.after and progress.books == 2 and progress.number == 2 and progress.total == 2 and progress.title == "z")
+native = nil
+result = run{ servers = { OURS, OTHER }, progress = PROGRESS }
+assert(result.cut and result.left == 1 and result.pending[1].file == dir .. "/z.epub", "à reprendre par le plugin OPDS")
+
+local function readLines(text)
+    local file = io.open(PROGRESS, "wb")
+    file:write(text)
+    file:close()
+    return Download.readProgress(PROGRESS)
+end
+assert(not readLines("") and not readLines("book\t1\t2"), "ligne pas encore finie")
+progress = readLines("book\t1\t3\t\tUn titre\nsize\t42\t/l/.part\n")
+assert(progress.number == 1 and progress.total == 3 and progress.title == "Un titre" and progress.size == 42 and progress.part == "/l/.part"
+    and not progress.other and progress.books == 0 and not progress.after)
+progress = readLines("book\t1\t3\t\tUn\nsize\t42\t/p\narrived\nbook\t2\t3\t/l/deux.epub\tDeux\nsize\t0\t/l/deux.epub\n")
+assert(progress.books == 1 and progress.other == "/l/deux.epub" and progress.size == 0)
+progress = readLines("after\n")
+assert(progress.after and progress.total == 0 and progress.books == 0)
+os.remove(PROGRESS)
+
+-- Redirection : suivie par le plugin OPDS, puis rangée par le module.
+flagged, native, answer = { "r.epub" }, "suivi", { 302, "" }
+result = run()
+assert(result.books == 1 and read(dir .. "/r.epub") == "suivi")
+
+-- Sans compte Elzevir : seulement les autres catalogues.
+foreign = { "z.epub" }
+result = Download.run{ servers = { OTHER }, settings = { sync_dir = dir } }
+assert(result.books == 1 and result.no_account and result.catalog and not result.inventory)
+
+-- Sens d'un résultat.
+local History = require("elzevirhistory")
+assert(History.resultOf(result) == "done" and History.resultOf(nil) == "crashed")
+assert(History.resultOf{ catalog = true, received = true, unread = { "Autre" } } == "incomplete")
+assert(History.resultOf{ catalog = false, code = 401 } == "refused" and History.resultOf{ catalog = false } == "unreachable")
+
+for _, name in ipairs{ "a.epub", "c.epub", "r.epub", "z.epub" } do os.remove(dir .. "/" .. name) end
 os.remove(dir)
 print("téléchargement silencieux : OK")

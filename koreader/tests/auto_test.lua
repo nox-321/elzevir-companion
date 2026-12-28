@@ -14,6 +14,8 @@ package.loaded["elzevirdevice"] = { fields = function() return {} end }
 package.loaded["elzevirlibrary"] = { refresh = function() end, updateCards = function() end }
 package.loaded["elzevirdownload"] = { run = function(job) return job end, cleanUp = function() end }
 local registered = 0
+package.loaded["elzevirnews"] = { take = function() return { current = "1" } end, store = function() end }
+package.loaded["elzevirwindow"] = { refresh = function() end }
 package.loaded["elzevirfonts"] = { register = function(paths) registered = registered + #paths return true end }
 package.loaded["elzevirtask"] = {
     isActive = function() return busy end,
@@ -54,6 +56,8 @@ local function start(settings, saved)
         state = {
             readSetting = function(_, key) return state[key] end,
             saveSetting = function(_, key, value) state[key] = value end,
+            delSetting = function(_, key) state[key] = nil end,
+            hasNot = function(_, key) return state[key] == nil end,
             isTrue = function(_, key) return state[key] == true end,
             nilOrTrue = function(_, key) return state[key] ~= false end,
             flush = function() end,
@@ -192,6 +196,38 @@ duration = 100
 Clock.run(30)
 Auto.yield()
 assert(state.auto_last.result == "interrupted" and state.auto_due ~= true, "l'action manuelle passe devant")
+
+-- Identifiants refusés : un essai par jour au plus, même aux réveils, jusqu'à la prochaine configuration.
+start({ start = true, stop = true, hours = 1, since = Clock.now })
+outcome = { catalog = false, code = 401 }
+Clock.run(60)
+check("premier refus", 1, "refused")
+Clock.run(5 * HOUR)
+Auto.onSuspend(); Clock.sleep(HOUR); Auto.onResume(); Clock.run(60)
+check("après un refus", 1)
+Clock.run(24 * HOUR)
+check("nouvel essai le lendemain", 2, "refused")
+Auto.forgetRefusal()
+outcome = { books = 0, left = 0, catalog = true, received = true, code = 200, inventory = { received = 3, matched = 2, unknown = 1 }, unknown = { "a" } }
+Clock.run(2 * HOUR)
+assert(#jobs > 2 and state.auto_last.result == "done" and state.auto_refused == nil, "reconfigurée : les essais reprennent")
+assert(state.inventory_last.unknown == 1 and state.inventory_last.absent == 1)
+
+-- Historique : ce qui l'a déclenchée, le plus récent d'abord.
+start({ start = true, stop = true, hours = 3, since = Clock.now })
+Clock.run(60)
+Clock.run(3 * HOUR)
+connected = true
+Clock.run(HOUR)
+Auto.onSuspend(); Clock.run(10)
+local history = state.sync_history
+assert(#history == 3 and history[1].how == "stop" and history[2].how == "hours" and history[2].hours == 3 and history[3].how == "start")
+assert(history[3].books == 1 and history[3].result == "done" and history[3].time > 0)
+assert(jobs[1].news and not jobs[3].news, "nouvelle version jamais recherchée à l'extinction")
+
+-- KOReader tué pendant une synchronisation : l'historique le dit au démarrage suivant.
+start({ start = true }, { auto_last = { time = Clock.now } })
+assert(state.sync_history[1].result == "interrupted" and state.auto_last.result == "interrupted")
 start({ start = true })
 Auto.hold()
 Clock.run(60)

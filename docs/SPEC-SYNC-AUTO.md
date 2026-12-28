@@ -20,6 +20,8 @@ Nouvelle fenêtre. Tout est désactivé par défaut.
 
 Elle affiche la date et le résultat de la dernière synchronisation automatique.
 
+Depuis la 1.4.3, ces trois réglages font partie de la sauvegarde ; le résultat et ce qui reste à rattraper n'en font pas partie. Après une restauration, l'intervalle repart de zéro.
+
 ## 3. Synchronisation automatique
 
 - Elle télécharge les livres marqués et envoie l'inventaire. Jamais d'envoi de livres ni de sauvegarde. La progression reste à kosync.

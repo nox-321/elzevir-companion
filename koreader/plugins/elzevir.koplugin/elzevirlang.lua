@@ -56,4 +56,15 @@ end
 Lang.current = Lang.tag(currentLocale())
 Lang.t = Lang.translator(Lang.current)
 
+--- « 23 déc. 14:10 », à l'heure de la liseuse ; avec l'année si `with_year`.
+function Lang.date(timestamp, with_year)
+    local date = os.date("*t", timestamp)
+    return Lang.t(with_year and "date.full" or "date.dayTime", {
+        day = date.day,
+        month = Lang.t("date.month" .. date.month),
+        year = date.year,
+        time = string.format("%02d:%02d", date.hour, date.min),
+    })
+end
+
 return Lang

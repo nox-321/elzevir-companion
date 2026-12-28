@@ -2,6 +2,28 @@
 
 The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text.
 
+## 1.5.0
+
+All of Elzevir's settings are now in one full-screen window. KOReader's menu keeps three entries: "Sync now", "Send books to the server" and "Elzevir settings…". Your settings, gestures and backups are kept.
+
+Pair the e-reader with a code: it shows six characters, you type them in the Elzevir web app, and it gets an access of its own, which you can revoke. No password to type, and your other e-readers are not affected. This needs Elzevir server 1.5.0; address and password still work.
+
+"Sync now" shows its progress, then a summary: books received and left, unknown to Elzevir, fonts. A history keeps the last 20 syncs, and the settings home page points out a failed one.
+
+Status bars have a live preview and presets: "Minimal", "Full" and "My settings". A preset leaves margins, text size and gestures alone.
+
+New versions are announced in the settings, with one check a day at most, never turning Wi-Fi on. Nothing is installed without your consent, and your settings are backed up first. Both can be turned off.
+
+Also new: choice of the book folder, connection test, list of received and refused fonts, log viewer that hides passwords and keys, and the server's version. The list of backups shows the names and pins given in the web app.
+
+On PocketBook, an action that needs Wi-Fi no longer opens the system's list of networks: saved networks are tried silently, for 30 seconds at most. If none answers, a message says so and lets you choose a network yourself.
+
+Automatic sync tries refused credentials once a day at most, so that your network is not blocked. If the server does not answer, "Sync now" says so at once.
+
+## 1.4.3
+
+Settings backups now include the automatic sync options: at startup, at shutdown, and how often. A restore applies them right away. Backups made before this version leave your current options as they are.
+
 ## 1.4.2
 
 Read with your own fonts: upload them in Elzevir, Settings, E-reader, "Fonts", and the plugin installs them in KOReader after the books, at each sync. TrueType (.ttf) and OpenType (.otf), 10 MB each.

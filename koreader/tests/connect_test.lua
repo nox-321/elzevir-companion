@@ -6,9 +6,21 @@ package.loaded["ui/uimanager"] = UIManager
 package.loaded["ui/widget/infomessage"] = { new = function(_, options) return options end }
 package.loaded["gettext"] = function(text) return text end
 package.loaded["elzevirlang"] = { t = function(key) return key end }
-local working
-package.loaded["elzevirwifi"] = { isWorking = function() return working end }
+package.loaded["ui/widget/confirmbox"] = package.loaded["ui/widget/infomessage"]
+local working, silent, listener, idle, aborted
+package.loaded["elzevirwifi"] = {
+    isWorking = function() return working end,
+    canConnect = function() return silent end,
+    whenIdle = function(action) idle = action end,
+    request = function(callback) listener = callback end,
+    abort = function() aborted = true end,
+}
 local FAILURE = "Error connecting to the network"
+
+function UIManager:forceRePaint() end
+function UIManager:close(widget)
+    if widget.dismiss_callback then widget.dismiss_callback() end
+end
 
 local masked, messages -- WifiIndicator masque les messages de KOReader
 function UIManager:show(widget)
@@ -116,5 +128,50 @@ NetworkMgr:runWhenConnected(waiting)
 expect("relancée : KOReader pose sa question", 0)
 question(); Clock.run(60)
 expect("relancée, acceptée, échec", 0, "network.failed")
+
+-- PocketBook : connexion silencieuse, et la liste des réseaux seulement si on la demande.
+silent, idle, listener, aborted = true, nil, nil, false
+local CONNECTING, box = "Connecting to Wi-Fi…", nil
+local showAny = UIManager.show
+function UIManager:show(widget)
+    if widget.ok_callback then box = widget end
+    showAny(self, widget)
+end
+
+start{ setting = "turn_on" }
+idle(); listener(true)
+expect("connexion silencieuse", 1, CONNECTING)
+assert(not aborted, "fermer le message après coup n'abandonne rien")
+
+start{ setting = "turn_on" }
+idle(); listener(false); Clock.run(60)
+expect("aucun réseau : un message, pas de liste", 0, CONNECTING .. ", network.none")
+reachable = true
+box.ok_callback(); Clock.run(1)
+assert(launched == 0 and not NetworkMgr.pending_connection, "la liste attend l'extinction")
+idle(); Clock.run(60)
+expect("liste demandée, réseau choisi", 1, table.concat({ CONNECTING, "network.none", CONNECTING }, ", "))
+
+start{}
+question(); idle(); listener(true)
+expect("« Activer le Wi-Fi ? » accepté", 1, CONNECTING)
+
+start{ setting = "turn_on" }
+idle()
+UIManager:close(UIManager._window_stack[1].widget)
+assert(aborted, "un appui abandonne la connexion")
+listener(true)
+expect("abandonnée", 0, CONNECTING)
+
+start{ setting = "turn_on" }
+idle(); Connect.onSuspend(); listener(false)
+expect("mise en veille : rien sur l'écran de veille", 0, CONNECTING)
+Connect.onResume(); Connect.onResume()
+expect("au réveil", 0, CONNECTING .. ", network.failed")
+
+start{ setting = "turn_on" }
+Connect.run(function() launched = launched + 1 end)
+idle(); listener(true)
+expect("deux demandes à la fois", 1, CONNECTING .. ", network.busy")
 
 print("connexion demandée : OK")

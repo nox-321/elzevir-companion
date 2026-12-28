@@ -233,7 +233,17 @@ end
 os.execute(("rm -r '%s' && mkdir '%s/ailleurs' && ln -s '%s/ailleurs' '%s'"):format(DIR, root, root, DIR))
 journal = {}
 assert(sync().failed == 2 and #names() == 0)
+
+-- Pour l'écran : familles reçues, et noms des polices refusées.
+journal = { files = { ["B-Bold.ttf"] = { family = "beta" }, ["B-Regular.ttf"] = { family = "beta" }, ["A.otf"] = { family = "Alpha" } },
+    refused = { aa = "v1", bb = "v1" }, refused_names = { aa = "Plume abîmée" } }
+write("elzevir.lua", "")
+local families, refused = Fonts.list()
+assert(#families == 2 and families[1].family == "Alpha" and families[1].file == "elzevir/A.otf")
+assert(families[2].styles == 2 and families[2].file == "elzevir/B-Regular.ttf", "le romain sert d'exemple")
+assert(#refused == 2 and refused[1] == "?" and refused[2] == "Plume abîmée", "refusée par une version antérieure : sans nom")
 os.execute("rm -r '" .. root .. "'")
+
 
 -- Utilisables sans redémarrer.
 function FontList:_readList() self.fontinfo["n.ttf"] = {} table.insert(self.fontlist, "déjà connue") end
@@ -265,19 +275,16 @@ assert(open("Famille B", "Famille B") == "Noto Serif" and not settings.cre_font)
 assert(open("Famille A") == "Famille A" and not shown)
 assert(open("Famille Z") == "Famille Z" and not shown, "police que le module n'a pas retirée")
 Fonts.replaceGone({ paging = {} })
+
+-- Pour l'écran : familles reçues, et noms des polices refusées.
+journal = { files = { ["B-Bold.ttf"] = { family = "beta" }, ["B-Regular.ttf"] = { family = "beta" }, ["A.otf"] = { family = "Alpha" } },
+    refused = { aa = "v1", bb = "v1" }, refused_names = { aa = "Plume abîmée" } }
+write("elzevir.lua", "")
+local families, refused = Fonts.list()
+assert(#families == 2 and families[1].family == "Alpha" and families[1].file == "elzevir/A.otf")
+assert(families[2].styles == 2 and families[2].file == "elzevir/B-Regular.ttf", "le romain sert d'exemple")
+assert(#refused == 2 and refused[1] == "?" and refused[2] == "Plume abîmée", "refusée par une version antérieure : sans nom")
 os.execute("rm -r '" .. root .. "'")
 
--- Une seule synchronisation à la fois.
-answer = { 404 }
-local calls = 0
-Fonts.start({ address = "https://x" }, function() calls = calls + 1 end)
-local first = task
-task = nil
-Fonts.start({ address = "https://x" }, function() end)
-assert(not task)
-first()
-assert(calls == 0)
-Fonts.start({ address = "https://x" }, function() end)
-assert(task)
 
 print("polices : OK")

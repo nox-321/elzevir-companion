@@ -27,8 +27,9 @@ French (`fr.lua`) is the reference: its keys and parameters apply to every langu
 - **No plural forms.** Word the text so that it suits any number: `Other catalogs deleted: {count}.`
 - **Line breaks** are written `\n`. Keep the blank lines (`\n\n`).
 - **Dates** are built from `date.dayTime`, `date.full` and the twelve `date.month…` texts: reorder `{day}`, `{month}`, `{year}` and `{time}` as needed.
+- **Settings window:** keep `button.*`, `window.*`, `bars.off`, `bars.left`, `bars.center` and `bars.right` short. A text that is too long is cut with “…”: check the pages on the e-reader.
 - **Simple mode** (`simple.*`) renames KOReader's own menu entries. Keep these labels short.
-- **Quoted names** must match the screen: KOReader's wording for its own entries and settings, and the plugin's own texts for the others (`menu.setup`, `menu.topbar`, `menu.fullMenus`…).
+- **Quoted names** must match the screen: KOReader's wording for its own entries and settings, and the plugin's own texts for the others (`menu.settings`, `page.reading`, `menu.fullMenus`…).
 - Keep **terms consistent** with the Elzevir web app: shelf, trash, cover, volume, sync key, statuses.
 - Do not translate book data or the names Elzevir, KOReader, OPDS, EPUB and ISBN.
 

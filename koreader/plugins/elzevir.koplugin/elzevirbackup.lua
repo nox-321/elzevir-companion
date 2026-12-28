@@ -15,6 +15,7 @@ local json = require("json")
 local lfs = require("libs/libkoreader-lfs")
 local util = require("util")
 
+local Auto = require("elzevirauto")
 local Settings = require("elzevirsettings")
 local SimpleMenu = require("elzevirmenu")
 local t = require("elzevirlang").t
@@ -117,13 +118,16 @@ local function open(name)
 end
 
 -- Réglages du module sauvegardés avec le mode simple.
-local KEPT_BY_ELZEVIR = { "topbar", "bottombar", "bars", "sync_fonts" }
+local KEPT_BY_ELZEVIR = {
+    "topbar", "bottombar", "bars", "bars_mine", "sync_fonts", "sync_summary", "update_notify", "update_backup",
+}
 
 -- Contenu à sauvegarder d'un fichier ; nil s'il n'existe pas.
 local function read(name, state)
     if name == Settings.ELZEVIR then
         local data = { simple_mode = SimpleMenu.isEnabled() }
         for _i, key in ipairs(KEPT_BY_ELZEVIR) do data[key] = state:readSetting(key) end
+        data.auto_sync = Auto.choices()
         return data
     end
     local context = menuContext(name)
@@ -242,6 +246,7 @@ function Backup.apply(plan, state, keep_display)
     for _i, key in ipairs(KEPT_BY_ELZEVIR) do
         if elzevir and elzevir[key] ~= nil then state:saveSetting(key, elzevir[key]) end
     end
+    if elzevir and elzevir.auto_sync then Auto.apply(elzevir.auto_sync) end
     local ok = SimpleMenu.disable()
     for context, name in pairs(Settings.MENU_ORDER) do
         if plan[name] and ok then ok = SimpleMenu.writeUserFile(context, dump(plan[name], nil, true)) end

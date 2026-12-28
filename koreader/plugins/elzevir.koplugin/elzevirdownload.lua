@@ -1,18 +1,18 @@
 --[[
-Synchronisation silencieuse : téléchargement des livres marqués, inventaire, surlignages et temps de lecture, puis polices.
-Tout s'exécute dans un sous-processus (`elzevirtask.lua`), sans rien afficher.
+Synchronisation : téléchargement des livres marqués, inventaire, surlignages et temps de lecture, puis polices. Tout
+s'exécute dans un sous-processus (`elzevirtask.lua`), sans rien afficher : elle sert à la synchronisation automatique
+(`elzevirauto.lua`) et à « Synchroniser maintenant » (`elzevirsync.lua`), qui suit l'avancement dans un petit fichier.
 
 COMMENT ÇA MARCHE
-  · Le navigateur OPDS de KOReader fournit la liste et les noms de fichiers, comme « Synchroniser maintenant » ;
-    il n'affiche rien ici. Le téléchargement, lui, est fait par le module : celui de KOReader écrit directement
-    dans le fichier final, et une coupure y laisserait un livre tronqué.
+  · Le navigateur OPDS de KOReader fournit la liste et les noms de fichiers. Le téléchargement des livres d'Elzevir est fait
+    par le module : celui de KOReader écrit directement dans le fichier final, et une coupure y laisserait un livre tronqué.
   · Un livre déjà là est remplacé sous son nom actuel (`elzevirplace.lua`).
   · Un livre est écrit au fil de l'eau dans un fichier caché, puis renommé une fois complet. Coupé, un CBZ reprend où il en
     était, un EPUB du début (`elzevirpartial.lua`).
-  · Seul le catalogue Elzevir est lu : les autres renverraient chaque fois leurs derniers livres.
+  · Automatique : seul le catalogue Elzevir est lu, les autres renverraient chaque fois leurs derniers livres. Manuelle :
+    tous les catalogues cochés ; les livres des autres sont téléchargés par le plugin OPDS.
   · L'en-tête `X-Elzevir-Ack` demande au serveur d'attendre l'accusé de réception (`elzevirreceipt.lua`) pour
     démarquer le livre : une coupure, même à la toute fin, le laisse marqué.
-  · « Synchroniser maintenant » télécharge aussi par `Download.fetch` (`elzevirsync.lua`).
 ]]
 
 local http = require("socket.http")
@@ -22,6 +22,7 @@ local socketutil = require("socketutil")
 local Cards = require("elzevircards")
 local Fonts = require("elzevirfonts")
 local Inventory = require("elzevirinventory")
+local News = require("elzevirnews")
 local Partial = require("elzevirpartial")
 local Place = require("elzevirplace")
 local Reading = require("elzevirreading")
@@ -48,8 +49,9 @@ function Download.keep(item, place, part)
 end
 
 --- Télécharge un livre ({ file, url, username, password }) et le range avec `place` (`elzevirplace.lua`). Vrai s'il est
---- complet et en place, l'accusé restant à envoyer ; sinon faux et le statut reçu (nil sans réponse). Bloque.
-function Download.fetch(item, place)
+--- complet et en place, l'accusé restant à envoyer ; sinon faux et le statut reçu (nil sans réponse). `note`, facultatif :
+--- voir `noter`. Bloque.
+function Download.fetch(item, place, note)
     local partial = Partial.new(item, place)
     local headers = partial:headers()
     headers["Accept-Encoding"], headers[Receipt.HEADER] = "identity", "1"
@@ -64,6 +66,7 @@ function Download.fetch(item, place)
         create = Partial.watch(item.url, function(status, answer)
             code = status
             partial:start(status, answer)
+            if note then note("size", partial.expected or 0, partial.path) end
         end),
         sink = function(chunk, cut)
             if chunk then return partial:write(chunk) and 1 or nil, "écriture impossible ou réponse refusée" end
@@ -81,13 +84,14 @@ function Download.fetch(item, place)
     return false, code
 end
 
--- Livres marqués : liste de { file, url, username, password } ; nil si le catalogue est illisible.
-local function listBooks(job)
+-- Livres à télécharger de `servers`. Renvoie le navigateur, la liste de { file, url, username, password, catalog }, et ce
+-- que le plugin OPDS voudrait retenir (adresse du catalogue → dernier livre). Un catalogue illisible est dans `unread`.
+local function listBooks(servers, settings)
     local OPDSBrowser = require("opdsbrowser")
-    local failed = false
+    local unread, last, current = {}, {}, nil
     local browser = OPDSBrowser:extend{
-        settings = job.settings,
-        servers = { job.server },
+        settings = settings,
+        servers = servers,
         downloads = {},
         pending_syncs = {},
         _manager = {}, -- rien de ce que note le navigateur n'est enregistré
@@ -96,13 +100,19 @@ local function listBooks(job)
     }
     browser.fetchFeed = function(self, url, headers_only)
         local feed = OPDSBrowser.fetchFeed(self, url, headers_only)
-        if not feed and not headers_only then failed = true end
+        if not feed and not headers_only then unread[current.url] = true end
         return feed
     end
-    local ok, problem = pcall(browser.fillPendingSyncs, browser, job.server)
-    if not ok then logger.warn("elzevir: catalogue illisible", problem) end
-    if not ok or failed then return end
-    return browser.pending_syncs
+    for _i, server in ipairs(servers) do
+        current = server
+        local ok, problem = pcall(browser.fillPendingSyncs, browser, server)
+        if not ok then
+            logger.warn("elzevir: catalogue illisible", problem)
+            unread[server.url] = true
+        end
+        last[server.url] = server.last_download
+    end
+    return browser, browser.pending_syncs, last, unread
 end
 
 local function silence()
@@ -111,52 +121,151 @@ local function silence()
     UIManager.forceRePaint = function() end
 end
 
---- `job` : { server, settings (du plugin OPDS), account, identity, open_file, inventory_only, fonts = les synchroniser
---- ou non, deadline = heure après laquelle aucun fichier n'est plus commencé (nil : sans limite) }.
---- Renvoie { books = arrivés, left = restant à télécharger, cut = au moins un échec, late = arrêté par `deadline`, catalog = lu ou non,
---- received = inventaire reçu, code et failure = voir `Inventory.send`,
---- fonts = voir `Fonts.sync` }.
+--- Avancement, écrit dans un fichier que lit `Download.readProgress` : une ligne par étape.
+local function noter(path)
+    local file = path and io.open(path, "w")
+    if not file then return function() end end
+    return function(...)
+        file:write(table.concat({ ... }, "\t"), "\n")
+        file:flush()
+    end
+end
+
+local function titleOf(item)
+    return (item.file:match("[^/]+$"):gsub("%.%w+$", ""):gsub("%c", " "))
+end
+
+-- Un livre du catalogue Elzevir.
+local function fetchOurs(item, place, browser, note)
+    local done, code = Download.fetch(item, place, note)
+    if done or not code or code < 300 or code >= 400 then return done end
+    -- Redirection : le module n'en suit pas, le plugin OPDS si. Il écrirait sur le fichier d'un autre livre.
+    local part = Partial.plainPath(place.dir)
+    return browser:downloadFile(part, item.url, item.username, item.password) and Download.keep(item, place, part)
+end
+
+--- `job` : { servers = catalogues à lire, settings (du plugin OPDS), account = compte Elzevir (nil sans lui), identity,
+--- open_file, inventory_only, fonts = les synchroniser ou non, progress = fichier d'avancement (nil : aucun),
+--- news = voir `News.take`, deadline = heure après laquelle aucun fichier n'est plus commencé (nil : sans limite) }.
+--- Renvoie { books = arrivés, left = restant à télécharger, cut = au moins un échec, late = arrêté par `deadline`,
+--- open_book = le livre ouvert n'a pas été remplacé, catalog = celui d'Elzevir a été lu, unread = autres catalogues
+--- illisibles (titres), received = inventaire reçu, code et failure = voir `Inventory.send`, inventory = réponse du serveur
+--- (nombres), unknown = empreintes des livres qui en sont absents, fonts = voir `Fonts.sync`, news = voir `News.run`,
+--- last_downloads, pending = livres d'autres catalogues non téléchargés }.
 function Download.run(job)
     silence()
-    local dir = job.settings.sync_dir
+    local note = noter(job.progress)
+    local dir, account = job.settings.sync_dir, job.account
     Download.cleanUp(dir)
-    local result = { books = 0, left = 0 }
-    Receipt.send(job.account) -- avant de lire le catalogue : ces livres n'ont pas à y être
-    local place = Place.new{ dir = dir, account = job.account, identity = job.identity, open_file = job.open_file }
-    local pending = listBooks(job)
-    result.catalog = pending ~= nil
-    if pending then
-        Receipt.removeArrived(pending, place)
-        Partial.prune(pending, place)
-        for _i, item in ipairs(pending) do
-            -- Remplacer le livre ouvert gênerait la lecture : il reste marqué, et viendra plus tard.
-            if job.inventory_only then
-                result.left = result.left + 1
-            elseif job.deadline and os.time() >= job.deadline then
-                result.left = result.left + 1
-                result.late = true
-            elseif place:isOpen(item) then
-                result.left = result.left + 1
-            elseif Download.fetch(item, place) then
-                result.books = result.books + 1
-            else
-                result.left = result.left + 1
-                result.cut = true
-            end
+    local result = { books = 0, left = 0, unread = {}, pending = {} }
+    if account then Receipt.send(account) end -- avant de lire le catalogue : ces livres n'ont pas à y être
+    local place = account and Place.new{ dir = dir, account = account, identity = job.identity, open_file = job.open_file }
+    local browser, pending, unread
+    browser, pending, result.last_downloads, unread = listBooks(job.servers, job.settings)
+    local function isOurs(item) return account ~= nil and item.catalog == account.server.url end
+    result.catalog = account == nil or not unread[account.server.url]
+    for _i, server in ipairs(job.servers) do
+        if unread[server.url] and not (account and server.url == account.server.url) then
+            table.insert(result.unread, server.title or server.url)
         end
     end
-    if result.books > 0 then Receipt.send(job.account) end
-    local sent = Inventory.send(dir, job.account, job.identity)
+    if place then
+        Receipt.removeArrived(pending, place, isOurs)
+        local ours = {}
+        for _i, item in ipairs(pending) do
+            if isOurs(item) then table.insert(ours, item) end
+        end
+        if result.catalog then Partial.prune(ours, place) end
+    end
+    for i, item in ipairs(pending) do
+        local ours = isOurs(item)
+        note("book", i, #pending, ours and "" or item.file, titleOf(item))
+        local arrived, waits = false, false
+        if job.inventory_only then
+            waits = true
+        elseif job.deadline and os.time() >= job.deadline then
+            waits, result.late = true, true
+        elseif ours and place:isOpen(item) then
+            -- Remplacer le livre ouvert gênerait la lecture : il reste marqué, et viendra plus tard.
+            waits, result.open_book = true, true
+        elseif ours then
+            arrived = fetchOurs(item, place, browser, note)
+        else
+            note("size", 0, item.file)
+            arrived = browser:downloadFile(item.file, item.url, item.username, item.password) == true
+        end
+        if arrived then
+            result.books = result.books + 1
+            note("arrived")
+        else
+            result.left = result.left + 1
+            result.cut = result.cut or not waits
+            if not ours then table.insert(result.pending, item) end
+        end
+    end
+    note("after")
+    if not account then
+        result.no_account = true
+        return result
+    end
+
+    if result.books > 0 then Receipt.send(account) end
+    local sent = Inventory.send(dir, account, job.identity)
     result.code, result.failure = sent.code, sent.failure
     result.received = sent.code == 200 and sent.data ~= nil and sent.data.received ~= nil
+    if result.received then
+        result.inventory = { received = sent.data.received, matched = sent.data.matched, unknown = sent.data.unknown }
+        if sent.unknown_files then
+            result.unknown = {}
+            for _i, file in ipairs(sent.unknown_files) do table.insert(result.unknown, file.md5) end
+        end
+    end
+    -- Refusé : chaque demande de plus compterait comme un essai refusé. Sans réponse : inutile d'insister.
+    if sent.code == 401 or not sent.code and not sent.failure then return result end
     -- À la mise en veille, le temps manque pour attendre KOReader.
-    local ok, problem = pcall(Reading.send, job.account, job.identity, sent, not job.inventory_only)
+    local ok, problem = pcall(Reading.send, account, job.identity, sent, not job.inventory_only)
     if not ok then logger.warn("elzevir: journal de lecture non envoyé", problem) end
     if job.fonts and not job.inventory_only then
-        local synced, fonts = pcall(Fonts.sync, job.account, job.deadline)
+        local synced, fonts = pcall(Fonts.sync, account, job.deadline)
         if synced then result.fonts = fonts else logger.warn("elzevir: polices non synchronisées", fonts) end
     end
+    if job.news and result.received then
+        local asked, news = pcall(News.run, job.news, account)
+        if asked then result.news = news else logger.warn("elzevir: nouvelle version non recherchée", news) end
+    end
     return result
+end
+
+--- Dans KOReader
+
+--- Avancement noté dans `path` : { number, total, title, books = arrivés, size = taille attendue (0 : inconnue), part =
+--- fichier en cours, other = fichier final d'un livre d'un autre catalogue, after = livres finis }. Nil avant le premier
+--- livre.
+function Download.readProgress(path)
+    local file = io.open(path, "r")
+    if not file then return end
+    local content = file:read("*a")
+    file:close()
+    local progress, books = nil, 0
+    for line in content:gmatch("([^\n]*)\n") do -- une ligne pas encore finie attend
+        local kind, rest = line:match("^(%l+)\t?(.*)$")
+        if kind == "book" then
+            local number, total, other, title = rest:match("^(%d+)\t(%d+)\t([^\t]*)\t(.*)$")
+            progress = { number = tonumber(number), total = tonumber(total), title = title, size = 0,
+                other = other ~= "" and other or nil }
+        elseif kind == "size" and progress then
+            local size, part = rest:match("^(%d+)\t(.*)$")
+            progress.size, progress.part = tonumber(size) or 0, part
+        elseif kind == "arrived" and progress then
+            books = books + 1
+            progress.part, progress.other = nil, nil
+        elseif kind == "after" then
+            progress = progress or { number = 0, total = 0, size = 0 }
+            progress.after, progress.part, progress.other = true, nil, nil
+        end
+    end
+    if progress then progress.books = books end
+    return progress
 end
 
 return Download

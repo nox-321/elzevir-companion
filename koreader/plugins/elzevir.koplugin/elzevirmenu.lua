@@ -39,9 +39,7 @@ local TABS = {
         "elzevir_library",
     } },
     { id = "elzevir_tab_main", icon = "elzevir", items = {
-        "elzevir_sync_menu", "elzevir_setup", "elzevir_name", SEPARATOR,
-        "elzevir_topbar", "elzevir_bottombar", SEPARATOR,
-        "elzevir_backup_menu", "elzevir_old_patches",
+        "elzevir_sync", "elzevir_import", "elzevir_settings",
     } },
     { id = "elzevir_tab_device", icon = "appareil", items = {
         "network_wifi", "frontlight", "night_mode", SEPARATOR,
@@ -49,7 +47,6 @@ local TABS = {
     } },
     { id = "elzevir_tab_advanced", icon = "avance", items = {
         "simpleui", "dictionary_settings", "plugin_management", "ota_update", SEPARATOR,
-        "elzevir_update", "elzevir_rollback", SEPARATOR,
         "elzevir_full_menus",
     } },
 }
