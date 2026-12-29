@@ -7,12 +7,14 @@ Everything the [README](../README.md) leaves out. Using the plugin day to day is
 - **Elzevir settings**: a full-screen window, opened from Tools → **Elzevir** → **Elzevir settings…**. It works with or without SimpleUI. KOReader's menu only keeps **Sync now**, **Send books to the server** and this window. It also opens with a gesture, or from SimpleUI: see [below](#opening-the-settings).
 - **Setup**: with a [code](#pairing-with-a-code), or with the address, username and password. The plugin adds the OPDS catalog and turns on progress sync.
 - **Sync now**: downloads the books flagged "Send to e-reader" in Elzevir, from the menu or from a tab in [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin). The SimpleUI library then shows the new books, also after a download from KOReader's own OPDS catalog. A window shows the progress and can be interrupted; once the books are there, it can be hidden. A summary follows, with the titles received; without it (Sync → **Summary after a sync**), one line is enough when all is well.
+- **Elzevir library**: every book of the account, with covers, search, series, shelves and sort. **Receive now** flags the book and syncs; a book already here can be opened. From the Elzevir menu, the settings, or a gesture. Needs a connection and Elzevir server 1.6.1.
 - **History**: the last 20 syncs, manual or automatic. The home page of the settings points out a failure.
 - **Automatic sync**: in Elzevir settings → **Sync**. See [below](#automatic-sync).
 - **Inventory**: after each sync, tells Elzevir which books (EPUB and CBZ) are in the sync folder. Only fingerprints are sent, never titles or file names.
-- **Highlights and reading time**: after the inventory, sends the highlights and notes of the books Elzevir has, and the time KOReader's reading statistics recorded per book and per day. Only what changed is sent, without a window. KOReader's files are only read. Plain bookmarks are ignored, and nothing is sent about reading time if the statistics are disabled. Highlights made with a very old KOReader are sent once the book has been opened again.
+- **Highlights and reading time**: after the inventory, sends the highlights and notes of the books Elzevir has, and the time KOReader's reading statistics recorded per book and per day. Only what changed is sent, without a window. Plain bookmarks are ignored, and nothing is sent about reading time if the statistics are disabled. Highlights made with a very old KOReader are sent once the book has been opened again.
 - **Your corrections**: title, authors, series, volume, language and summary changed in KOReader's "Book information" are sent after the inventory, and suggested on the Elzevir site, where you accept or ignore them. Those made before 1.6.0 are too, at the first sync. Nothing changes on the e-reader or in Elzevir without your consent. To stop: Sync → **Send my corrections**. Needs Elzevir server 1.6.0.
-- **Ratings and reviews**: the stars and the review of KOReader's "Book status" are sent last, for the books Elzevir has. They stay private to your account. The most recent change wins; clearing one on the e-reader only withdraws what that e-reader had sent. Nothing comes back to the e-reader. Needs Elzevir server 1.6.0.
+- **Ratings and reviews**: the stars and the review of KOReader's "Book status" are sent last, for the books Elzevir has. They stay private to your account. The most recent change wins; clearing one on the e-reader only withdraws what that e-reader had sent. Needs Elzevir server 1.6.0.
+- **Received from the site**: highlights and notes, shelves, read books and ratings. See [below](#received-from-the-site).
 - **Fonts**: after the books, installs the fonts uploaded in Elzevir. See [below](#fonts).
 - **Send books to the server**: lists the books (EPUB and CBZ) in the sync folder that Elzevir does not have, by title and author (or file name if the book gives none), and uploads the ones you tick, one by one or with **Check all**. Books deleted from Elzevir are listed separately, and only put back if you ask. Never automatic; nothing on the e-reader is changed or deleted.
 - **Status bars while reading**: one at the top, one at the bottom, each with the items you choose. Off by default. See [below](#status-bars).
@@ -79,6 +81,15 @@ It downloads the flagged books and sends the inventory, in the background. It ne
 ⚠ Turning Wi-Fi on silently uses an undocumented PocketBook command (`netagent connect_silent`), [reported to work](https://github.com/szymonnogiec/koreader-pocketbook-wifi) on InkPad 4 and Verse, but not on InkPad Color 3. It has not been tested on the Vivlio InkPad 4 with this plugin. If it fails, the sync gives up without a message.
 
 An action you start yourself (sync, backup, update…) uses the same command: the system's list of networks no longer opens by itself. If no saved network answers within 30 seconds, a message says so, and its **Choose a network** button opens that list. KOReader's own menus and progress sync are not changed.
+
+## Received from the site
+
+Needs Elzevir server 1.6.1. Each of the first three has its switch in Elzevir settings → **Sync**.
+
+- **Highlights and notes** added, changed or deleted on the site are applied when the book is opened, or within a few seconds if it is open and nothing else is in use (menu, selection, dialog). A closed book is never written to. If both sides changed, the e-reader's version is kept; a passage that cannot be found is not added, and the site says so. The highlights are first copied to `settings/elzevir-surlignages/`, three copies per book.
+- **Shelves** become KOReader collections, with the books that are on the e-reader. A collection you made yourself is never changed, even with the same name. Turning the option off leaves the collections as they are.
+- **Read books and ratings** set on the site are applied to the book's status, unless you changed it more recently on the e-reader.
+- **Resuming a book** read on the site (EPUB): KOReader's "Progress sync" works as before, with its own settings. The plugin adds the text at the top of the page to the position it sends, and looks for the site's text in the book when it receives one. Repeated text: same chapter, then nearest percentage. Not found: the page does not move, and a window offers to go to the percentage.
 
 ## Fonts
 
@@ -229,6 +240,10 @@ Elzevir settings → **About and troubleshooting**:
 | `PUT /device/annotations`, `PUT /device/statistics` | HTTP Basic | highlights, notes and reading time, after the inventory |
 | `PUT /device/metadata` | HTTP Basic | corrections made on the e-reader, after the highlights |
 | `PUT /device/reviews` | HTTP Basic | ratings and reviews, after the reading time |
+| `GET /device/library`, `/library/:id/cover`, `/library/series`, `/library/shelves`, `PUT`/`DELETE /device/library/:id/request` | HTTP Basic | the Elzevir library |
+| `PUT /device/positions`, `GET /device/positions/:document` | HTTP Basic | text of the current page, around KOReader's progress sync |
+| `POST /device/highlights/applied`, `GET /device/highlights` | HTTP Basic | highlights from the site, before the e-reader's own |
+| `GET /device/shelves`, `GET /device/marks` | HTTP Basic | shelves, read books and ratings, last |
 | `POST /device/books` | HTTP Basic | sending the books missing from the server |
 | `GET /device/fonts`, `GET /device/fonts/:id` | HTTP Basic | fonts, after the books |
 
@@ -242,6 +257,7 @@ Elzevir settings → **About and troubleshooting**:
 - **Highlights and reading time.** See [`SPEC-1.2.1-NOUVEAUTES.md`](SPEC-1.2.1-NOUVEAUTES.md) §3 and §4 (French) and the server's `docs/COMPANION.md`. The response to the inventory says what the server already has; an older server does not, and the plugin sends nothing.
 - **Corrections.** See [`SPEC-METADONNEES.md`](SPEC-METADONNEES.md) §1 (French) and the server's `docs/COMPANION.md`. Same principle: an older server gets nothing.
 - **Ratings and reviews.** See [`SPEC-LOT-1.6.0.md`](SPEC-LOT-1.6.0.md) §5 (French) and the server's `docs/COMPANION.md`. All of them are sent at each sync, and the server only keeps what changed. A server that does not take corrections gets nothing; a `404` is ignored.
+- **From the site** (1.6.1). See the server's `docs/COMPANION.md`. `GET /device/info` lists what the server can do in `features`; the plugin asks for nothing that is not listed.
 - **Fonts.** See [`SPEC-POLICES.md`](SPEC-POLICES.md) (French) and the server's `docs/COMPANION.md`. With an older server, the installed fonts stay as they are.
 - **Sent books.** See [`SPEC-IMPORT-LISEUSE.md`](SPEC-IMPORT-LISEUSE.md) §2 (French), also kept in both repositories. One book per request: EPUB, 100 MB at most, or CBZ, 300 MB ([`SPEC-CBZ.md`](SPEC-CBZ.md)). The server refuses a format it does not know with `415`. A reverse proxy in front of Elzevir must accept that size, and leave it time to arrive: Traefik 3 cuts requests after 60 seconds by default.
 
@@ -256,10 +272,12 @@ Elzevir settings → **About and troubleshooting**:
 
 ```sh
 cd koreader
+luajit tests/annotations_test.lua
 luajit tests/auto_test.lua
 luajit tests/backup_test.lua
 luajit tests/bars_test.lua
 luajit tests/cards_test.lua
+luajit tests/catalog_test.lua
 luajit tests/connect_test.lua
 luajit tests/corrections_test.lua
 luajit tests/device_test.lua
@@ -277,11 +295,14 @@ luajit tests/notice_test.lua
 luajit tests/pair_test.lua
 luajit tests/partial_test.lua
 luajit tests/place_test.lua
+luajit tests/positions_test.lua
 luajit tests/presets_test.lua
 luajit tests/reading_test.lua
 luajit tests/receipt_test.lua
 luajit tests/settings_test.lua
+luajit tests/site_test.lua
 luajit tests/sync_test.lua
+luajit tests/text_test.lua
 luajit tests/titles_test.lua
 luajit tests/update_test.lua
 luajit tests/upload_test.lua

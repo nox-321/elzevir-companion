@@ -56,6 +56,16 @@ package.loaded["elzevirnet"] = {
     end,
 }
 package.loaded["elzevirtask"] = {}
+local features = {} -- du serveur ; nil : pas de réponse
+package.loaded["elzevirsite"] = {
+    features = function() return features end,
+    sendPositions = function(_account, _identity, _features, list) table.insert(requests, { url = "positions " .. #list }) end,
+    fetchHighlights = function() table.insert(requests, { url = "surlignages du site" }) end,
+    fetch = function(_account, _identity, _files, _features, _wanted, result)
+        table.insert(requests, { url = "site" })
+        result.fetched = true
+    end,
+}
 package.loaded["elzevircorrections"] = {
     changed = function(_files, states) return states["1"] and {} or { { book = "1" } }, {}, false end,
     encode = function(book) return '{"book":"' .. book.book .. '"}' end,
@@ -93,6 +103,15 @@ check("signet annoté : note seule, date impossible omise",
 check("état sans ambiguïté", Highlights.stateOf{ { text = "ab" } } ~= Highlights.stateOf{ { text = "a", note = "b" } }
     and Highlights.stateOf{ { text = "a" } } ~= Highlights.stateOf{ { note = "a" } })
 
+local placed = { drawer = "lighten", text = "P", pos0 = "/a", pos1 = "/b", page = "/a", color = "red", elzevir_id = "x1" }
+local before, after = Highlights.pick{ placed }, Highlights.pick({ placed, { page = "/c", note = "N" }, { drawer = "lighten", text = "PDF", pos0 = { x = 1 }, pos1 = { x = 2 }, page = 3 } }, true)
+check("place et aspect : seulement si le serveur les accepte", before[1].pos0 == nil and before[1].color == nil and before[1].id == nil)
+check("place, aspect et identifiant", after[1].pos0 == "/a" and after[1].pos1 == "/b" and after[1].color == "red" and after[1].drawer == "lighten" and after[1].id == "x1")
+check("note de page, PDF", after[2].pos0 == "/c" and after[2].pos1 == nil and after[3].pos0 == nil and after[3].drawer == nil)
+check("état : change avec le serveur, la couleur, l'identifiant", Highlights.stateOf(before) ~= Highlights.stateOf(after, true)
+    and Highlights.stateOf({ { text = "a" } }) ~= Highlights.stateOf({ { text = "a" } }, true)
+    and Highlights.stateOf({ { text = "a", color = "red" } }, true) ~= Highlights.stateOf({ { text = "a", color = "blue" } }, true))
+
 --- Fiches
 
 local function sidecar(path, date, annotations)
@@ -115,6 +134,10 @@ local states = { ["1"] = changed[1].state, ["2"] = changed[2].state }
 opened = {}
 changed, known, dirty = Highlights.changed(files, states, known)
 check("rien de changé : rien de relu", #changed == 0 and #opened == 0 and not dirty)
+local relocated, located_known = Highlights.changed(files, states, known, true)
+check("serveur mis à jour : tout repart une fois", #relocated == 2)
+check("puis plus rien", #Highlights.changed(files, { ["1"] = relocated[1].state, ["2"] = relocated[2].state }, located_known, true) == 0)
+opened = {}
 
 sidecar(A, 2, {})
 changed, known = Highlights.changed(files, states, known)
@@ -191,7 +214,7 @@ check("base vide", #Statistics.changed({}, {}, true) == 0)
 local account, identity = { address = "https://e", username = "u", password = "p" }, { device_id = "d" }
 local function send(data, id, corrections)
     requests, saved = {}, {}
-    Reading.send(account, id or identity, { code = 200, data = data, known_files = files }, true, corrections)
+    Reading.send(account, id or identity, { code = 200, data = data, known_files = files }, true, { corrections = corrections })
 end
 rows = { { M1 }, { "2026-03-01" }, { 60 }, { 1 } }
 sidecar(A, 5, { mark("A") })
@@ -211,6 +234,16 @@ check("ni à un serveur antérieur", #requests == 2)
 send(everything, nil, true)
 check("corrections envoyées", #requests == 3 and requests[2].url == "https://e/device/metadata"
     and requests[2].body == '{"format":1,"device_id":"d","books":[{"book":"1"}]}')
+features = nil
+send(everything)
+check("serveur muet sur ce qu'il sait faire : rien", #requests == 0)
+features = {}
+requests, saved = {}, {}
+local from_site = Reading.send(account, identity, { code = 200, data = everything, known_files = files }, true, { site = {} })
+local order = {}
+for _, request in ipairs(requests) do table.insert(order, (request.url:gsub("https://e/device/", ""))) end
+check("ordre : surlignages du site avant l'envoi, le reste à la fin",
+    table.concat(order, " ") == "positions 0 surlignages du site annotations statistics site" and from_site.fetched == true)
 answer = 403
 send({ annotations = {}, statistics = {} })
 check("refus : s'arrêter là", #requests == 1)
@@ -253,7 +286,7 @@ review("/l/copie.sdr/metadata.epub.lua", 11, { status = "abandoned" })
 requests, saved, answer = {}, {}, 200
 local function sync(data)
     requests = {}
-    Reading.send(account, identity, { code = 200, data = data or { annotations = {}, statistics = {}, metadata = { ["1"] = "x" } }, known_files = files }, true, true)
+    Reading.send(account, identity, { code = 200, data = data or { annotations = {}, statistics = {}, metadata = { ["1"] = "x" } }, known_files = files }, true, { corrections = true })
     for _, request in ipairs(requests) do
         if request.url:find("/device/reviews", 1, true) then return request.body end
     end

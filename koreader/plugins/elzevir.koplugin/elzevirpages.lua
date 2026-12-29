@@ -11,6 +11,8 @@ local util = require("util")
 
 local Auto = require("elzevirauto")
 local Bars = require("elzevirbars")
+local CatalogPages = require("elzevircatalogpages")
+local Collections = require("elzevircollections")
 local Connect = require("elzevirconnect")
 local Dialog = require("elzevirdialog")
 local Draw = require("elzevirdraw")
@@ -41,6 +43,7 @@ local RESULTS = {
 
 local Pages = { send = Import.page, removed = Import.removedPage }
 for name, page in pairs(ReadingPages) do Pages[name] = page end
+for name, page in pairs(CatalogPages) do Pages[name] = page end
 Pages.tapName, Pages.hidingGesture = nil, nil
 
 local function goTo(win, id, arg)
@@ -127,7 +130,10 @@ function Pages.home(win)
     local function row(icon, title, sub, id)
         table.insert(list, blocks:row{ icon = icon, title = t(title), sub = sub, nav = true, tap = goTo(win, id) })
     end
-    if account then row("synchro", "page.sync", autoLabel(), "sync") end
+    if account then
+        row("bibliotheque", "catalog.title", t("home.catalog"), "catalog")
+        row("synchro", "page.sync", autoLabel(), "sync")
+    end
     row("livre", "page.reading", t("home.reading"), "reading")
     if account then
         local families = Fonts.list()
@@ -155,6 +161,9 @@ function Pages.sync(win)
     local settings, last, inventory = Auto.settings(), lastSync(state), History.inventory(state)
     local summary, flipSummary = defaultOn(win, "sync_summary")
     local corrections, flipCorrections = defaultOn(win, "sync_metadata")
+    local shelves, flipShelves = defaultOn(win, "sync_shelves")
+    local marks, flipMarks = defaultOn(win, "sync_marks")
+    local highlights, flipHighlights = defaultOn(win, "sync_highlights")
     local function toggle(name, title, sub)
         return blocks:row{ title = t(title), sub = t(sub), toggle = settings[name] or false, tap = function()
             Auto.change(name, not settings[name])
@@ -180,6 +189,13 @@ function Pages.sync(win)
         blocks:row{ title = t("page.folder"), sub = app:syncFolder() or t("folder.unset"), nav = true, tap = goTo(win, "folder") },
         blocks:row{ title = t("page.fonts"), value = t(fonts and "fonts.on" or "fonts.off"), nav = true, tap = goTo(win, "fonts") },
         blocks:row{ title = t("sync.corrections"), sub = t("sync.correctionsHelp"), toggle = corrections, tap = flipCorrections },
+        blocks:section(t("site.title")),
+        blocks:row{ title = t("site.highlights"), sub = t("site.highlightsHelp"), toggle = highlights, tap = flipHighlights },
+        blocks:row{ title = t("site.shelves"), sub = t("site.shelvesHelp"), toggle = shelves, tap = function()
+            if not shelves then Collections.forget() end
+            flipShelves()
+        end },
+        blocks:row{ title = t("site.marks"), sub = t("site.marksHelp"), toggle = marks, tap = flipMarks },
         blocks:text(t("sync.help"), { small = true }),
     } }
 end
@@ -317,7 +333,7 @@ local function ask(options)
         enter_callback = submit,
         buttons = { {
             { text = t("button.cancel"), id = "close", callback = function() UIManager:close(dialog) end },
-            { text = t("button.save"), callback = submit },
+            { text = options.ok or t("button.save"), callback = submit },
         } },
     }
     UIManager:show(dialog)
@@ -718,6 +734,7 @@ function Pages.gestures(win)
         blocks:text(t("gestures.help")),
         blocks:section(t("gestures.koreader")),
         blocks:row{ title = t("home.action"), sub = t("gestures.settingsHelp") },
+        blocks:row{ title = t("catalog.title"), sub = t("gestures.catalogHelp") },
         blocks:row{ title = t("page.hide_gesture"), sub = ReadingPages.hidingGesture(win.app.ui), nav = true, tap = goTo(win, "hide_gesture") },
         blocks:row{ title = t("library.refresh"), sub = t("gestures.refreshHelp") },
         blocks:section(t("gestures.simpleui")),

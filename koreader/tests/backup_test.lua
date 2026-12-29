@@ -57,6 +57,7 @@ package.loaded["elzevirwifi"] = {
     release = function(callback) callback(true) end,
     closeOnExit = nothing,
 }
+package.loaded["elzevirsite"] = { options = function() return {} end, receive = function() return false end }
 _G.G_reader_settings = { data = {} }
 
 -- KOReader démarre avec les réglages `data` du module.

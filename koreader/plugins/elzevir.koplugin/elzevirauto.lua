@@ -29,6 +29,7 @@ local Ignored = require("elzevirignored")
 local Library = require("elzevirlibrary")
 local News = require("elzevirnews")
 local Settings = require("elzevirsettings")
+local Site = require("elzevirsite")
 local Task = require("elzevirtask")
 local Wifi = require("elzevirwifi")
 local Window = require("elzevirwindow")
@@ -170,7 +171,8 @@ local function finish(result, details)
     News.store(plugin.state, details.news)
     if complete then setDue(false) elseif finished.inventory_only or suspended then setDue(true) end
     if details.fonts then Fonts.register(details.fonts.added) end
-    if (details.books or 0) > 0 then Library.refresh() elseif complete then Library.updateCards() end
+    local changed = details.site and Site.receive(plugin.state, finished.account, details.site, plugin.ui)
+    if (details.books or 0) > 0 or changed then Library.refresh() elseif complete then Library.updateCards() end
     Wifi.release(noteWifi)
     schedule()
     Window.refresh()
@@ -217,13 +219,14 @@ local function prepare(inventory_only)
         inventory_only = inventory_only,
         fonts = plugin.state:nilOrTrue("sync_fonts"),
         corrections = plugin.state:nilOrTrue("sync_metadata"),
+        site = Site.options(plugin.state, inventory_only),
     }
 end
 
 -- `how` : « start », « stop » ou « hours », pour l'historique.
 local function begin(inventory_only, how)
     local job, problem = prepare(inventory_only)
-    run = { inventory_only = inventory_only, how = how, dir = job and job.settings.sync_dir }
+    run = { inventory_only = inventory_only, how = how, dir = job and job.settings.sync_dir, account = job and job.account }
     save("auto_last", { time = os.time() }) -- avant tout : un plantage ne doit pas la relancer sans fin
     -- Un échec n'est pas retenté toutes les dix minutes, mais au prochain déclencheur.
     if not inventory_only then setDue(false) end

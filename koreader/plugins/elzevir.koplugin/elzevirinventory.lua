@@ -116,6 +116,23 @@ function Inventory.identify(files, entries, data)
     return found
 end
 
+local function accountKey(account)
+    return account.address .. " " .. account.username
+end
+
+-- Garde le livre de chaque fichier, pour ouvrir depuis la bibliothèque du serveur un livre déjà là.
+local function keepIds(cache, account, book_files)
+    local files = {}
+    for path, id in pairs(book_files) do files[path] = id or nil end
+    local old = cache:readSetting("ids")
+    local same = type(old) == "table" and old.account == accountKey(account)
+    for path, id in pairs(files) do same = same and old.files[path] == id end
+    for path in pairs(same and old.files or {}) do same = same and files[path] ~= nil end
+    if same then return end
+    cache:saveSetting("ids", { account = accountKey(account), files = files })
+    cache:flush()
+end
+
 --- Dans un sous-processus. Renvoie `failure` (« folder », « tooMany ») ou la réponse du serveur, avec
 --- dans `unknown_files` les livres absents de sa bibliothèque, et dans `removed_files` ceux qui en ont été
 --- supprimés et peuvent y revenir (nil si le serveur ne les indique pas). `book_files` : voir `Inventory.identify`.
@@ -150,6 +167,7 @@ function Inventory.send(dir, account, identity)
         return type(hashes) == "table" and Inventory.select(files, entries, hashes) or nil
     end
     local book_files = code == 200 and data and Inventory.identify(files, entries, data) or nil
+    if book_files then keepIds(cache, account, book_files) end
     local known_files = book_files and {}
     for _i, file in ipairs(book_files and files or {}) do
         local id = book_files[file.path]
@@ -164,6 +182,27 @@ function Inventory.send(dir, account, identity)
         book_files = book_files,
         known_files = known_files,
     }
+end
+
+--- Livres de la liseuse d'après le dernier inventaire, relu dans son fichier : { paths = empreinte → chemins triés, ids =
+--- identifiant (texte) → chemin }. Les identifiants sont ceux du compte `account` : un autre serveur a les siens. Un
+--- fichier effacé depuis n'y est pas.
+function Inventory.known(account)
+    local cache = LuaSettings:open(DataStorage:getSettingsDir() .. "/elzevir-inventaire.lua")
+    local books, ids = cache:readSetting("books") or {}, cache:readSetting("ids") or {}
+    local ordered, known = {}, { paths = {}, ids = {} }
+    for path in pairs(books) do table.insert(ordered, path) end
+    table.sort(ordered)
+    for _i, path in ipairs(ordered) do
+        local md5 = type(books[path]) == "table" and books[path].md5
+        if md5 and lfs.attributes(path, "mode") == "file" then
+            known.paths[md5] = known.paths[md5] or {}
+            table.insert(known.paths[md5], path)
+            local id = ids.account == accountKey(account) and ids.files[path]
+            if id and not known.ids[id] then known.ids[id] = path end
+        end
+    end
+    return known
 end
 
 local running -- annule l'envoi en cours

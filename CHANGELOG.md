@@ -2,7 +2,19 @@
 
 The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text.
 
-## 1.6.0
+## 1.6.1
+
+"Elzevir library", in the Elzevir menu and settings, shows all your books without leaving the e-reader: covers, search, series, shelves, sort. "Receive now" flags a book and syncs. Books already here open from there.
+
+Highlights and notes added, changed or deleted on the site reach KOReader. They are applied when the book is opened, or while it is open and you are not using the screen. If both sides changed, the version of the e-reader is kept. The highlights of the book are copied first.
+
+Your shelves become KOReader collections, with the books that are on the e-reader. Your own collections are never touched.
+
+A book marked as read or rated on the site is marked here too, unless you changed it here since.
+
+Reading on the site, then on the e-reader, brings you back to the same passage: the plugin looks for its text in the book. If it is not found, the page does not move and you choose.
+
+Highlights, shelves and read books can each be turned off on the Sync page.
 
 When you correct a book's details on the e-reader ("Book information": title, authors, series, volume, language, summary), the next sync sends the change to Elzevir. The site shows the current value and yours, and you accept or ignore each one. Nothing is replaced without your consent, on the site or on the e-reader.
 
@@ -18,7 +30,7 @@ Choose the gesture that hides the reading bars in the Elzevir settings, "Reading
 
 "Send books to the server" shows titles and authors instead of file names, and has "Check all".
 
-Corrections, ratings and reviews need Elzevir server 1.6.0. With an older one, everything else works as before.
+All this needs Elzevir server 1.6.1. With an older one, everything else works as before.
 
 ## 1.5.2
 

@@ -42,6 +42,11 @@ Les autres points internes au plugin sont dans [`README.fr.md`](README.fr.md), �
 
 ## 4. À valider sur la Vivlio
 
+- **Reçu du site** (1.6.1), serveur 1.6.1, un EPUB présent sur la liseuse :
+  1. « Bibliothèque Elzevir » : temps d'affichage des couvertures en Wi-Fi, pages suivantes, « Recevoir maintenant ».
+  2. Surligner sur le site, synchroniser, ouvrir le livre : passage exact. Le modifier, puis le supprimer sur le site.
+  3. Lire sur le site, ouvrir le livre : même passage, puis l'inverse. Durée de la recherche dans un gros livre.
+  4. Étagères dans les collections ; livre marqué lu sur le site.
 - **Synchronisation automatique**, jamais essayée sur l'appareil. Dans l'ordre, un livre marqué à chaque fois et le résultat lu
   dans « Synchronisation » → « Historique » et `crash.log` (lignes `elzevir:`) :
   1. « À l'allumage », Wi-Fi éteint, réseau connu à portée, sans livre ouvert : le livre arrive, aucune fenêtre du système, le

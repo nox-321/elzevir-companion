@@ -203,6 +203,7 @@ end
 -- Ni l'identifiant ni le nom de la liseuse (`elzevirdevice.lua`) : ils sont à elle seule.
 local function classifyElzevir(key)
     if key == "simple_mode" or key == "topbar" or key == "bottombar" or key == "sync_fonts" or key == "sync_metadata"
+            or key == "sync_shelves" or key == "sync_marks" or key == "sync_highlights"
             or key == "sync_summary" or key == "update_notify" or key == "update_backup" then
         return "boolean"
     end

@@ -29,9 +29,10 @@ local t = require("elzevirlang").t
 
 local Home = {}
 
---- Action proposée dans les gestes de KOReader, avec ou sans SimpleUI.
+--- Actions proposées dans les gestes de KOReader, avec ou sans SimpleUI.
 function Home.registerGesture()
     Dispatcher:registerAction(ACTION_ID, { category = "none", event = "ElzevirShowSettings", title = t("home.action"), general = true })
+    Dispatcher:registerAction("elzevir_catalog", { category = "none", event = "ElzevirShowCatalog", title = t("catalog.title"), general = true })
 end
 
 --- Action « Elzevir » proposée dans SimpleUI. `open` ouvre les réglages.

@@ -9,6 +9,7 @@ COMMENT ÇA MARCHE
   · Pour les notes et avis, il ne le dit pas : ils partent tous, et `metadata` signale un serveur qui les accepte (1.6.0).
   · Les surlignages, les corrections, les notes et les avis ne partent que pour les livres connus d'Elzevir ; le temps de lecture, pour tous, par
     empreinte.
+  · Ensuite, ce qui vient du site est demandé (`elzevirsite.lua`), si le serveur sait le donner.
   · Tout se passe dans un sous-processus. Les envois sont bornés ; ce qui n'est pas parti part à la synchronisation suivante.
   · Un échec va dans crash.log et ne change pas le résultat de la synchronisation.
 ]]
@@ -21,6 +22,7 @@ local Corrections = require("elzevircorrections")
 local Highlights = require("elzevirhighlights")
 local Net = require("elzevirnet")
 local Reviews = require("elzevirreviews")
+local Site = require("elzevirsite")
 local Statistics = require("elzevirstatistics")
 local Task = require("elzevirtask")
 
@@ -61,8 +63,9 @@ local function post(path, books, encode, account, identity, on_received)
 end
 
 --- Dans un sous-processus. `sent` : résultat de `Inventory.send`. `patient` : attendre que KOReader ait fini d'écrire ses
---- statistiques ; sinon elles partiront la fois suivante. `corrections` : envoyer aussi les corrections des fiches.
-function Reading.send(account, identity, sent, patient, corrections)
+--- statistiques ; sinon elles partiront la fois suivante. `options` : { corrections = envoyer aussi celles des fiches, site =
+--- voir `Site.options` }. Renvoie ce qui est à donner à `Site.receive`, nil s'il n'y a rien.
+function Reading.send(account, identity, sent, patient, options)
     local data = sent.code == 200 and sent.data
     if not data or not identity.device_id or not sent.known_files then return end
     if type(data.annotations) ~= "table" or type(data.statistics) ~= "table" then return end
@@ -84,22 +87,32 @@ function Reading.send(account, identity, sent, patient, corrections)
             cache:flush()
         end)
     end
+    -- Sans savoir ce que le serveur accepte, les surlignages partiraient tous, sous une forme puis sous l'autre.
+    local features = Site.features(account)
+    if not features then return end
+    local result = {}
+    if options.site then
+        Site.sendPositions(account, identity, features, options.site.positions or {}, result)
+        Site.fetchHighlights(account, identity, features, options.site, result)
+    end
     local go_on = step("annotations", "/device/annotations", function(known)
-        return Highlights.changed(sent.known_files, data.annotations, known)
+        return Highlights.changed(sent.known_files, data.annotations, known, features.highlights)
     end, Highlights.encode)
-    if go_on and corrections and type(data.metadata) == "table" then
+    if go_on and options.corrections and type(data.metadata) == "table" then
         go_on = step("metadata", "/device/metadata", function(known)
             return Corrections.changed(sent.known_files, data.metadata, known)
         end, Corrections.encode)
     end
-    if not go_on then return end
+    if not go_on then return result end
     go_on = step("statistics", "/device/statistics", function(known)
         return Statistics.changed(data.statistics, known, patient)
     end, Statistics.encode)
-    if not go_on or type(data.metadata) ~= "table" then return end
-    step("reviews", "/device/reviews", function(known)
+    if not go_on or type(data.metadata) ~= "table" then return result end
+    go_on = step("reviews", "/device/reviews", function(known)
         return Reviews.list(sent.known_files, known)
     end, Reviews.encode, Reviews.received)
+    if go_on and options.site then Site.fetch(account, identity, sent.known_files, features, options.site, result) end
+    return result
 end
 
 local running -- annule l'envoi en cours
@@ -110,14 +123,16 @@ function Reading.cancel()
     running = nil
 end
 
---- Envoie sans attendre ni rien afficher.
-function Reading.start(account, identity, sent, corrections)
+--- Envoie sans attendre ni rien afficher. `callback` reçoit ce qui vient du site.
+function Reading.start(account, identity, sent, options, callback)
     Reading.cancel()
     if sent.code ~= 200 then return end
     running = Task.run(function()
-        Reading.send(account, identity, sent, true, corrections)
-        return {}
-    end, function() running = nil end)
+        return { site = Reading.send(account, identity, sent, true, options) }
+    end, function(result)
+        running = nil
+        if result and result.site then callback(result.site) end
+    end)
 end
 
 return Reading

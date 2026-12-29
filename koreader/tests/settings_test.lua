@@ -68,11 +68,12 @@ Settings.merge(reader, disabled, { plugins_disabled = { elzevir = true, calibre 
 check("module désactivé ici le reste", disabled.plugins_disabled.ssh == true and disabled.plugins_disabled.calibre == true)
 check("Elzevir jamais désactivé par une restauration", disabled.plugins_disabled.elzevir == nil)
 
-local elzevir = Settings.filter(files["settings/elzevir"], { topbar = false, bottombar = true, bars = { top = { margin = 4, items = { title = "center" } } }, simple_mode = true, sync_fonts = false, sync_metadata = false, keep_patches = true, last_backup = 1,
+local elzevir = Settings.filter(files["settings/elzevir"], { topbar = false, bottombar = true, bars = { top = { margin = 4, items = { title = "center" } } }, simple_mode = true, sync_fonts = false, sync_metadata = false, sync_shelves = false, sync_marks = true, sync_highlights = false, keep_patches = true, last_backup = 1,
     device_id = "0123", device_name = "Salon" })
 check("barres de lecture et mode simple sauvegardés", elzevir.topbar == false and elzevir.bottombar == true
     and elzevir.bars.top.items.title == "center" and elzevir.simple_mode == true)
 check("synchronisation des polices et des corrections sauvegardées", elzevir.sync_fonts == false and elzevir.sync_metadata == false)
+check("étagères, marques et surlignages du site sauvegardés", elzevir.sync_shelves == false and elzevir.sync_marks == true and elzevir.sync_highlights == false)
 local function gesture(value) return Settings.filter(files["settings/elzevir"], { bars_gesture = value }).bars_gesture end
 check("geste des barres sauvegardé", gesture({ name = "tap_top_left_corner", previous = { toggle_bookmark = true } }).previous.toggle_bookmark)
 check("pas s'il cache un accès", gesture({ name = "tap_top_left_corner", previous = { ssh_start = true } }) == nil and gesture("x") == nil)

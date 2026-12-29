@@ -3,10 +3,12 @@ Fenêtre plein écran des réglages : une pile de pages, faites de blocs (`elzev
 `elzevirpages.lua` et `elzevirreadingpages.lua`.
 
 COMMENT ÇA MARCHE
-  · Une page est une fonction qui renvoie { title, path, blocks, pinned, footer }. Elle est rappelée à chaque changement
+  · Une page est une fonction qui renvoie { title, path, blocks, pinned, footer, pager }. Elle est rappelée à chaque changement
     (`update`) : elle lit les réglages à ce moment, et n'en garde pas de copie.
   · Ce qui dépasse passe sur une page suivante, jamais hors de l'écran. `pinned` et `footer` restent en place ; si l'écran
     est trop bas (paysage), `pinned` défile avec le reste.
+  · Une liste lue morceau par morceau (bibliothèque du serveur) tourne ses pages elle-même : `pager` = { page, pages, turn(pas),
+    label }. Ses blocs doivent tenir dans `Window:room()`.
   · Tout est peint et rafraîchi en entier : sur encre électronique, une zone peinte sans être déclarée à `setDirty` garde
     l'image précédente.
   · Les zones d'appui sont relevées pendant la peinture. Avec des touches de direction, elles forment aussi la liste de ce
@@ -93,6 +95,11 @@ function Window:isShowing(id)
     return current == self and self:top().id == id
 end
 
+--- Faux une fois la fenêtre fermée.
+function Window:isOpen()
+    return current == self
+end
+
 -- La page affichée est quittée : `data.on_leave` arrête ce qu'elle avait lancé.
 function Window:leave()
     local data = self:data()
@@ -107,6 +114,11 @@ local function heightOf(blocks)
     local height = 0
     for _i, block in ipairs(blocks) do height = height + block.height end
     return height
+end
+
+--- Hauteur disponible pour les blocs d'une page qui a un `pager`, et un `footer` de hauteur `footer`.
+function Window:room(footer)
+    return self.dimen.h - px(HEADER) - px(24) - px(20) - px(PAGER) - (footer or 0)
 end
 
 --- Répartit `blocks` en pages de hauteur `room` au plus.
@@ -143,7 +155,7 @@ function Window:build()
     end
     if screen.pinned then room = room - screen.pinned.height end
     screen.pages = { screen.blocks }
-    if heightOf(screen.blocks) > room then screen.pages = Window.paginate(screen.blocks, room - px(PAGER)) end
+    if not screen.pager and heightOf(screen.blocks) > room then screen.pages = Window.paginate(screen.blocks, room - px(PAGER)) end
     top.page = math.max(1, math.min(top.page, #screen.pages))
     self.screen = screen
 end
@@ -180,15 +192,16 @@ function Window:paintHeader(bb, touch)
 end
 
 function Window:paintPager(bb, y, touch)
-    local top, count = self:top(), #self.screen.pages
+    local pager = self.screen.pager or { page = self:top().page, pages = #self.screen.pages }
+    local page, count = pager.page, pager.pages
     local margin, width, height = px(MARGIN), px(330), px(104)
     for _i, step in ipairs{ -1, 1 } do
         local x = step == -1 and margin or self.dimen.w - margin - width
-        local possible = step == -1 and top.page > 1 or step == 1 and top.page < count
+        local possible = step == -1 and page > 1 or step == 1 and page < count
         Draw.button(bb, x, y, width, height, { label = t(step == -1 and "window.previous" or "window.next"), dim = not possible, size = 38 })
         if possible then touch(x, y - px(8), width, height + px(16), function() self:turn(step) end) end
     end
-    Draw.line(bb, self.dimen.w / 2, y + height / 2, t("window.page", { page = top.page, pages = count }),
+    Draw.line(bb, self.dimen.w / 2, y + height / 2, pager.label or t("window.page", { page = page, pages = count }),
         { size = 35, align = "center" }, self.dimen.w - 2 * (margin + width) - px(20))
 end
 
@@ -218,7 +231,7 @@ function Window:paint(bb)
         bottom = bottom - screen.footer.height
         screen.footer.paint(bb, x, bottom, width, touch)
     end
-    if #screen.pages > 1 then self:paintPager(bb, bottom - px(112), touch) end
+    if #screen.pages > 1 or screen.pager and screen.pager.pages > 1 then self:paintPager(bb, bottom - px(112), touch) end
     self:paintFocus(bb)
 end
 
@@ -236,6 +249,12 @@ end
 function Window:turn(step)
     local top = self:top()
     if not self.screen then return end
+    if self.screen.pager then
+        self.focus = nil
+        local wanted = self.screen.pager.page + step
+        if wanted >= 1 and wanted <= self.screen.pager.pages then self.screen.pager.turn(wanted) end
+        return
+    end
     local page = math.max(1, math.min(top.page + step, #self.screen.pages))
     if page == top.page then return end
     top.page, self.focus = page, nil

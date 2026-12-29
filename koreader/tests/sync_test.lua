@@ -29,6 +29,7 @@ package.loaded["elzevirlibrary"] = { refresh = function() log("bibliothèque") e
 package.loaded["elzevirinventory"] = { cancel = function() log("inventaire annulé") end }
 package.loaded["elzevirhome"] = {}
 package.loaded["elzevirreading"] = { cancel = function() log("journal annulé") end }
+package.loaded["elzevirsite"] = { options = function() return {} end, receive = function() return false end }
 package.loaded["elzevirdevice"] = { fields = function() return {} end }
 package.loaded["elzevirfonts"] = { register = function() return true end }
 package.loaded["elzevirnews"] = { due = function() return { current = "1" } end, store = function(_, news) log("version " .. tostring(news)) end }

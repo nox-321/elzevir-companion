@@ -43,6 +43,7 @@ local Inventory = require("elzevirinventory")
 local Library = require("elzevirlibrary")
 local News = require("elzevirnews")
 local Reading = require("elzevirreading")
+local Site = require("elzevirsite")
 local Task = require("elzevirtask")
 local Window = require("elzevirwindow")
 local t = require("elzevirlang").t
@@ -216,6 +217,7 @@ local function start(plugin, opds)
         open_file = openFile(),
         fonts = state:nilOrTrue("sync_fonts"),
         corrections = state:nilOrTrue("sync_metadata"),
+        site = Site.options(state),
         progress = progressPath(),
         news = News.due(state, plugin.version),
     }
@@ -295,14 +297,15 @@ local function start(plugin, opds)
             return Dialog.message(t("sync.failed"))
         end
         updateOpds(opds, result)
-        if result.books == 0 then Library.updateCards() elseif not books_done then Library.refresh() end
+        local ui = currentUI()
+        local changed = result.site and Site.receive(state, account, result.site, ui)
+        if result.books == 0 and not changed then Library.updateCards() elseif changed or not books_done then Library.refresh() end
         if result.inventory then History.setInventory(state, result.inventory, Ignored.count(state, result.unknown)) end
         News.store(state, result.news)
         if kind == "done" then Auto.forgetRefusal() end
         local live_fonts = not result.fonts or Fonts.register(result.fonts.added)
         record(kind, result)
         if hidden and kind == "done" then return end
-        local ui = currentUI()
         showSummary(ui and ui.elzevir or plugin, result, kind, live_fonts)
     end)
     UIManager:scheduleIn(REFRESH_S, follow)

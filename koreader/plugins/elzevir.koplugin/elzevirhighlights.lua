@@ -22,6 +22,7 @@ local util = require("util")
 -- Limites du serveur, en caractères.
 local MAX_TEXT, MAX_CHAPTER, MAX_PAGE = 20000, 500, 20
 local MAX_ANNOTATIONS = 5000
+local MAX_POSITION, MAX_COLOR, MAX_ID = 1000, 20, 64
 local MAX_BYTES = 3 * 1024 * 1024 -- d'un livre ; le serveur accepte des envois de 4 Mo
 
 local Highlights = {}
@@ -51,15 +52,28 @@ local function cleanDate(text)
     return time and os.date("%Y-%m-%d", time) == text:sub(1, 10) and text or nil
 end
 
---- Citations à envoyer, d'après la liste `annotations` de KOReader.
-function Highlights.pick(annotations)
+-- Position d'un livre EPUB. Celle d'un PDF est un tableau : le site n'en fait rien.
+local function position(value)
+    return type(value) == "string" and #value <= MAX_POSITION and value or nil
+end
+
+--- Citations à envoyer, d'après la liste `annotations` de KOReader. `located` : avec leur place, leur aspect et leur
+--- identifiant s'ils viennent du site ; un serveur antérieur à la 1.6.1 les refuserait.
+function Highlights.pick(annotations, located)
     local picked = {}
     for _i, item in ipairs(annotations) do
         local text = item.drawer and Highlights.clean(item.text, MAX_TEXT) or nil
         local note = Highlights.clean(item.note, MAX_TEXT)
         if (text or note) and #picked < MAX_ANNOTATIONS then
             local page = item.pageref or item.pageno
+            local pos0, pos1 = position(item.pos0), position(item.pos1)
+            if not pos0 or not pos1 then pos0, pos1 = not item.drawer and position(item.page) or nil, nil end
             table.insert(picked, {
+                pos0 = located and pos0 or nil,
+                pos1 = located and pos1 or nil,
+                color = located and pos0 and Highlights.clean(item.color, MAX_COLOR) or nil,
+                drawer = located and pos0 and Highlights.clean(item.drawer, MAX_COLOR) or nil,
+                id = located and Highlights.clean(item.elzevir_id, MAX_ID) or nil,
                 text = text,
                 note = note,
                 chapter = Highlights.clean(item.chapter, MAX_CHAPTER),
@@ -71,11 +85,14 @@ function Highlights.pick(annotations)
     return picked
 end
 
---- Empreinte d'une liste rendue par `pick`.
-function Highlights.stateOf(picked)
+local FIELDS = { "text", "note", "chapter", "page", "created_at" }
+local LOCATED_FIELDS = { "text", "note", "chapter", "page", "created_at", "pos0", "pos1", "color", "drawer", "id" }
+
+--- Empreinte d'une liste rendue par `pick`. `located` la change toujours : le serveur reçoit alors tout une fois de plus.
+function Highlights.stateOf(picked, located)
     local parts = {}
     for _i, item in ipairs(picked) do
-        for _j, key in ipairs{ "text", "note", "chapter", "page", "created_at" } do
+        for _j, key in ipairs(located and LOCATED_FIELDS or FIELDS) do
             local value = item[key]
             table.insert(parts, value and #value .. ":" .. value or "-")
         end
@@ -106,10 +123,10 @@ local function openBook()
     if file and type(annotations) == "table" then return ffiUtil.realpath(file), annotations end
 end
 
-local function readSidecar(sidecar)
+local function readSidecar(sidecar, located)
     local annotations = DocSettings.openSettingsFile(sidecar).data.annotations
     if type(annotations) ~= "table" then return end
-    local ok, picked = pcall(Highlights.pick, annotations)
+    local ok, picked = pcall(Highlights.pick, annotations, located)
     if ok then return picked end
     logger.warn("elzevir: surlignages illisibles :", sidecar, picked)
 end
@@ -117,27 +134,30 @@ end
 --- Livres dont les citations ne sont pas celles que le serveur a déjà. `files` : fichiers connus du serveur, liste de
 --- { path, md5, id } ; `states` : empreinte → état chez lui ; `known` : états gardés, fiche → { size, date, state }.
 --- Renvoie une liste de { book, state, read }, les états à garder, et vrai s'ils ont changé. `read()` rend les citations de
---- toutes les copies du livre, nil si l'une ne se lit plus.
-function Highlights.changed(files, states, known)
+--- toutes les copies du livre, nil si l'une ne se lit plus. `located` : voir `pick`.
+function Highlights.changed(files, states, known, located)
+    located = located or nil
     local open_path, open_annotations = openBook()
     local kept, dirty, groups, order = {}, false, {}, {}
     for _i, file in ipairs(files) do
         local state, read
         if open_path and ffiUtil.realpath(file.path) == open_path then
-            local ok, picked = pcall(Highlights.pick, open_annotations)
-            state, read = ok and Highlights.stateOf(picked), function() return picked end
+            local ok, picked = pcall(Highlights.pick, open_annotations, located)
+            state, read = ok and Highlights.stateOf(picked, located), function() return picked end
         else
             local sidecar, attr = Highlights.findSidecar(file.path)
             if sidecar then
                 local entry = known[sidecar]
-                if type(entry) ~= "table" or entry.size ~= attr.size or entry.date ~= attr.modification then
-                    local picked = readSidecar(sidecar)
+                if type(entry) ~= "table" or entry.size ~= attr.size or entry.date ~= attr.modification
+                        or entry.located ~= located then
+                    local picked = readSidecar(sidecar, located)
                     -- Faux : illisible, inutile d'y revenir tant qu'elle ne change pas.
-                    entry = { size = attr.size, date = attr.modification, state = picked and Highlights.stateOf(picked) or false }
+                    entry = { size = attr.size, date = attr.modification, located = located,
+                        state = picked and Highlights.stateOf(picked, located) or false }
                     dirty = true
                 end
                 kept[sidecar] = entry
-                state, read = entry.state, function() return readSidecar(sidecar) end
+                state, read = entry.state, function() return readSidecar(sidecar, located) end
             end
         end
         if state ~= nil then

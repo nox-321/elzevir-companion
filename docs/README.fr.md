@@ -48,11 +48,13 @@ La barre du haut du plugin Elzevir n'a pas ces limites (§ 2).
 
 - **Réglages Elzevir** : une fenêtre plein écran où tout se règle, avec ou sans SimpleUI. Un geste ou [un bouton sur l'accueil de SimpleUI](#ouvrir-les-réglages) l'ouvrent aussi.
 - **Association par un code** : catalogue OPDS et progression configurés sans saisir de mot de passe.
+- **Bibliothèque Elzevir** : tous les livres du compte, avec couvertures et recherche ; en recevoir un sans passer par le site.
 - **Synchroniser** : télécharge les livres marqués « Envoyer à la liseuse », depuis le menu ou un onglet de SimpleUI, puis affiche un résumé.
 - **Inventaire** : signale à Elzevir les livres réellement présents sur la liseuse.
 - **Surlignages et temps de lecture** : les passages surlignés, les notes et le temps lu, à retrouver dans Elzevir.
 - **Corrections faites sur la liseuse** : un titre, un auteur ou une série modifiés dans KOReader sont proposés sur le site d'Elzevir.
 - **Notes et avis** : ceux donnés à un livre dans KOReader se retrouvent dans Elzevir, pour toi seul.
+- **Reçu du site** : surlignages, étagères, livres lus et notes ; la lecture reprend au même passage que sur le site.
 - **Envoyer des livres au serveur** : ajoute à Elzevir les EPUB et les CBZ choisis dans une liste.
 - **Nom de la liseuse** : distingue plusieurs liseuses dans Elzevir, même du même modèle.
 - **Polices** : installe celles déposées dans Elzevir.
@@ -150,6 +152,12 @@ s'applique aussitôt au livre ouvert. Un aperçu en haut de la page montre le r�
 - **Défilement continu** d'un EPUB : les barres de KOReader reviennent. Il n'y a pas de marge à réserver, et des lignes seraient
   cachées.
 - Temps restant : d'après les statistiques de lecture de KOReader. Rien ne s'affiche si elles sont désactivées.
+
+### Bibliothèque Elzevir
+
+Menu Elzevir → **Bibliothèque Elzevir**, l'accueil des réglages, ou un geste. Tous les livres du compte, avec leur couverture :
+recherche, séries, étagères, tri. La fiche d'un livre propose **Recevoir maintenant** (il est marqué, puis la synchronisation
+part) ou **Ouvrir** s'il est déjà là. Il faut une connexion et un serveur Elzevir 1.6.1.
 
 ### Synchroniser
 
@@ -266,7 +274,7 @@ sous-dossiers compris. Aucun titre ni nom de fichier ne part. Le résumé de la 
 ### Surlignages, notes et temps de lecture
 
 Ils partent après chaque inventaire, sans rien afficher. Elzevir les montre dans « Citations » et « Statistiques », à toi seul,
-même pour un livre partagé. L'envoi va dans un seul sens : le module lit les fichiers de KOReader et ne les modifie jamais.
+même pour un livre partagé. Ceux du site arrivent aussi sur la liseuse : voir [Reçu du site](#reçu-du-site).
 
 - Surlignages et notes des livres connus d'Elzevir, dans le dossier de synchronisation. Les signets simples sont ignorés.
 - Un surlignage effacé sur la liseuse l'est aussi dans Elzevir. Un livre retiré de la liseuse y garde ses citations, comme un
@@ -296,8 +304,23 @@ privés, même pour un livre partagé.
 
 - La dernière valeur saisie l'emporte, sur la liseuse ou sur le site.
 - Effacer une note ou un avis sur la liseuse ne retire que ce qu'elle avait envoyé, jamais ce qui a été saisi sur le site.
-- Rien ne revient vers la liseuse. Un avis de plus de 20 000 caractères n'est pas envoyé en entier.
+- Un avis de plus de 20 000 caractères n'est pas envoyé en entier.
 - Il faut un serveur Elzevir 1.6.0 ; avec un plus ancien, rien ne part.
+
+### Reçu du site
+
+Il faut un serveur Elzevir 1.6.1. Les trois premiers se coupent un par un : réglages, **Synchronisation**, « Reçu du site ».
+
+- **Surlignages et notes** ajoutés, modifiés ou supprimés sur le site : appliqués à l'ouverture du livre ou, s'il est ouvert, au bout
+  de quelques secondes sans menu, sélection ni fenêtre. Rien n'est écrit dans un livre fermé.
+  Modifié des deux côtés : la version de la liseuse est gardée. Passage introuvable : rien n'est ajouté, et le site le dit.
+- Avant toute modification, les surlignages du livre sont copiés dans `settings/elzevir-surlignages/` (trois copies par livre).
+- **Étagères** : elles deviennent des collections de KOReader, avec les livres présents sur la liseuse. Tes propres collections ne sont
+  jamais modifiées, même si elles portent le même nom. Option coupée : les collections restent telles quelles.
+- **Livres lus et notes** : repris dans « État du livre », sauf si tu les as changés plus récemment sur la liseuse.
+- **Reprise de la lecture** (EPUB) : la « Synchronisation de la progression » de KOReader fonctionne comme avant, avec ses réglages. Le
+  module envoie en plus le texte du début de la page, et cherche dans le livre celui venu du site. Texte répété : même chapitre, puis
+  pourcentage le plus proche. Introuvable : la page ne bouge pas, et une fenêtre propose d'aller au pourcentage.
 
 ### Polices
 
@@ -416,7 +439,7 @@ Réglages Elzevir → **Liseuse et compte** → **Mode simple**, puis redémarre
 | Onglet | Contenu |
 |---|---|
 | Livre (en lecture) | Table des matières, Aller à la page, Rechercher dans le livre, Signets, Retour à la bibliothèque |
-| Elzevir | Synchroniser maintenant, Envoyer des livres au serveur, Réglages Elzevir… |
+| Elzevir | Bibliothèque Elzevir, Synchroniser maintenant, Envoyer des livres au serveur, Réglages Elzevir… |
 | Appareil | Wi-Fi, Lumière, Mode nuit, Veille, Redémarrer KOReader, Éteindre |
 | Avancé | Réglages de SimpleUI, Dictionnaires, Modules, Mises à jour, **Afficher tous les menus** |
 
@@ -514,6 +537,10 @@ restent configurés ; l'onglet Synchroniser et les barres de lecture disparaisse
 | Surlignages et temps de lecture | `elzevirreading.lua`, [`SPEC-1.2.1-NOUVEAUTES.md`](SPEC-1.2.1-NOUVEAUTES.md) §3 et §4. La réponse à l'inventaire donne l'état de chaque livre chez Elzevir ; seuls ceux qui diffèrent partent. États gardés dans `settings/elzevir-lectures.lua` (supprimable). |
 | Corrections | `elzevircorrections.lua`, [`SPEC-METADONNEES.md`](SPEC-METADONNEES.md) §1. Lit `custom_metadata.lua` sans le modifier. Pour un CBZ, ce que le module y a écrit lui-même (`elzevircards.lua`) ne compte pas. États dans `settings/elzevir-lectures.lua`, comme les surlignages. |
 | Notes et avis | `elzevirreviews.lua`, [`SPEC-LOT-1.6.0.md`](SPEC-LOT-1.6.0.md) §5. Lit `summary` dans la fiche du livre. Tout part à chaque fois ; le serveur ne retient que ce qui change. |
+| Reçu du site | `elzevirsite.lua` demande d'abord les capacités du serveur (`features`). Surlignages en attente et résultats à confirmer : `settings/elzevir-surlignages.lua` (supprimable : le serveur les renvoie, et un surlignage déjà là n'est pas ajouté deux fois). |
+| **⚠ Écrire un surlignage** | Seulement par `ReaderAnnotation` du livre ouvert : dans la fiche d'un livre ouvert, l'ajout serait écrasé à la fermeture. Positions vérifiées par le texte, sinon recherche. `highlight.selected_text` reste rempli après `clear()` : se fier à `hold_pos`. |
+| Étagères | Une collection du module porte `elzevir` dans ses réglages (`coll_settings`). Collections ouvertes à l'écran : remis à la synchronisation suivante. |
+| Reprise de la lecture | `elzevirpositions.lua` enveloppe `get_progress` et `update_progress` de `KOSyncClient` et rend à KOReader une réponse ordinaire : ses questions et ses réglages s'appliquent. Texte comparé sans espaces ni césures. Le site l'envoie sans espaces : la recherche est une expression rationnelle qui les accepte partout. |
 | Geste des barres | `elzevirgestures.lua` écrit dans les données du module « Gestes », en lecture seulement. Ses méthodes `on…` sont des tables appelables, pas des fonctions (`pluginloader.lua`). |
 | Polices | `elzevirfonts.lua`, [`SPEC-POLICES.md`](SPEC-POLICES.md). Journal dans le dossier lui-même, `fonts/elzevir/elzevir.lua` : le supprimer fait oublier au module les polices déjà retirées du compte, qui restent alors sur la liseuse. |
 | **⚠ Police abîmée** | KOReader ouvre au démarrage tout `.ttf` ou `.otf` de `fonts/`, dossiers cachés compris, et crengine à l'ouverture d'un livre, dans le processus principal. Sur 460 fichiers abîmés exprès, aucun n'a empêché le démarrage, mais un a figé KOReader dès qu'un livre l'a utilisé. D'où l'essai dans un sous-processus, sous un nom en `.part`, avec une minuterie du système (`alarm`) : un minuteur de Lua ne passerait jamais. |

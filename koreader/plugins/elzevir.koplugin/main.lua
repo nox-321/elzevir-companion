@@ -1,13 +1,14 @@
 --[[
 Plugin Elzevir — installation : voir https://github.com/nox-321/elzevir-companion.
 
-Le menu de KOReader n'a que l'essentiel : « Synchroniser maintenant », « Envoyer des livres au serveur » et « Réglages
+Le menu de KOReader n'a que l'essentiel : « Bibliothèque Elzevir », « Synchroniser maintenant », « Envoyer des livres au serveur » et « Réglages
 Elzevir… », qui ouvre la fenêtre du module (`elzevirwindow.lua`). Tout le reste y est. Une nouvelle version s'y ajoute en tête.
 
   · fenêtre des réglages : pages (`elzevirpages.lua`, `elzevirreadingpages.lua`), blocs et dessin (`elzevirblocks.lua`,
     `elzevirdraw.lua`), boîtes de dialogue (`elzevirdialog.lua`) ;
   · configuration du catalogue OPDS et de la progression (`elzevirsetup.lua`), avec le mot de passe ou un code
     (`elzevirpair.lua`) ; test de connexion (`elzevircheck.lua`) et journal (`elzevirjournal.lua`) ;
+  · bibliothèque complète du serveur, et demande d'un livre (`elzevircatalog.lua`, `elzevircatalogpages.lua`) ;
   · « Synchroniser maintenant », depuis le menu ou la barre de SimpleUI (`elzevirsync.lua`) ;
   · synchronisation automatique et silencieuse : à l'allumage, à l'extinction, toutes les x heures (`elzevirauto.lua`,
     `elzevirwifi.lua`) ; les deux partagent `elzevirdownload.lua` et l'historique (`elzevirhistory.lua`) ;
@@ -87,7 +88,7 @@ local UIManager = need("ui/uimanager", "show", "close", "forceRePaint", "nextTic
     "restartKOReader", "quit")
 local WidgetContainer = need("ui/widget/container/widgetcontainer", "extend")
 need("dump")
-need("apps/filemanager/filemanagerutil", "getHomeFolder")
+need("apps/filemanager/filemanagerutil", "getHomeFolder", "openFile", "saveSummary")
 need("json")
 need("libs/libkoreader-lfs", "attributes")
 need("ffi/sha2", "md5")
@@ -101,7 +102,8 @@ local Dialog = need("elzevirdialog", "show", "message", "confirm", "busy", "rest
 local Window = need("elzevirwindow", "open", "refresh", "closeAll")
 local Backup = need("elzevirbackup", "create", "apply")
 local Identity = need("elzevirdevice", "fields", "send")
-local Inventory = need("elzevirinventory", "start")
+local Inventory = need("elzevirinventory", "start", "known")
+need("elzevircatalog", "list", "groups", "request", "fetchCovers")
 local History = need("elzevirhistory", "add", "setInventory")
 local Home = need("elzevirhome", "registerGesture", "register", "state", "add")
 local Ignored = need("elzevirignored", "split", "count")
@@ -123,6 +125,15 @@ need("elzevirhighlights", "changed", "encode")
 need("elzevircorrections", "changed", "encode")
 need("elzevirreviews", "list", "encode", "received")
 need("elzevirstatistics", "changed", "encode")
+need("readcollection", "write", "addItem", "removeItem", "addCollection", "renameCollection", "removeCollection",
+    "getOrderedCollection", "updateCollectionOrder")
+need("ui/widget/booklist", "setBookInfoCacheProperty", "resetBookInfoCache")
+need("elzevircollections", "apply")
+need("elzevirmarks", "apply")
+need("elzevirtext", "normalize", "agree")
+local Annotations = need("elzevirannotations", "open", "close", "store")
+local Positions = need("elzevirpositions", "open", "close", "pending")
+local Site = need("elzevirsite", "fetch", "receive")
 local Reading = need("elzevirreading", "start", "cancel")
 need("elzevirplace", "new", "put", "isOpen")
 local Fonts = need("elzevirfonts", "sync", "register", "replaceGone")
@@ -235,6 +246,10 @@ end
 
 function Elzevir:onReaderReady()
     self.bars:start()
+    local ok, err = pcall(Annotations.open, self.ui, self.state)
+    if not ok then logger.warn("elzevir: surlignages du site non suivis", err) end
+    ok, err = pcall(Positions.open, self)
+    if not ok then logger.warn("elzevir: reprise avec le site non proposée", err) end
 end
 
 function Elzevir:onSuspend()
@@ -251,6 +266,9 @@ end
 
 function Elzevir:onCloseDocument()
     if self.bars then self.bars:detach() end
+    Annotations.close()
+    local ok, err = pcall(Positions.close)
+    if not ok then logger.warn("elzevir: texte de la page non gardé", err) end
 end
 
 --- Barres de lecture
@@ -286,6 +304,7 @@ end
 
 function Elzevir:addToMainMenu(menu_items)
     local entries = {
+        elzevir_catalog = { text = t("catalog.title"), callback = function() self:openSettings("catalog") end },
         elzevir_sync = { text = t("menu.sync"), callback = function() self:synchronize() end },
         elzevir_import = { text = t("menu.import"), callback = function() self:importBooks() end },
         elzevir_settings = { text = t("menu.settings"), callback = function() self:openSettings() end },
@@ -293,7 +312,7 @@ function Elzevir:addToMainMenu(menu_items)
     self.notice = Notice.menu(function() self:openSettings("update") end)
     local update = Notice.version() and self.notice.entry or nil
     if not SimpleMenu.isEnabled() then
-        local list = { entries.elzevir_sync, entries.elzevir_import, entries.elzevir_settings }
+        local list = { entries.elzevir_catalog, entries.elzevir_sync, entries.elzevir_import, entries.elzevir_settings }
         if update then table.insert(list, 1, update) end
         self.notice.list = list
         menu_items.elzevir = { text = "Elzevir", sorting_hint = "tools", sub_item_table = list }
@@ -319,6 +338,12 @@ end
 -- Geste « Réglages Elzevir ».
 function Elzevir:onElzevirShowSettings()
     self:openSettings()
+    return true
+end
+
+-- Geste « Bibliothèque Elzevir ».
+function Elzevir:onElzevirShowCatalog()
+    self:openSettings("catalog")
     return true
 end
 
@@ -649,11 +674,18 @@ function Elzevir:sendInventoryQuietly()
     if not account then return end
     local identity = Identity.fields(self.state)
     Inventory.start(self:syncFolder(), account, identity, function(result)
-        Reading.start(account, identity, result, self.state:nilOrTrue("sync_metadata"))
+        self:sendReading(account, identity, result)
         self:noteInventory(result)
         if result.code ~= 200 then
             logger.info("elzevir: inventaire non envoyé :", result.failure or result.code or "pas de réponse")
         end
+    end)
+end
+
+-- Après un inventaire, sans rien afficher : le journal de lecture part, et ce qui vient du site est appliqué.
+function Elzevir:sendReading(account, identity, sent)
+    Reading.start(account, identity, sent, { corrections = self.state:nilOrTrue("sync_metadata"), site = Site.options(self.state) }, function(site)
+        if Site.receive(self.state, account, site, self.ui) then Library.refresh() end
     end)
 end
 
@@ -675,7 +707,7 @@ function Elzevir:withInventory(callback)
         local identity = Identity.fields(self.state)
         cancel = Inventory.start(self:syncFolder(), account, identity, function(result)
             dialog:close()
-            Reading.start(account, identity, result, self.state:nilOrTrue("sync_metadata"))
+            self:sendReading(account, identity, result)
             self:noteInventory(result)
             local code, data = result.code, result.data
             if result.failure == "folder" then

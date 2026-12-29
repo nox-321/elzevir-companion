@@ -10,6 +10,7 @@ local device = { exit = function() end }
 package.loaded["device"] = device
 package.loaded["libs/libkoreader-lfs"] = { attributes = function() return "directory" end }
 package.loaded["logger"] = { info = function() end, warn = function() end }
+package.loaded["elzevirsite"] = { options = function() return {} end, receive = function() return false end }
 package.loaded["elzevirdevice"] = { fields = function() return {} end }
 package.loaded["elzevirlibrary"] = { refresh = function() end, updateCards = function() end }
 package.loaded["elzevirdownload"] = { run = function(job) return job end, cleanUp = function() end }

@@ -40,7 +40,7 @@ local TABS = {
         "elzevir_library",
     } },
     { id = "elzevir_tab_main", icon = "elzevir", notice = true, items = {
-        "elzevir_update", "elzevir_sync", "elzevir_import", "elzevir_settings",
+        "elzevir_update", "elzevir_catalog", "elzevir_sync", "elzevir_import", "elzevir_settings",
     } },
     { id = "elzevir_tab_device", icon = "appareil", items = {
         "network_wifi", "frontlight", "night_mode", SEPARATOR,
