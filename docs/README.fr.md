@@ -140,7 +140,7 @@ s'applique aussitôt au livre ouvert. Un aperçu en haut de la page montre le r�
   suivante (toujours vers la suite du livre, même lu de droite à gauche) ;
   appui long en bas, « Feuilleter le document ». Sur la bande occupée par la barre, ils passent avant les gestes de coin.
   ![Choix de l'appui sur la barre du bas](../captures/menu-appui-barre-du-bas.png)
-- **Masquer ou afficher les barres** par un geste : **Lecture** → **Masquer les barres d'un geste**. Au choix, un coin (appui ou
+- **[Masquer ou afficher les barres](../captures/menu-masquer-barres.png)** par un geste : **Lecture** → **Masquer les barres d'un geste**. Au choix, un coin (appui ou
   appui long), un glissement le long d'un bord ou deux doigts ; **Aucun** le retire. La place reste réservée, le texte ne bouge pas.
   - Un geste qui sert déjà n'est remplacé qu'après confirmation. Il retrouve son action si vous en choisissez un autre ensuite.
   - Un coin choisi ici fonctionne même là où passe une barre.
