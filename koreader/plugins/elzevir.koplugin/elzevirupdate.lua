@@ -20,6 +20,7 @@ local logger = require("logger")
 local sha2 = require("ffi/sha2")
 
 local Https = require("elzevirhttps")
+local Lang = require("elzevirlang")
 
 local REPOSITORY = "nox-321/elzevir-companion"
 local FOLDER = "elzevir.koplugin"
@@ -28,6 +29,7 @@ local PREVIOUS, STAGING, SPARE = ".precedent", ".nouveau", ".ancien"
 
 -- Le module pèse moins de 1 Mo ; au-delà de ces limites, ce n'est pas lui.
 local MAX_RESPONSE = 1024 * 1024
+local MAX_TRANSLATION = 64 * 1024
 local MAX_ARCHIVE = 5 * 1024 * 1024
 local MAX_UNPACKED = 20 * 1024 * 1024
 local MAX_ENTRIES = 500
@@ -229,7 +231,19 @@ local function shorten(notes)
     return table.concat(lines, "\n")
 end
 
---- Dernière release : { version, notes }, ou { problem }.
+local function downloadUrl(version, name)
+    return "https://github.com/" .. REPOSITORY .. "/releases/download/v" .. version .. "/" .. name
+end
+
+-- Notes dans la langue du module, publiées à côté de l'archive (`notes-fr.md`) ; nil si elles manquent.
+local function translatedNotes(version, current)
+    if Lang.shown == "en" then return end
+    local notes = get(downloadUrl(version, "notes-" .. Lang.shown .. ".md"), MAX_TRANSLATION, CHECK_TIMEOUT_S, current)
+    notes = notes and shorten(notes)
+    return notes ~= "" and notes or nil
+end
+
+--- Dernière release : { version, notes }, ou { problem }. Notes en anglais si elles ne sont pas traduites.
 function Update.check(current)
     local body, problem = get("https://api.github.com/repos/" .. REPOSITORY .. "/releases/latest",
         MAX_RESPONSE, CHECK_TIMEOUT_S, current)
@@ -238,7 +252,9 @@ function Update.check(current)
     local tag = ok and type(release) == "table" and release.tag_name
     local version = type(tag) == "string" and tag:match("^v(.+)$")
     if not parse(version) then return { problem = { kind = "answer", detail = tostring(tag) } } end
-    return { version = version, notes = type(release.body) == "string" and shorten(release.body) or "" }
+    -- Elles ne sont montrées que pour une version plus récente.
+    local notes = Update.isNewer(version, current) and translatedNotes(version, current)
+    return { version = version, notes = notes or type(release.body) == "string" and shorten(release.body) or "" }
 end
 
 --- Télécharge et contrôle cette version ; elle est ensuite prête pour `install`. Renvoie { ready = vrai } ou { problem }.
@@ -250,7 +266,7 @@ function Update.prepare(path, version, current)
     end
 
     local name = "elzevir-koplugin-" .. version .. ".zip"
-    local url = "https://github.com/" .. REPOSITORY .. "/releases/download/v" .. version .. "/" .. name
+    local url = downloadUrl(version, name)
     local checksum, problem = get(url .. ".sha256", 1024, CHECK_TIMEOUT_S, current)
     if not checksum then return fail(problem) end
     local expected = checksum:match("^(%x+)%s")

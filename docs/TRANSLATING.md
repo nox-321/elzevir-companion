@@ -15,6 +15,8 @@ The example below adds German (`de`). The file name is a [BCP 47 tag](https://ww
 
 3. To try it, copy the `elzevir.koplugin` folder to the `plugins` folder of KOReader, choose the language in KOReader and restart it.
 
+Optionally, translate the version notes shown on the Update page: create `CHANGELOG.de.md` with a `## X.Y.Z` section, like `CHANGELOG.fr.md`. The release publishes it as `notes-de.md`; without it, the notes are shown in English.
+
 Right-to-left languages are not supported: the layout would need work first.
 
 ## Writing translations

@@ -77,9 +77,17 @@ jobs:
           git archive --format=zip --output="release/dist/$archive" "$GITHUB_SHA:koreader/plugins" elzevir.koplugin
           cd release/dist
           sha256sum "$archive" > "$archive.sha256"
-          awk -v heading="## $VERSION" '$0 == heading { found = 1; next } /^## / { found = 0 } found' ../../CHANGELOG.md > ../notes.md
+          section() { awk -v heading="## $VERSION" '$0 == heading { found = 1; next } /^## / { found = 0 } found' "$1"; }
+          section ../../CHANGELOG.md > ../notes.md
+          # CHANGELOG.fr.md gives notes-fr.md, published next to the archive. The plugin shows the English notes if it is missing.
+          shopt -s nullglob
+          for file in ../../CHANGELOG.*.md; do
+            language="$(basename "$file" .md)"; language="${language#CHANGELOG.}"
+            section "$file" > "notes-$language.md"
+            grep -q '[^[:space:]]' "notes-$language.md" || { rm "notes-$language.md"; echo "::warning::No section for $VERSION in $(basename "$file")"; }
+          done
           printf '\nSHA-256: `%s`\n' "$(cut -d' ' -f1 "$archive.sha256")" >> ../notes.md
-          { echo "## Elzevir $VERSION"; cat ../notes.md; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Elzevir $VERSION"; cat ../notes.md; for file in notes-*.md; do printf '\n### %s\n' "$file"; cat "$file"; done; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: steps.check.outputs.publish == 'true'

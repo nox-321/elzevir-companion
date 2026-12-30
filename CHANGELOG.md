@@ -1,6 +1,12 @@
 # Changelog
 
-The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text.
+The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text. Translate the section in [`CHANGELOG.fr.md`](CHANGELOG.fr.md), which the plugin shows when it is in French.
+
+## 1.6.2
+
+The notes of a new version are now shown in French when KOReader is in French.
+
+Nothing else changes on the e-reader. With the Elzevir server 1.6.2, the site can be installed on a phone, and a new library gets a "Getting started" guide.
 
 ## 1.6.1
 

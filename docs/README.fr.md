@@ -159,6 +159,8 @@ Menu Elzevir → **Bibliothèque Elzevir**, l'accueil des réglages, ou un geste
 recherche, séries, étagères, tri. La fiche d'un livre propose **Recevoir maintenant** (il est marqué, puis la synchronisation
 part) ou **Ouvrir** s'il est déjà là. Il faut une connexion et un serveur Elzevir 1.6.1.
 
+![Bibliothèque Elzevir](../captures/bibliotheque.png)
+
 ### Synchroniser
 
 Outils → Elzevir → **Synchroniser maintenant** (aussi sur l'accueil des réglages) force la synchronisation des catalogues OPDS : les livres marqués « Envoyer à la liseuse »
@@ -477,7 +479,8 @@ Réglages Elzevir → **Sauvegarde**. Utilise l'accès du catalogue OPDS Elzevir
 
 ### Mettre à jour le module
 
-Réglages Elzevir → **Mise à jour**. Rien n'est jamais installé sans votre accord.
+Réglages Elzevir → **Mise à jour**. Rien n'est jamais installé sans votre accord. Les notes de la nouvelle version sont en français si elles ont
+été traduites, en anglais sinon.
 
 - **Vérifier automatiquement** (activé par défaut) : une recherche par jour au plus, à la fin d'une synchronisation manuelle ou
   automatique, ou à l'ouverture des réglages, seulement si la liseuse est déjà connectée. Le Wi-Fi n'est jamais allumé pour ça.

@@ -78,6 +78,35 @@ answers["https://github.com/a"].location = "https://github.com/a"
 body, problem = Https.get("https://github.com/a", 100, 10)
 check("boucle", not body and problem.kind == "network")
 
+--- Notes de version : traduites si elles le sont, sinon en anglais ; toujours courtes et sans l'empreinte
+
+do
+    local Lang = require("elzevirlang")
+    local API = "https://api.github.com/repos/nox-321/elzevir-companion/releases/latest"
+    local FRENCH = "https://github.com/nox-321/elzevir-companion/releases/download/v9.0.0/notes-fr.md"
+    package.loaded["json"].decode = function(text) return { tag_name = "v9.0.0", body = text } end
+    local shown = Lang.shown
+    local function notes(language, french, current)
+        Lang.shown, asked = language, {}
+        answers[API] = { code = 200, body = "\nNews.\n\nSHA-256: `00`\n" }
+        answers[FRENCH] = french
+        local result = Update.check(current or "1.0.0")
+        return result.version == "9.0.0" and result.notes, #asked
+    end
+    local text, requests = notes("fr", { code = 200, body = "\nNouveautés.\n" })
+    check("notes en français", text == "Nouveautés." and requests == 2)
+    text, requests = notes("en", { code = 200, body = "Nouveautés." })
+    check("notes en anglais, sans autre demande", text == "News." and requests == 1)
+    check("pas traduites : en anglais", notes("fr") == "News." and notes("fr", { code = 404, body = "Not Found" }) == "News.")
+    check("traduction vide : en anglais", notes("fr", { code = 200, body = "\n \n" }) == "News.")
+    check("traduction trop longue : en anglais", notes("fr", { code = 200, body = ("x"):rep(70000) }) == "News.")
+    text = notes("fr", { code = 200, body = ("é"):rep(400) .. "\nfin" })
+    check("traduction coupée entre deux caractères", text == ("é"):rep(299) .. "…\n…")
+    text, requests = notes("fr", { code = 200, body = "Nouveautés." }, "9.0.0")
+    check("déjà à jour : pas d'autre demande", text == "News." and requests == 1)
+    Lang.shown = shown
+end
+
 --- Versions et chemins
 
 check("plus récente", Update.isNewer("1.0.1", "1.0.0") and Update.isNewer("1.10.0", "1.9.9") and Update.isNewer("2.0.0", "1.9.9"))

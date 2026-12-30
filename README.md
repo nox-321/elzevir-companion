@@ -8,9 +8,9 @@ The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/n
 |---|---|---|
 | ![SimpleUI home screen with an Elzevir button](captures/home.png) | ![Home page of the Elzevir settings](captures/menu.png) | ![The code to type in the web app](captures/pairing.png) |
 
-| Status bars while reading | Status bar presets | Status bar settings |
+| Your library on the e-reader | Status bars while reading | Status bar presets |
 |---|---|---|
-| ![Page with a status bar at the top and another at the bottom](captures/reading.png) | ![Minimal, Full and My settings, each with a preview](captures/presets.png) | ![Settings of the bottom bar, with a live preview](captures/status-bar.png) |
+| ![All the books of the account, those already here marked](captures/library.png) | ![Page with a status bar at the top and another at the bottom](captures/reading.png) | ![Minimal, Full and My settings, each with a preview](captures/presets.png) |
 
 ## What it does
 
@@ -54,7 +54,7 @@ Pairing needs Elzevir server 1.5.0. With an older one, choose **Address and pass
 
 ## More
 
-[Technical guide](docs/GUIDE.md) · [Guide in French](docs/README.fr.md) · [Translating](docs/TRANSLATING.md) · [Changelog](CHANGELOG.md)
+[Technical guide](docs/GUIDE.md) · [Guide in French](docs/README.fr.md) · [Translating](docs/TRANSLATING.md) · [Changelog](CHANGELOG.md) ([in French](CHANGELOG.fr.md))
 
 ## License
 

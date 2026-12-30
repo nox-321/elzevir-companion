@@ -186,7 +186,7 @@ If the submodule is missing, run `git submodule update --init --recursive`. To d
 
 Elzevir settings → **Update**. Nothing is ever installed by itself.
 
-1. The plugin reads the latest release of this repository on GitHub and shows its version and notes. It also does this by itself, once a day at most, after a sync or when you open the settings, only if the e-reader is already connected: Wi-Fi is never turned on for it. Turn off **Check automatically** to stop: new versions are then neither looked for nor announced.
+1. The plugin reads the latest release of this repository on GitHub and shows its version and notes, in the plugin's language if they were translated, in English otherwise. It also does this by itself, once a day at most, after a sync or when you open the settings, only if the e-reader is already connected: Wi-Fi is never turned on for it. Turn off **Check automatically** to stop: new versions are then neither looked for nor announced.
 2. If you accept, it first backs up your settings to Elzevir (**Back up before installing**; if that fails, you decide), then downloads the archive, checks its SHA-256 and its contents, then replaces the plugin and offers to restart KOReader.
 
 Until you update, **Update to vX.Y.Z** comes first in the Elzevir menu, with a "!" badge, and in a black banner at the top of the settings; both open the Update page. The badge is also on the Elzevir tab of simple mode and on the SimpleUI button, unless you chose another icon for it in SimpleUI. If automatic sync only runs "When turning off", it leaves no time for the check: it is then done when you sync yourself or open the settings.
@@ -317,7 +317,7 @@ luajit tests/wifi_test.lua
 | `koreader/tests/` | tests |
 | `upstream/simpleui.koplugin/` | submodule: SimpleUI, unmodified |
 | `.github/workflows/release.yml` | publishes each new version pushed to `main`, once approved ([procedure](MISE-A-JOUR.md), French) |
-| `CHANGELOG.md` | notes of each version |
+| `CHANGELOG.md`, `CHANGELOG.fr.md` | notes of each version, and their French translation |
 | `install.sh`, `install.ps1`, `install.bat` | assembly scripts, to be kept in step |
 | `VERSIONS.md` | pinned versions, update procedure, validation log (French) |
 
@@ -327,4 +327,4 @@ luajit tests/wifi_test.lua
 - [`TRANSLATING.md`](TRANSLATING.md): how to translate the plugin.
 - [`MISE-A-JOUR.md`](MISE-A-JOUR.md): publishing a release, and how updates are secured (French).
 - [`NOTES.md`](NOTES.md): open issues and KOReader pitfalls (French).
-- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md), [confirming received books](SPEC-ACCUSE-RECEPTION.md), [corrected books](SPEC-DOUBLON.md), [comics](SPEC-CBZ.md), [new in 1.2.1](SPEC-1.2.1-NOUVEAUTES.md), [fonts](SPEC-POLICES.md), [status bars](SPEC-BARRES.md), [settings window](SPEC-FENETRE.md), [pairing](SPEC-APPAIRAGE.md), [corrections and identifier](SPEC-METADONNEES.md), [1.6.0 batch](SPEC-LOT-1.6.0.md).
+- Specs (French): [setup](SPEC-CONFIG-LISEUSE.md), [Sync action](SPEC-BOUTON-SYNC.md), [simple mode and backups](SPEC-KO-SIMPLE.md), [inventory](SPEC-INVENTAIRE.md), [sending books](SPEC-IMPORT-LISEUSE.md), [e-reader names](SPEC-LISEUSES.md), [updates](SPEC-MAJ-MODULE.md), [automatic sync](SPEC-SYNC-AUTO.md), [confirming received books](SPEC-ACCUSE-RECEPTION.md), [corrected books](SPEC-DOUBLON.md), [comics](SPEC-CBZ.md), [new in 1.2.1](SPEC-1.2.1-NOUVEAUTES.md), [fonts](SPEC-POLICES.md), [status bars](SPEC-BARRES.md), [settings window](SPEC-FENETRE.md), [pairing](SPEC-APPAIRAGE.md), [corrections and identifier](SPEC-METADONNEES.md), [1.6.0 batch](SPEC-LOT-1.6.0.md), [finishing touches after 1.6.1](SPEC-FINITIONS.md).

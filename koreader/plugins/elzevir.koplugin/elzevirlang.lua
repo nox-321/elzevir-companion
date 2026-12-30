@@ -22,14 +22,14 @@ local function loadMessages(code)
     require("logger").warn("elzevir: traduction illisible :", code, messages)
 end
 
---- Textes de la langue la plus précise disponible : « pt-BR », puis « pt », sinon l'anglais.
+--- Textes de la langue la plus précise disponible : « pt-BR », puis « pt », sinon l'anglais. Son code en second.
 function Lang.messages(tag)
     while tag do
         local messages = loadMessages(tag)
-        if messages then return messages end
+        if messages then return messages, tag end
         tag = tag:match("^(.+)%-")
     end
-    return loadMessages(FALLBACK) or {}
+    return loadMessages(FALLBACK) or {}, FALLBACK
 end
 
 --- Fonction de traduction : `t("clé", { nom = valeur })` remplace `{nom}` dans le texte.
@@ -55,6 +55,8 @@ end
 --- Langue de KOReader, annoncée aussi au serveur (`Accept-Language`).
 Lang.current = Lang.tag(currentLocale())
 Lang.t = Lang.translator(Lang.current)
+--- Langue des textes affichés : « fr » pour « fr-CA ».
+Lang.shown = select(2, Lang.messages(Lang.current))
 
 --- « 23 déc. 14:10 », à l'heure de la liseuse ; avec l'année si `with_year`.
 function Lang.date(timestamp, with_year)

@@ -5,7 +5,7 @@ Besoin et règles : [`SPEC-MAJ-MODULE.md`](SPEC-MAJ-MODULE.md). Usage sur la lis
 ## Publier une version
 
 1. Mettre `version = "X.Y.Z"` dans `koreader/plugins/elzevir.koplugin/_meta.lua` (garder cette forme : elle est lue sans exécuter le fichier).
-2. Ajouter une section `## X.Y.Z` à [`CHANGELOG.md`](../CHANGELOG.md). La liseuse en montre les 12 premières lignes, 600 octets au plus : du texte simple, l'essentiel d'abord.
+2. Ajouter une section `## X.Y.Z` à [`CHANGELOG.md`](../CHANGELOG.md). La liseuse en montre les 12 premières lignes, 600 octets au plus : du texte simple, l'essentiel d'abord. Ajouter la même section, traduite, à [`CHANGELOG.fr.md`](../CHANGELOG.fr.md) : elle est publiée à part (`notes-fr.md`) et montrée quand le module est en français. Sans elle, le run affiche un avertissement et la liseuse montre l'anglais. Le texte de la release reste en anglais : les modules jusqu'à 1.6.1 n'affichent que lui.
 3. Valider sur l'émulateur puis sur la liseuse, compléter le journal de [`VERSIONS.md`](../VERSIONS.md), commiter.
 4. Pousser sur `main`.
 5. Sur GitHub, onglet Actions, ouvrir le run « Release » en attente : **Review deployments**, cocher `release`, **Approve and deploy**. Les notes et l'empreinte sont dans le résumé du run.
