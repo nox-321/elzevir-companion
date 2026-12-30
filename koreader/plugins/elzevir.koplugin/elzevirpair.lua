@@ -34,13 +34,13 @@ end
 -- Dans un sous-processus.
 local function ask(address, path, payload)
     local code, data, headers = post(address .. path, payload)
-    return { code = code, data = data, retry = headers and headers["retry-after"] }
+    return { code = code, data = data, retry = headers and headers["retry-after"], certificate = headers and headers.certificate }
 end
 
---- Cause d'un refus de code : « unreachable », « forbidden » (pas de HTTPS), « tooOld », « tooMany », « busy » ou « status ».
+--- Cause d'un refus de code : « unreachable », « untrusted », « forbidden » (pas de HTTPS), « tooOld », « tooMany », « busy » ou « status ».
 function Pair.causeOf(answer)
     local code = answer and answer.code
-    if not code then return "unreachable" end
+    if not code then return answer and answer.certificate and "untrusted" or "unreachable" end
     if code == 403 then return "forbidden" end
     if code == 429 then return "tooMany" end
     if code == 503 then return "busy" end
@@ -56,7 +56,7 @@ end
 
 --- Demande un code au serveur `address` pour la liseuse `identity` ({ device_id, name, model }). `on_change(self)` est
 --- appelée quand `status` change : « asking », « waiting » (`code`, `expires_at`), « expired », « failed » (`cause`,
---- `http_status`, `minutes`) ; `on_access({ username, token })` une seule fois, si l'association est confirmée.
+--- `http_status`, `minutes`, `certificate`) ; `on_access({ username, token })` une seule fois, si l'association est confirmée.
 function Pair.start(address, identity, on_change, on_access)
     local self = setmetatable({ address = address, on_change = on_change, on_access = on_access, status = "asking" }, Pair)
     self.tick = function() self:poll() end
@@ -69,6 +69,7 @@ function Pair.start(address, identity, on_change, on_access)
         local code = answer and answer.code == 201 and data and data.code
         if type(code) ~= "string" or not code:find("^%w%w%w%w%w%w$") or type(data.poll_token) ~= "string" then
             self.cause, self.http_status = Pair.causeOf(answer), answer and answer.code
+            self.certificate = answer and answer.certificate
             self.minutes = math.ceil((tonumber(answer and answer.retry) or 900) / 60)
             return self:set("failed")
         end

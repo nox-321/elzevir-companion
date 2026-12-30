@@ -21,6 +21,7 @@ local socketutil = require("socketutil")
 
 local Cards = require("elzevircards")
 local Fonts = require("elzevirfonts")
+local Https = require("elzevirhttps")
 local Inventory = require("elzevirinventory")
 local News = require("elzevirnews")
 local Partial = require("elzevirpartial")
@@ -49,7 +50,8 @@ function Download.keep(item, place, part)
 end
 
 --- Télécharge un livre ({ file, url, username, password }) et le range avec `place` (`elzevirplace.lua`). Vrai s'il est
---- complet et en place, l'accusé restant à envoyer ; sinon faux et le statut reçu (nil sans réponse). `note`, facultatif :
+--- complet et en place, l'accusé restant à envoyer ; sinon faux, le statut reçu (nil sans réponse), et la cause si le serveur
+--- n'a pas été reconnu. `note`, facultatif :
 --- voir `noter`. Bloque.
 function Download.fetch(item, place, note)
     local partial = Partial.new(item, place)
@@ -57,22 +59,24 @@ function Download.fetch(item, place, note)
     headers["Accept-Encoding"], headers[Receipt.HEADER] = "identity", "1"
     local code
     socketutil:set_timeout(BLOCK_TIMEOUT_S, -1)
-    local ok, done, problem = pcall(http.request, {
-        url = item.url,
-        headers = headers,
-        user = item.username,
-        password = item.password,
-        redirect = false, -- elle emporterait les identifiants
-        create = Partial.watch(item.url, function(status, answer)
-            code = status
-            partial:start(status, answer)
-            if note then note("size", partial.expected or 0, partial.path) end
-        end),
-        sink = function(chunk, cut)
-            if chunk then return partial:write(chunk) and 1 or nil, "écriture impossible ou réponse refusée" end
-            return not cut and 1 or nil, cut
-        end,
-    })
+    local cause, ok, done, problem = Https.call(item.url, function()
+        return http.request{
+            url = item.url,
+            headers = headers,
+            user = item.username,
+            password = item.password,
+            redirect = false, -- elle emporterait les identifiants
+            create = Partial.watch(item.url, function(status, answer)
+                code = status
+                partial:start(status, answer)
+                if note then note("size", partial.expected or 0, partial.path) end
+            end),
+            sink = function(chunk, cut)
+                if chunk then return partial:write(chunk) and 1 or nil, "écriture impossible ou réponse refusée" end
+                return not cut and 1 or nil, cut
+            end,
+        }
+    end)
     socketutil:reset_timeout()
 
     if partial:finish(ok and done ~= nil) then
@@ -80,15 +84,17 @@ function Download.fetch(item, place, note)
         partial:discard()
         if kept then return true end
     end
-    logger.warn("elzevir: livre non téléchargé :", code or "pas de réponse", partial.size, partial.expected, not (ok and done) and (ok and problem or done) or "")
-    return false, code
+    logger.warn("elzevir: livre non téléchargé :", code or "pas de réponse", partial.size, partial.expected, not (ok and done) and (ok and problem or done) or "",
+        cause and "certificat : " .. cause or "")
+    return false, code, cause
 end
 
 -- Livres à télécharger de `servers`. Renvoie le navigateur, la liste de { file, url, username, password, catalog }, et ce
 -- que le plugin OPDS voudrait retenir (adresse du catalogue → dernier livre). Un catalogue illisible est dans `unread`.
-local function listBooks(servers, settings)
+-- `own` : adresse de celui d'Elzevir, dont le certificat est vérifié ; en dernier, la cause s'il ne l'a pas été.
+local function listBooks(servers, settings, own)
     local OPDSBrowser = require("opdsbrowser")
-    local unread, last, current = {}, {}, nil
+    local unread, last, current, cause = {}, {}, nil, nil
     local browser = OPDSBrowser:extend{
         settings = settings,
         servers = servers,
@@ -99,7 +105,14 @@ local function listBooks(servers, settings)
         sync_force = true,
     }
     browser.fetchFeed = function(self, url, headers_only)
-        local feed = OPDSBrowser.fetchFeed(self, url, headers_only)
+        local feed
+        if current.url == own then
+            local refused, ok, answer = Https.call(url, function() return OPDSBrowser.fetchFeed(self, url, headers_only) end)
+            if not ok then error(answer, 0) end
+            cause, feed = cause or refused, answer
+        else
+            feed = OPDSBrowser.fetchFeed(self, url, headers_only)
+        end
         if not feed and not headers_only then unread[current.url] = true end
         return feed
     end
@@ -112,7 +125,7 @@ local function listBooks(servers, settings)
         end
         last[server.url] = server.last_download
     end
-    return browser, browser.pending_syncs, last, unread
+    return browser, browser.pending_syncs, last, unread, cause
 end
 
 local function silence()
@@ -137,11 +150,14 @@ end
 
 -- Un livre du catalogue Elzevir.
 local function fetchOurs(item, place, browser, note)
-    local done, code = Download.fetch(item, place, note)
-    if done or not code or code < 300 or code >= 400 then return done end
+    local done, code, cause = Download.fetch(item, place, note)
+    if done or not code or code < 300 or code >= 400 then return done, cause end
     -- Redirection : le module n'en suit pas, le plugin OPDS si. Il écrirait sur le fichier d'un autre livre.
     local part = Partial.plainPath(place.dir)
-    return browser:downloadFile(part, item.url, item.username, item.password) and Download.keep(item, place, part)
+    local refused, ok, saved = Https.call(item.url, function()
+        return browser:downloadFile(part, item.url, item.username, item.password)
+    end)
+    return ok and saved == true and Download.keep(item, place, part), refused
 end
 
 --- `job` : { servers = catalogues à lire, settings (du plugin OPDS), account = compte Elzevir (nil sans lui), identity,
@@ -150,7 +166,7 @@ end
 --- Renvoie { books = arrivés, titles = leurs titres, left = restant à télécharger, cut = au moins un échec, late = arrêté par `deadline`,
 --- open_book = le livre ouvert n'a pas été remplacé, catalog = celui d'Elzevir a été lu, unread = autres catalogues
 --- illisibles (titres), received = inventaire reçu, code et failure = voir `Inventory.send`, inventory = réponse du serveur
---- (nombres), unknown = empreintes des livres qui en sont absents, fonts = voir `Fonts.sync`, news = voir `News.run`,
+--- (nombres), certificate = cause si le serveur n'a pas été reconnu (voir `Https.call`), unknown = empreintes des livres qui en sont absents, fonts = voir `Fonts.sync`, news = voir `News.run`,
 --- last_downloads, pending = livres d'autres catalogues non téléchargés }.
 function Download.run(job)
     silence()
@@ -161,7 +177,7 @@ function Download.run(job)
     if account then Receipt.send(account) end -- avant de lire le catalogue : ces livres n'ont pas à y être
     local place = account and Place.new{ dir = dir, account = account, identity = job.identity, open_file = job.open_file }
     local browser, pending, unread
-    browser, pending, result.last_downloads, unread = listBooks(job.servers, job.settings)
+    browser, pending, result.last_downloads, unread, result.certificate = listBooks(job.servers, job.settings, account and account.server.url)
     local function isOurs(item) return account ~= nil and item.catalog == account.server.url end
     result.catalog = account == nil or not unread[account.server.url]
     for _i, server in ipairs(job.servers) do
@@ -189,7 +205,9 @@ function Download.run(job)
             -- Remplacer le livre ouvert gênerait la lecture : il reste marqué, et viendra plus tard.
             waits, result.open_book = true, true
         elseif ours then
-            arrived = fetchOurs(item, place, browser, note)
+            local cause
+            arrived, cause = fetchOurs(item, place, browser, note)
+            result.certificate = result.certificate or cause
         else
             note("size", 0, item.file)
             arrived = browser:downloadFile(item.file, item.url, item.username, item.password) == true
@@ -213,6 +231,7 @@ function Download.run(job)
     if result.books > 0 then Receipt.send(account) end
     local sent = Inventory.send(dir, account, job.identity)
     result.code, result.failure = sent.code, sent.failure
+    result.certificate = result.certificate or sent.headers and sent.headers.certificate
     result.received = sent.code == 200 and sent.data ~= nil and sent.data.received ~= nil
     if result.received then
         result.inventory = { received = sent.data.received, matched = sent.data.matched, unknown = sent.data.unknown }

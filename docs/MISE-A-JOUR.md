@@ -51,7 +51,7 @@ GitHub crée sans protection un environnement qui n'existe pas. Le workflow lit 
 
 ## Sécurité
 
-KOReader ne vérifie aucun certificat (`verify = "none"` dans LuaSec). `elzevirhttps.lua` a donc son propre connecteur, qui sert **seulement** à la mise à jour :
+KOReader ne vérifie aucun certificat (`verify = "none"` dans LuaSec). `elzevirhttps.lua` a donc son propre connecteur. Il sert à la mise à jour, et aux échanges du module avec le serveur Elzevir (`Https.call`, plus bas). Pour la mise à jour :
 
 - chaîne vérifiée par LibreSSL avec `data/ca-bundle.crt`, fourni par KOReader ; le fichier est le même, octet pour octet, dans l'archive PocketBook et dans celle de l'émulateur (v2026.07.1, 118 autorités) ;
 - nom d'hôte contrôlé par le module, dans les noms DNS du certificat (`subjectAltName`), car LuaSec ne le fait pas ;
@@ -60,6 +60,19 @@ KOReader ne vérifie aucun certificat (`verify = "none"` dans LuaSec). `elzevirh
 - sans magasin d'autorités, ou à travers un proxy HTTP : refus. Aucun repli.
 
 La révocation des certificats n'est pas contrôlée.
+
+### Échanges avec le serveur Elzevir
+
+`Https.call` met ce connecteur à la place de celui de KOReader le temps d'un appel, puis rend l'ancien. Même contrôle, avec ces différences :
+
+- port libre, adresse IP admise si elle figure comme adresse IP dans le certificat ;
+- proxy de KOReader : tunnel `CONNECT`, le certificat est contrôlé à travers lui ;
+- option « Accepter un certificat non vérifié », par adresse et port (`unverified_servers` dans `settings/elzevir.lua`) : le connecteur de KOReader sert alors tel quel. Elle ne vaut jamais pour la mise à jour ;
+- `http` : rien ne change.
+
+Le catalogue OPDS ouvert dans KOReader et son plugin de progression gardent le connecteur de KOReader.
+
+Essais sur l'émulateur (2026-12-30), avec un serveur local et une autorité de test : certificat valable (nom, adresse IP, port non standard, à travers un proxy) accepté pour l'association, la synchronisation, la reprise d'un téléchargement, l'envoi et les couvertures ; autre nom, adresse IP écrite comme un nom, expiré, pas encore valable, auto-signé, magasin absent : refusés, aucune requête reçue. À faire sur la Vivlio : une synchronisation avec un certificat Let's Encrypt.
 
 ### Preuve sur l'émulateur (2026-12-24)
 

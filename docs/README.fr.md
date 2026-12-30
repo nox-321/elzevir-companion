@@ -510,8 +510,9 @@ restent configurés ; l'onglet Synchroniser et les barres de lecture disparaisse
 ### Limites connues
 
 - Le mot de passe, ou l'accès reçu par un code, est enregistré en clair dans `settings/opds.lua`, comme à la saisie manuelle.
-- **KOReader ne vérifie pas les certificats HTTPS** (tous plugins confondus) : la connexion est chiffrée, mais un
-  faux serveur ne serait pas détecté. Éviter les Wi-Fi publics. Seule la mise à jour du module les vérifie.
+- Le module vérifie le certificat HTTPS du serveur avant tout envoi (autorité, adresse, dates). Certificat auto-signé :
+  Réglages Elzevir → **Liseuse et compte** → **Accepter un certificat non vérifié**, pour cette seule adresse. **KOReader,
+  lui, ne vérifie rien** : son propre catalogue OPDS et la progression de lecture ne sont pas concernés. Éviter les Wi-Fi publics.
 - L'association n'est pas proposée si le plugin OPDS ou « Synchronisation de la progression » est désactivé ; une ligne
   `elzevir:` de `crash.log` le signale.
 - Dépend d'API internes : une mise à jour majeure de KOReader peut le casser.
@@ -568,7 +569,7 @@ restent configurés ; l'onglet Synchroniser et les barres de lecture disparaisse
 | Association par un code | `elzevirpair.lua`, [`SPEC-APPAIRAGE.md`](SPEC-APPAIRAGE.md). L'accès n'est donné qu'une fois : une réponse déjà en route quand la page se ferme est attendue et enregistrée. |
 | Avancement de la synchronisation | Le sous-processus l'écrit dans `settings/elzevir-avancement.txt`, que l'écran lit une fois par seconde. Rien n'est redessiné si rien n'a changé. |
 | Identifiant de la liseuse | Lu dans `/dev/urandom` : `random.uuid()` part de l'heure, et deux liseuses pourraient tirer le même. S'il ne peut pas être enregistré, l'envoi se fait sans identité. |
-| Mise à jour du module | Connecteur HTTPS propre au module, seul à vérifier les certificats : [`MISE-A-JOUR.md`](MISE-A-JOUR.md). Remplacement par renommage de dossiers voisins ; le code reçu est compilé, jamais exécuté avant le redémarrage. |
+| Mise à jour du module | Connecteur HTTPS propre au module, qui vérifie les certificats, aussi pour les échanges avec le serveur : [`MISE-A-JOUR.md`](MISE-A-JOUR.md). Remplacement par renommage de dossiers voisins ; le code reçu est compilé, jamais exécuté avant le redémarrage. |
 | Nouvelle version signalée | `elzevirnotice.lua`. KOReader garde ses menus construits et ne sait pas les refaire : seules les listes du module sont corrigées sur place. Une ligne de menu n'accepte pas d'image : sa pastille est le caractère U+F06A de la police de symboles. SimpleUI redemande l'icône à chaque affichage (`get_icon`) : rien n'est enregistré, donc rien ne se périme. |
 | Session Elzevir | Cookie `elzevir_session` à renvoyer soi-même ; le serveur n'exige ni `Origin` ni autre en-tête que `Content-Type: application/json`. |
 

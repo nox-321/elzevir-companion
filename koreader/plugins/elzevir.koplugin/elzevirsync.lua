@@ -41,6 +41,7 @@ local Identity = require("elzevirdevice")
 local Ignored = require("elzevirignored")
 local Inventory = require("elzevirinventory")
 local Library = require("elzevirlibrary")
+local Net = require("elzevirnet")
 local News = require("elzevirnews")
 local Reading = require("elzevirreading")
 local Site = require("elzevirsite")
@@ -128,13 +129,22 @@ local function remarks(result, live_fonts)
 end
 
 -- Échec complet : dire quoi faire. Vrai si c'en était un.
-local function showFailure(plugin, kind)
+local function showFailure(plugin, kind, result)
     if kind == "unreachable" then
         Dialog.show{
             title = t("sync.unreachableTitle"),
             text = t("sync.unreachable"),
             buttons = {
                 { label = t("test.title"), callback = function() plugin:openSettings("test") end },
+                { label = t("button.close"), primary = true, cancel = true },
+            },
+        }
+    elseif kind == "untrusted" then
+        Dialog.show{
+            title = t("certificate.title"),
+            text = Net.explainCertificate(result.certificate),
+            buttons = {
+                { label = t("page.account"), callback = function() plugin:openSettings("account") end },
                 { label = t("button.close"), primary = true, cancel = true },
             },
         }
@@ -154,7 +164,7 @@ local function showFailure(plugin, kind)
 end
 
 local function showSummary(plugin, result, kind, live_fonts)
-    if showFailure(plugin, kind) then return end
+    if showFailure(plugin, kind, result) then return end
     local state = plugin.state
     local texts = remarks(result, live_fonts)
     local restart = result.fonts and (result.fonts.removed > 0 or #result.fonts.added > 0 and not live_fonts)

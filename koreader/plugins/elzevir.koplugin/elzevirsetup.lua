@@ -31,6 +31,7 @@ local util = require("util")
 local Auto = require("elzevirauto")
 local Dialog = require("elzevirdialog")
 local Home = require("elzevirhome")
+local Https = require("elzevirhttps")
 local Identity = require("elzevirdevice")
 local Net = require("elzevirnet")
 local News = require("elzevirnews")
@@ -41,6 +42,7 @@ local CATALOG_PATH = "/opds/recent"
 local BACKUP_SUFFIX = ".avant-elzevir"
 local CHECKSUM_BINARY = 0 -- CHECKSUM_METHOD.BINARY, local au plugin kosync
 local MAX_LISTED = 12     -- au-delà, la question déborderait de l'écran
+local ACCEPTED_KEY = "unverified_servers" -- propre à la liseuse : ni sauvegardé, ni restauré
 local ACCESS_PREFIX = "^elz_dev_"
 
 local Setup = { CATALOG_TITLE = CATALOG_TITLE, CATALOG_PATH = CATALOG_PATH }
@@ -87,6 +89,20 @@ function Setup.findAccount(servers)
     return found
 end
 
+--- Accepte, ou non, le certificat non vérifié du serveur `address` (`elzevirhttps.lua`). Désactivé pour toute autre adresse.
+function Setup.acceptCertificate(state, address, accept)
+    local origins = state:readSetting(ACCEPTED_KEY) or {}
+    origins[Https.origin(address)] = accept or nil
+    state:saveSetting(ACCEPTED_KEY, origins)
+    state:flush()
+    Https.setAccepted(origins)
+end
+
+--- Au démarrage du module.
+function Setup.loadCertificates(state)
+    Https.setAccepted(state:readSetting(ACCEPTED_KEY))
+end
+
 --- Échanges
 
 local function post(url, payload, cookie)
@@ -97,7 +113,7 @@ end
 local function login(address, username, password)
     local code, data, headers = post(address .. "/api/auth/login", { username = username, password = password })
     if not code then
-        return nil, t("login.unreachable")
+        return nil, headers and headers.certificate and Net.explainCertificate(headers.certificate, true) or t("login.unreachable")
     end
     local from_elzevir = data and type(data.error) == "string"
     if code == 401 and from_elzevir then

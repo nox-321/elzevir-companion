@@ -9,6 +9,7 @@ local socket = require("socket")
 local socketutil = require("socketutil")
 
 local Formats = require("elzevirformats")
+local Https = require("elzevirhttps")
 local Lang = require("elzevirlang")
 local t = Lang.t
 
@@ -28,7 +29,8 @@ function Net.basicAuth(username, password)
 end
 
 -- `request` : { method, url, headers, source, step }. Renvoie le statut (nil sans réponse), le corps JSON
--- (nil si autre chose) et les en-têtes. Aucune redirection n'est suivie : elle emporterait les
+-- (nil si autre chose) et les en-têtes. Serveur non reconnu : rien n'a été envoyé, et { certificate = cause } remplace les
+-- en-têtes (causes : voir `Https.call`). Aucune redirection n'est suivie : elle emporterait les
 -- identifiants vers une autre adresse.
 local function exchange(request, headers, block_timeout, total_timeout)
     request.redirect = false
@@ -46,8 +48,9 @@ local function exchange(request, headers, block_timeout, total_timeout)
         return 1
     end
     socketutil:set_timeout(block_timeout, total_timeout)
-    local ok, code, response_headers = pcall(function() return socket.skip(1, http.request(request)) end)
+    local cause, ok, code, response_headers = Https.call(request.url, function() return socket.skip(1, http.request(request)) end)
     socketutil:reset_timeout()
+    if cause then return nil, nil, { certificate = cause } end
     if not ok or type(code) ~= "number" then return nil end
     local decoded, data = pcall(json.decode, table.concat(chunks))
     return code, decoded and type(data) == "table" and data or nil, response_headers or {}
@@ -71,15 +74,17 @@ end
 function Net.download(url, headers, write)
     headers["Accept-Encoding"] = "identity"
     socketutil:set_timeout(DOWNLOAD_TIMEOUT_S, -1)
-    local ok, done, code = pcall(http.request, {
-        url = url,
-        headers = headers,
-        redirect = false,
-        sink = function(chunk, problem)
-            if chunk then return write(chunk) and 1 or nil, "écriture impossible ou réponse trop longue" end
-            return not problem and 1 or nil, problem
-        end,
-    })
+    local _cause, ok, done, code = Https.call(url, function()
+        return http.request{
+            url = url,
+            headers = headers,
+            redirect = false,
+            sink = function(chunk, problem)
+                if chunk then return write(chunk) and 1 or nil, "écriture impossible ou réponse trop longue" end
+                return not problem and 1 or nil, problem
+            end,
+        }
+    end)
     socketutil:reset_timeout()
     return ok and done and type(code) == "number" and code or nil
 end
@@ -147,8 +152,17 @@ function Net.retryMinutes(headers)
     return math.ceil((tonumber(headers["retry-after"]) or 900) / 60)
 end
 
+local CERTIFICATE_TEXTS = { date = "certificate.date", name = "certificate.name", store = "certificate.store", proxy = "certificate.proxy" }
+
+--- Pourquoi le serveur n'a pas été reconnu, et quoi faire. `cause` : voir `Https.call` ; `here` : l'option est sur la page affichée.
+function Net.explainCertificate(cause, here)
+    return t(CERTIFICATE_TEXTS[cause] or "certificate.unknown", { date = Lang.date(os.time(), true) }) .. "\n\n"
+        .. t(here and "certificate.remedyHere" or "certificate.remedy")
+end
+
 --- Message d'échec commun ; `not_found` : clé du texte pour un 404.
 function Net.explain(code, data, headers, not_found)
+    if not code and headers and headers.certificate then return Net.explainCertificate(headers.certificate) end
     if not code then return t("server.unreachable") end
     if code == 401 then return t("server.badCredentials") end
     if code == 429 then return t("server.tooMany", { minutes = Net.retryMinutes(headers) }) end

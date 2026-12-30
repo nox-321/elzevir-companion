@@ -19,11 +19,13 @@ local Draw = require("elzevirdraw")
 local Fonts = require("elzevirfonts")
 local History = require("elzevirhistory")
 local Home = require("elzevirhome")
+local Https = require("elzevirhttps")
 local Identity = require("elzevirdevice")
 local Import = require("elzevirimport")
 local Inventory = require("elzevirinventory")
 local Journal = require("elzevirjournal")
 local Lang = require("elzevirlang")
+local Net = require("elzevirnet")
 local News = require("elzevirnews")
 local Notice = require("elzevirnotice")
 local Pair = require("elzevirpair")
@@ -37,6 +39,7 @@ local px = Draw.px
 
 local RESULTS = {
     done = "auto.done", noNetwork = "auto.noNetwork", wifiOff = "auto.wifiOff", unreachable = "auto.unreachable",
+    untrusted = "auto.untrusted",
     refused = "auto.refused", incomplete = "auto.incomplete", interrupted = "auto.interrupted", timeout = "auto.timeout",
     notConfigured = "auto.notConfigured", noFolder = "auto.noFolder", crashed = "auto.crashed",
 }
@@ -119,7 +122,7 @@ function Pages.home(win)
         if last and History.isAlert(last) then
             sync.alert = true
             if last.result == "done" then sync[2] = t("home.wifiLeftOn") end
-            sync.tap = goTo(win, last.result == "refused" and "account" or "history")
+            sync.tap = goTo(win, (last.result == "refused" or last.result == "untrusted") and "account" or "history")
         end
         table.insert(list, blocks:card{ after = 0, lines = {
             { t("home.server"), Setup.hostOf(account.address) }, { t("home.account"), account.username }, sync, { t("home.version"), app.version } } })
@@ -276,6 +279,30 @@ end
 
 --- Liseuse et compte
 
+-- Accepte le certificat non vérifié de `address` une fois l'avertissement lu, puis appelle `on_done`.
+local function acceptCertificate(win, address, on_done)
+    Dialog.confirm{
+        title = t("certificate.accept"),
+        text = t("certificate.warning", { server = Setup.hostOf(address) }),
+        ok = t("button.accept"),
+        on_ok = function()
+            Setup.acceptCertificate(win.app.state, address, true)
+            on_done()
+        end,
+    }
+end
+
+-- Option « Accepter un certificat non vérifié » d'une adresse en https ; nil pour une autre.
+local function certificateRow(win, address)
+    if not address or not Https.origin(address) then return end
+    local accepted = Https.isAccepted(address)
+    return win.blocks:row{ title = t("certificate.accept"), sub = t("certificate.acceptHelp"), toggle = accepted, tap = function()
+        if not accepted then return acceptCertificate(win, address, function() win:update() end) end
+        Setup.acceptCertificate(win.app.state, address, false)
+        win:update()
+    end }
+end
+
 function Pages.account(win)
     local app, blocks, state = win.app, win.blocks, win.app.state
     local account, progress = app:account(), app:progressSettings()
@@ -313,7 +340,10 @@ function Pages.account(win)
     else
         table.insert(list, blocks:text(t("account.pluginsMissing")))
     end
-    if account then table.insert(list, blocks:row{ title = t("test.title"), nav = true, tap = goTo(win, "test") }) end
+    if account then
+        table.insert(list, blocks:row{ title = t("test.title"), nav = true, tap = goTo(win, "test") })
+        list[#list + 1] = certificateRow(win, account.address)
+    end
     table.insert(list, blocks:text(t("name.help"), { small = true }))
     return { title = t("page.account"), path = "Elzevir", blocks = list }
 end
@@ -395,7 +425,7 @@ function Pages.login(win)
             end, wanted)
         end)
     end
-    return { title = t("page.login"), path = t("page.account"), blocks = {
+    local list = {
         blocks:space(14),
         field("address", "setup.address", EXAMPLE, { read = function(input)
             return util.trim(input) == "" and "" or readAddress(input)
@@ -406,7 +436,9 @@ function Pages.login(win)
             read = function(input) return app:readName(input) end }),
         blocks:text(t("setup.help"), { before = 14 }),
         blocks:buttons({ { label = t("page.code"), tap = goTo(win, "code") } }, { before = 8 }),
-    }, footer = blocks:buttons({ { label = t("button.cancel"), tap = function() win:back() end },
+    }
+    if util.trim(form.address) ~= "" then list[#list + 1] = certificateRow(win, Setup.normalizeAddress(form.address)) end
+    return { title = t("page.login"), path = t("page.account"), blocks = list, footer = blocks:buttons({ { label = t("button.cancel"), tap = function() win:back() end },
         { label = t("button.configure"), primary = true, tap = submit } }, { before = 8, after = 8 }) }
 end
 
@@ -416,6 +448,7 @@ local CODE_FAILURES = { unreachable = "login.unreachable", forbidden = "code.for
 
 local function codeFailure(pair)
     if pair.cause == "tooMany" then return t("server.tooMany", { minutes = pair.minutes }) end
+    if pair.cause == "untrusted" then return Net.explainCertificate(pair.certificate, true) end
     if CODE_FAILURES[pair.cause] then return t(CODE_FAILURES[pair.cause]) end
     return t("server.failed", { status = pair.http_status })
 end
@@ -497,6 +530,11 @@ function Pages.code(win)
             blocks:buttons{ { label = t(pair and pair.status ~= "asking" and "code.new" or "code.get"), primary = true,
                 tap = not (pair and pair.status == "asking") and again.tap or nil }, change },
             blocks:buttons({ { label = t("page.login"), tap = goTo(win, "login") } }, { before = 0 }) }
+        if pair and pair.cause == "untrusted" then
+            table.insert(list, blocks:buttons({ { label = t("certificate.accept"), tap = function()
+                acceptCertificate(win, data.address, function() askForCode(win) end)
+            end } }, { before = 0 }))
+        end
     end
     return { title = t("page.code"), path = t("page.account"), blocks = list }
 end
@@ -644,6 +682,7 @@ local CAUSES = {
 }
 
 local function causeText(step)
+    if step.cause == "untrusted" then return Net.explainCertificate(step.certificate) end
     return CAUSES[step.cause] and t(CAUSES[step.cause]) or t("test.status", { status = step.status or "?" })
 end
 

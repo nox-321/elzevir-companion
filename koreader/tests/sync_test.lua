@@ -33,6 +33,7 @@ package.loaded["elzevirsite"] = { options = function() return {} end, receive = 
 package.loaded["elzevirdevice"] = { fields = function() return {} end }
 package.loaded["elzevirfonts"] = { register = function() return true end }
 package.loaded["elzevirnews"] = { due = function() return { current = "1" } end, store = function(_, news) log("version " .. tostring(news)) end }
+package.loaded["elzevirnet"] = { explainCertificate = function(cause) return "certificat " .. cause end }
 package.loaded["elzevirwindow"] = { refresh = function() windows = windows + 1 end }
 package.loaded["elzevirdownload"] = { readProgress = function() return progress end, cleanUp = function(dir) log("ménage " .. dir) end }
 package.loaded["elzevirtask"] = { run = function(_, callback)
@@ -171,6 +172,11 @@ finish(result{ books = 0, catalog = false, received = false, code = false, inven
 assert(last().title == "sync.unreachableTitle")
 button("test.title").callback()
 assert(opened == "test")
+begin()
+finish(result{ books = 0, catalog = false, received = false, code = false, inventory = false, certificate = "date" })
+assert(last().title == "certificate.title" and last().text == "certificat date" and settings.sync_history[1].result == "untrusted")
+button("page.account").callback()
+assert(opened == "account")
 begin()
 finish(nil)
 assert(last().text == "sync.failed" and settings.sync_history[1].result == "crashed" and has("ménage /l"))

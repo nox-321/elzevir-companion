@@ -21,7 +21,7 @@ end
 
 --- Dans un sous-processus. `job` : { account = { address, username, password, server }, dir = dossier des livres, kosync =
 --- réglages de progression }. Renvoie { server, credentials, catalog, folder, progress }, chacune { ok, cause, status,
---- version, free }, `cause` étant nil si l'étape a réussi. Une étape sans objet est absente.
+--- version, free, certificate }, `cause` étant nil si l'étape a réussi. Une étape sans objet est absente.
 function Check.run(job)
     local account, result = job.account, {}
     local is_dir = job.dir and lfs.attributes(job.dir, "mode") == "directory"
@@ -29,9 +29,11 @@ function Check.run(job)
         free = is_dir and util.diskUsage(job.dir).available or nil }
 
     local basic = { Authorization = Net.basicAuth(account.username, account.password) }
-    local code, data = Net.request("GET", account.address .. "/api/health")
+    local code, data, headers = Net.request("GET", account.address .. "/api/health")
+    local certificate = headers and headers.certificate
     local answers = code == 200 and data ~= nil and data.state == "OK"
-    result.server = { ok = answers, status = code, cause = not answers and (code and "notElzevir" or "unreachable") or nil }
+    result.server = { ok = answers, status = code, certificate = certificate,
+        cause = not answers and (code and "notElzevir" or certificate and "untrusted" or "unreachable") or nil }
     if not answers then return result end
 
     local version, status = News.serverVersion(account)
@@ -51,10 +53,12 @@ function Check.run(job)
         result.progress = { ok = false, cause = "notConfigured" }
         return result
     end
-    code, data = Net.request("GET", kosync.custom_server:gsub("/+$", "") .. "/users/auth", nil,
+    code, data, headers = Net.request("GET", kosync.custom_server:gsub("/+$", "") .. "/users/auth", nil,
         { ["x-auth-user"] = kosync.username, ["x-auth-key"] = kosync.userkey })
     local accepted = code == 200 and data ~= nil and data.authorized == "OK"
-    result.progress = { ok = accepted, status = code, cause = not accepted and causeOf(code) or nil }
+    certificate = headers and headers.certificate
+    result.progress = { ok = accepted, status = code, certificate = certificate,
+        cause = not accepted and (certificate and "untrusted" or causeOf(code)) or nil }
     if accepted and not kosync.auto_sync then result.progress = { ok = false, cause = "manual" } end
     return result
 end

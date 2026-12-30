@@ -193,7 +193,7 @@ Until you update, **Update to vX.Y.Z** comes first in the Elzevir menu, with a "
 
 The previous version is kept: **Go back to version X.Y.Z** swaps the two, in either direction. Settings are not touched. If any step fails, the installed plugin stays as it is.
 
-The plugin checks GitHub's HTTPS certificate, which KOReader does not do by itself. If it cannot, it refuses to update: check the e-reader's date first. Updating through an HTTP proxy is not supported. Details, in French: [`MISE-A-JOUR.md`](MISE-A-JOUR.md).
+The plugin checks GitHub's HTTPS certificate. If it cannot, it refuses to update, with no way around it: check the e-reader's date first. Updating through an HTTP proxy is not supported. Details, in French: [`MISE-A-JOUR.md`](MISE-A-JOUR.md).
 
 If Wi-Fi does not connect, a message says so and nothing is started. This is true of every action you start yourself, not of automatic sync, which stays silent.
 
@@ -221,6 +221,21 @@ Elzevir settings → **About and troubleshooting**:
 - **Test the connection** checks, one after the other: Wi-Fi, server, credentials, catalog, book folder and free space, reading progress. It changes nothing. A failed step says what to do.
 - **View the log** shows the plugin's latest messages from KOReader's `crash.log`. Passwords, keys and access tokens are hidden. Messages are in French.
 - **Refresh the library**, if a book does not appear in SimpleUI.
+
+## Certificates
+
+Over HTTPS, the plugin checks your server's certificate before sending anything: issued by an authority that KOReader knows (`data/ca-bundle.crt`), for the address you saved, and valid today. A Let's Encrypt certificate works as is. If the check fails, nothing is sent and a message gives the reason:
+
+| Message | What to do |
+|---|---|
+| not valid today | Check the e-reader's date, then renew the certificate on the server. |
+| issued for another address | Use the name the certificate was issued for. An IP address has to be listed as an IP address in the certificate. |
+| not from a recognized authority | Have the server send its whole chain (`fullchain.pem`), or see below for a self-signed certificate. On public Wi-Fi, log in to the network first. |
+| the proxy refuses | Allow `CONNECT` on the proxy set in KOReader, or turn it off. |
+
+**Self-signed certificate, or private authority:** Elzevir settings → **E-reader and account** → **Accept an unverified certificate**. The option is off by default, asks for confirmation, and applies to one address only, port included. The certificate of that address is then no longer checked at all: use it for your own server, on a network you trust. It is not part of the backups.
+
+An `http://` address works as before. What KOReader opens by itself is not checked: its own OPDS catalog, and its "Progress sync" plugin.
 
 ## What the plugin expects from the server
 
@@ -264,7 +279,7 @@ Elzevir settings → **About and troubleshooting**:
 ## Security
 
 - The e-reader's identifier is random and only used to group its data. It is sent to your Elzevir server, never backed up nor restored.
-- KOReader **does not verify HTTPS certificates**, whichever plugin is used: the connection is encrypted, but a fake server would go unnoticed. Avoid public Wi-Fi. The plugin's own update is the exception: it verifies the certificate and refuses to continue otherwise.
+- The plugin [verifies HTTPS certificates](#certificates). KOReader does not: this concerns its own OPDS catalog and the reading progress, sent by its "Progress sync" plugin with a separate key. Avoid public Wi-Fi for these.
 - The password, or the access received by pairing, is stored unencrypted in KOReader's `settings/opds.lua`, as when a catalog is added by hand. The access is safer: it does not open the web app, and can be revoked alone.
 - Before a restore, the current settings are copied to `settings/elzevir-avant-restauration/` on the e-reader. These copies may contain passwords and are never deleted.
 
@@ -285,6 +300,7 @@ luajit tests/download_test.lua
 luajit tests/fonts_test.lua
 luajit tests/gestures_test.lua
 luajit tests/home_test.lua
+luajit tests/https_test.lua
 luajit tests/i18n_test.lua
 luajit tests/import_test.lua
 luajit tests/inventory_test.lua

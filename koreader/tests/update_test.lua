@@ -21,7 +21,7 @@ package.loaded["libs/libkoreader-lfs"] = {
 package.loaded["ffi/util"] = { fsyncDirectory = function() end }
 package.loaded["ffi/archiver"], package.loaded["ffi/sha2"], package.loaded["json"] = {}, {}, {}
 package.loaded["logger"] = { warn = function() end }
-package.loaded["ssl"] = {}
+package.loaded["ssl"], package.loaded["socket.url"] = {}, {}
 package.loaded["socket"] = {}
 package.loaded["socketutil"] = { set_timeout = function() end, reset_timeout = function() end }
 local answers, asked = {}, {}

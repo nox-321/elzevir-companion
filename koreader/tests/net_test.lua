@@ -22,6 +22,10 @@ package.loaded["mime"], package.loaded["elzevirlang"] = {}, { current = "fr" }
 package.loaded["random"] = { uuid = function() return "u" end }
 package.loaded["socket"] = { skip = function(count, ...) return select(count + 1, ...) end }
 package.loaded["socketutil"] = { set_timeout = function() end, reset_timeout = function() end }
+local cause
+package.loaded["elzevirhttps"] = { call = function(_url, func) return cause, pcall(func) end } -- voir https_test.lua
+package.loaded["elzevirlang"].t = function(key) return key end
+package.loaded["elzevirlang"].date = function() return "" end
 local Net = require("elzevirnet")
 
 local path = os.tmpname()
@@ -46,5 +50,18 @@ for name, expected in pairs{
     assert(tonumber(request.headers["Content-Length"]) == size, "longueur annoncée")
     assert(largest <= 16 * 1024, "lu par petits morceaux")
 end
+
+-- Serveur non reconnu : pas de statut, et la cause à la place des en-têtes.
+package.loaded["socket.http"].request = function() return nil, "refusé" end
+cause = "name"
+local code, data, headers = Net.request("GET", "https://x")
+assert(code == nil and data == nil and headers.certificate == "name")
+assert(Net.explain(code, data, headers) == "certificate.name\n\ncertificate.remedy")
+assert(Net.explain(nil, nil, { certificate = "autre" }):find("^certificate.unknown"))
+code, data, headers = Net.upload("https://x", { path = path, name = "a.epub", size = 100000 }, {})
+assert(code == nil and data == nil and headers.certificate == "name", "envoi")
+assert(Net.download("https://x", {}, function() return true end) == nil, "téléchargement")
+cause = nil
+assert(Net.explain(Net.request("GET", "https://x")) == "server.unreachable")
 os.remove(path)
 print("formulaire d'envoi : OK")

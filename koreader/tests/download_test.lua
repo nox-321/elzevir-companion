@@ -70,6 +70,13 @@ end }
 
 -- Accusés : `events` retient l'ordre des étapes, `arrived` les livres dont l'accusé n'est pas encore parti.
 local events, arrived = {}, {}
+local distrusted -- cause d'un refus du certificat ; les demandes qui sont passées par la vérification
+local verified = {}
+package.loaded["elzevirhttps"] = { call = function(url, func) -- voir https_test.lua
+    table.insert(verified, url)
+    if distrusted then return distrusted, true, nil end
+    return nil, pcall(func)
+end }
 package.loaded["elzevirreceipt"] = {
     HEADER = "X-Elzevir-Ack",
     add = function(path) table.insert(events, "reçu " .. path:match("[^/]+$")) end,
@@ -253,13 +260,22 @@ flagged, native, answer = { "r.epub" }, "suivi", { 302, "" }
 result = run()
 assert(result.books == 1 and read(dir .. "/r.epub") == "suivi")
 
+-- Serveur non reconnu : le catalogue d'Elzevir et ses livres passent par la vérification, pas les autres catalogues.
+local History = require("elzevirhistory")
+native, foreign, flagged, answer, verified = "étranger", { "z.epub" }, { "r.epub" }, { 200, "neuf", 4 }, {}
+result = run{ servers = { OURS, OTHER } }
+assert(table.concat(verified, " ") == OURS.url .. " http://x/r.epub" and not result.certificate)
+distrusted, inventory = "date", { headers = { certificate = "date" } }
+result = run{ servers = { OURS, OTHER } }
+assert(result.certificate == "date" and not result.catalog and History.resultOf(result) == "untrusted")
+distrusted, foreign = nil, nil
+
 -- Sans compte Elzevir : seulement les autres catalogues.
 foreign = { "z.epub" }
 result = Download.run{ servers = { OTHER }, settings = { sync_dir = dir } }
 assert(result.books == 1 and result.no_account and result.catalog and not result.inventory)
 
 -- Sens d'un résultat.
-local History = require("elzevirhistory")
 assert(History.resultOf(result) == "done" and History.resultOf(nil) == "crashed")
 assert(History.resultOf{ catalog = true, received = true, unread = { "Autre" } } == "incomplete")
 assert(History.resultOf{ catalog = false, code = 401 } == "refused" and History.resultOf{ catalog = false } == "unreachable")

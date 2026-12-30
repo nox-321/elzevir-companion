@@ -2,6 +2,14 @@
 
 Traduction de [`CHANGELOG.md`](CHANGELOG.md), pour la page « Mise à jour » du module, qui montre le début de la section de la nouvelle version. À garder court, en texte simple.
 
+## 1.6.3
+
+Mise à jour de sécurité. Elzevir vérifie désormais le certificat de votre serveur avant de lui envoyer quoi que ce soit.
+
+Synchronisez juste après la mise à jour. Si le certificat ne peut pas être vérifié, contrôlez la date de la liseuse. Avec un certificat auto-signé, activez « Accepter un certificat non vérifié » dans Réglages Elzevir → Liseuse et compte.
+
+Le catalogue ouvert par KOReader et la progression de lecture ne sont pas concernés par cette vérification.
+
 ## 1.6.2
 
 Les notes d’une nouvelle version s’affichent désormais en français quand KOReader est en français.

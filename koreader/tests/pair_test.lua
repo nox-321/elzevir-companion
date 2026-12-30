@@ -13,6 +13,7 @@ package.loaded["elzevirtask"] = { run = function(func, callback)
     Clock.UIManager:scheduleIn(late or 0, function() if not cancelled then callback(result) end end)
     return function() cancelled = true end
 end }
+package.loaded["elzevirhttps"] = { call = function(_url, func) return nil, pcall(func) end } -- voir https_test.lua
 local Pair = require("elzevirpair")
 
 local changes, access, pair
@@ -74,7 +75,7 @@ answer = { 200, { username = "camille", token = "a b" } }
 Clock.run(10)
 assert(not access and pair.status == "waiting")
 
-for cause, refusal in pairs{ unreachable = {}, forbidden = { 403, {} }, tooOld = { 404 }, tooMany = { 429, {}, { ["retry-after"] = "121" } },
+for cause, refusal in pairs{ unreachable = {}, untrusted = { nil, nil, { certificate = "name" } }, forbidden = { 403, {} }, tooOld = { 404 }, tooMany = { 429, {}, { ["retry-after"] = "121" } },
         busy = { 503, {} }, status = { 500 } } do
     begin(refusal)
     assert(pair.status == "failed" and pair.cause == cause, cause)

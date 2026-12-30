@@ -47,7 +47,7 @@ local function number(value)
     return type(value) == "number" and value or nil
 end
 
---- Cause d'un échec : « unreachable », « refused », « unsupported » (serveur antérieur à la 1.7.0), « gone » (étagère ou livre
+--- Cause d'un échec : « unreachable », « untrusted » (voir `failure`), « refused », « unsupported » (serveur antérieur à la 1.7.0), « gone » (étagère ou livre
 --- disparu), ou « failed ». Nil si la réponse est celle attendue.
 local function causeOf(code, data, may_be_gone)
     if not code then return "unreachable" end
@@ -59,6 +59,7 @@ local function causeOf(code, data, may_be_gone)
 end
 
 local function failure(cause, code, data, answer)
+    if answer and answer.certificate then return { cause = "untrusted", certificate = answer.certificate } end
     return { cause = cause, code = code, data = data, retry = answer and Net.retryMinutes(answer) or nil }
 end
 

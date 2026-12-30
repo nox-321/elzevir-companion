@@ -2,6 +2,14 @@
 
 The section of a version becomes the notes of its GitHub release, and the plugin shows the beginning of it before updating: keep it short, in plain text. Translate the section in [`CHANGELOG.fr.md`](CHANGELOG.fr.md), which the plugin shows when it is in French.
 
+## 1.6.3
+
+Security update. Elzevir now checks the certificate of your server before sending anything to it.
+
+Sync right after updating. If it says the certificate cannot be verified, check the date of the e-reader. With a self-signed certificate, turn on "Accept an unverified certificate" in Elzevir settings → E-reader and account.
+
+The catalog opened by KOReader and reading progress sync are not affected by this check.
+
 ## 1.6.2
 
 The notes of a new version are now shown in French when KOReader is in French.

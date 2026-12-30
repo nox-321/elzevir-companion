@@ -48,6 +48,7 @@ local FAILURES = { unreachable = "server.unreachable", refused = "server.badCred
 
 local function explain(result)
     if not result then return t("catalog.crashed") end
+    if result.certificate then return Net.explainCertificate(result.certificate) end
     if FAILURES[result.cause] then return t(FAILURES[result.cause]) end
     return Net.explain(result.code, result.data, { ["retry-after"] = result.retry and result.retry * 60 })
 end

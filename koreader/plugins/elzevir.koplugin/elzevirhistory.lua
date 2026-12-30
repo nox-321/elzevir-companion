@@ -7,7 +7,7 @@ local KEY, INVENTORY_KEY = "sync_history", "inventory_last"
 local MAX_ENTRIES = 20
 
 -- Résultats à signaler sur l'accueil. Ni « aucun réseau » ni « interrompue » : ils se rattrapent seuls.
-local ALERTS = { unreachable = true, refused = true, incomplete = true, timeout = true, noFolder = true, crashed = true,
+local ALERTS = { unreachable = true, untrusted = true, refused = true, incomplete = true, timeout = true, noFolder = true, crashed = true,
     notConfigured = true }
 
 local History = {}
@@ -76,6 +76,7 @@ function History.resultOf(outcome)
     if not outcome then return "crashed" end
     local inventory_done = outcome.received or outcome.no_account
     if outcome.catalog and inventory_done and not outcome.cut and not outcome.late and #(outcome.unread or {}) == 0 then return "done" end
+    if outcome.certificate then return "untrusted" end
     if outcome.failure == "folder" then return "noFolder" end
     if outcome.code == 401 then return "refused" end
     if not outcome.code and not outcome.failure and not outcome.catalog then return "unreachable" end

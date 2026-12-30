@@ -181,8 +181,8 @@ end
 --- Valeur de `create` pour `http.request` : `on_answer(code, headers)` est appelée avant le premier octet du contenu.
 --- LuaSocket ne donne les en-têtes qu'à la fin, et jamais après une coupure.
 function Partial.watch(url, on_answer)
-    local scheme = (http.PROXY or url):match("^(%a+):"):lower()
     return function()
+        local scheme = (http.PROXY or url):match("^(%a+):"):lower()
         local conn = http.schemes[scheme].create({})()
         local watched, code, headers, answered = {}, nil, {}, false
         function watched:receive(...) -- luacheck: ignore self

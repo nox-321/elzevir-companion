@@ -35,7 +35,7 @@ Elzevir… », qui ouvre la fenêtre du module (`elzevirwindow.lua`). Tout le re
     `elzevirsettings.lua`) ;
   · identifiant et nom de la liseuse, joints aux sauvegardes et à l'inventaire (`elzevirdevice.lua`) ;
   · mise à jour du module depuis GitHub, à la demande, et retour à la version précédente (`elzevirupdate.lua`,
-    `elzevirhttps.lua`) ; recherche d'une nouvelle version (`elzevirnews.lua`), signalée dans le menu
+    `elzevirhttps.lua`, qui vérifie aussi le certificat du serveur Elzevir) ; recherche d'une nouvelle version (`elzevirnews.lua`), signalée dans le menu
     et sur l'accueil de SimpleUI (`elzevirnotice.lua`) ;
   · textes dans la langue de KOReader (`elzevirlang.lua`, un fichier par langue dans `elzevirlocales`).
 
@@ -48,8 +48,8 @@ COMMENT ÇA MARCHE — SAUVEGARDE
     juste avant le redémarrage : KOReader et SimpleUI enregistrent encore en se fermant.
 
 LIMITES CONNUES
-  · KOReader ne vérifie pas les certificats HTTPS (réglage par défaut de LuaSec) ; ce plugin n'y change rien, sauf pour sa
-    propre mise à jour (`elzevirhttps.lua`). Sauvegarder et restaurer de préférence sur un réseau de confiance.
+  · KOReader ne vérifie pas les certificats HTTPS (réglage par défaut de LuaSec) ; ce plugin les vérifie pour ses propres
+    échanges (`elzevirhttps.lua`), pas pour le catalogue OPDS ni la progression, que KOReader ouvre lui-même.
   · Dépend d'API internes des plugins OPDS et kosync, et de MenuSorter.
 
 Testé sur KOReader v2026.07.1 (émulateur Linux x86_64, 1404x1872).
@@ -95,6 +95,7 @@ need("ffi/sha2", "md5")
 need("util", "trim", "writeToFile", "diskUsage", "getFriendlySize")
 
 local Lang = need("elzevirlang", "t", "date")
+need("elzevirhttps", "call", "get", "setAccepted")
 local Connect = need("elzevirconnect", "run", "onSuspend", "onResume")
 local Net = need("elzevirnet", "request", "explain", "retryMinutes")
 local SimpleMenu = need("elzevirmenu", "capture", "enable")
@@ -111,7 +112,7 @@ local Import = need("elzevirimport", "page", "send")
 local Titles = need("elzevirtitles", "read", "apply")
 local Patches = need("elzevirpatches", "list", "isRunning", "retire")
 local Library = need("elzevirlibrary", "install", "refresh", "updateCards")
-local Setup = need("elzevirsetup", "findAccount", "withPassword", "withAccess")
+local Setup = need("elzevirsetup", "findAccount", "withPassword", "withAccess", "loadCertificates")
 local Sync = need("elzevirsync", "execute", "registerBeforePlugins")
 local Task = need("elzevirtask", "run", "isActive")
 local Auto = need("elzevirauto", "attach", "apply", "change", "choices", "yield")
@@ -210,6 +211,7 @@ function Elzevir:init()
     if not Elzevir.state then
         Elzevir.state = LuaSettings:open(DataStorage:getSettingsDir() .. "/elzevir.lua")
     end
+    Setup.loadCertificates(self.state)
     Notice.setSource(function() return not replaced and News.announced(self.state, self.version) or nil end)
     News.onChange(Notice.refresh)
     if not cleaned_up then
