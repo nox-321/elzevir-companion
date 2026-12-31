@@ -1,6 +1,6 @@
 # Releases et mise à jour du module
 
-Besoin et règles : [`SPEC-MAJ-MODULE.md`](SPEC-MAJ-MODULE.md). Usage sur la liseuse : [`README.fr.md`](README.fr.md) § 2.
+Usage sur la liseuse : [`README.fr.md`](README.fr.md) § 2.
 
 ## Publier une version
 

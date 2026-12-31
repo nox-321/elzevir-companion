@@ -16,6 +16,7 @@ The [KOReader](https://koreader.rocks) plugin for [Elzevir](https://github.com/n
 
 - **One settings window**: everything is set there, with or without SimpleUI. Open it from the menu, with a gesture, or with a button on the SimpleUI home screen.
 - **Set up with a code**: type the code shown by the e-reader in the Elzevir web app; the catalog and progress sync are configured for you. Address and password also work.
+- **Certificate check**: the plugin verifies your server's HTTPS certificate before sending anything to it. KOReader's own catalog and progress sync do not.
 - **Sync**: downloads the books you flagged in Elzevir, then shows a summary.
 - **Your library on the e-reader**: browse and search all your Elzevir books, with covers, and receive one at once.
 - **Pick up where you left off**: from the web reader to the e-reader and back, at the same passage.
@@ -38,8 +39,8 @@ In English and French.
 
 ## Requirements
 
-- An Elzevir server reachable over HTTPS.
-- KOReader v2026.07.1. The plugin is developed for a Vivlio InkPad 4 (PocketBook), and has so far been tested mostly on the emulator.
+- An Elzevir server reachable over HTTPS, with a valid certificate. With a self-signed one, turn on **Accept an unverified certificate** in Elzevir settings → **E-reader and account**.
+- KOReader v2026.07.1. The plugin is developed for a Vivlio InkPad 4 (PocketBook), and is tested on that e-reader and on the emulator.
 - **[SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) strongly recommended**: it provides the home screen shown above, where Elzevir can add a button and a Sync tab. The plugin also works without it.
 - [WifiIndicator](https://github.com/asxelot/wifiindicator.koplugin) recommended: it replaces KOReader's Wi-Fi connection popups with a small icon. Its non-blocking connection targets Kobo and Kindle.
 
